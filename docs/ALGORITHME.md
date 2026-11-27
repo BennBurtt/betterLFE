@@ -1003,9 +1003,14 @@ reconnue (29,97 mesuré 29,969).
 **Ce qui est analysé.** Onglet Log > « Analyser des fichiers... » (ou
 Fichier). Formats acceptés : WAV, BWF ou AIFF. Une bobine peut être :
 
-- un fichier multicanal : les voies sont prises selon le format choisi dans
-  Source s'il a le même nombre de voies, sinon dans l'ordre WAV (L, R, C,
-  LFE...). Deux voies sont prises comme L et R, une comme C ;
+- un fichier multicanal : les voies sont prises selon la disposition que le
+  fichier déclare (masque WAVE_FORMAT_EXTENSIBLE), sinon selon le format
+  choisi dans Source s'il a le même nombre de voies. Sinon, rien ne dit où
+  sont l'écran et le LFE : l'app demande quelles voies sont L, C, R et LFE
+  au lieu de deviner. Deux voies sont prises comme L et R, une comme C. Le
+  rapport donne la voie prise pour chacun, et le grave (20–120 Hz, RMS) de
+  chacune ; il avertit quand les voies prises pour l'écran n'ont presque pas
+  de grave (30 dB sous le LFE, ou sous −90 dBFS) ;
 - un fichier mono par voie, nommé ..._L, ..._C, ..._R, ..._LFE (ou SW, SUB,
   séparateur . - ou espace). Les fichiers d'un même préfixe forment une
   bobine.
@@ -1037,8 +1042,10 @@ bobine à côté) :
 - pour chaque bobine : la robustesse seconde par seconde (la plus basse de
   chaque seconde) ; ce qui fait baisser le score, en coût moyen de chacun des
   trois facteurs ; les systèmes de lecture qui ont été le pire cas, avec leur
-  durée et leur plus grand écart (dB et bande) ; les cinq pires moments (à au
-  moins 10 s d'écart, sous 90), chacun avec son pourquoi (le système, l'écart
+  durée et leur plus grand écart (dB et bande) ; les passages hors tolérance
+  (score sous 100 une fois arrondi, secondes voisines réunies à 2 s d'écart
+  près), les dix plus coûteux (points perdus × durée) rangés dans le temps,
+  chacun avec son début, sa fin, son plus bas et son pourquoi (le système, l'écart
   et la bande, la part du grave dans le LFE et ce qu'un repli sans lui perd,
   le coût de chaque facteur) ; les contrôles du livrable et tous les
   événements.

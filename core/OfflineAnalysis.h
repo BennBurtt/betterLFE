@@ -71,13 +71,18 @@ struct ReelReport
         double changeDb = 0.0;      // and by how much
     };
 
-    struct Moment { double at = 0.0, robustness = 100.0; Why why; };
+    // A passage where the bass leaves the tolerance: from `at` to `end`, its lowest score and why
+    struct Moment { double at = 0.0, robustness = 100.0; Why why; double end = 0.0; };
+    size_t passagesTotal = 0;
+
+    // Each analysed channel's bass (L, C, R, LFE as recorded), RMS 20-120 Hz over the bass time, dBFS
+    std::array<double, 4> channelBassDbfs { { -300.0, -300.0, -300.0, -300.0 } };
 
     // Over the bass time: the mean of each factor, and the systems that were the worst case
     double meanInteraction = 0.0, meanDependence = 0.0, meanLevelDependence = 0.0;
     struct SystemShare { std::string name; double seconds = 0.0, worstChangeDb = 0.0; int band = -1; };
     std::vector<SystemShare> systems;       // most seconds first
-    std::vector<Moment> worst;              // the lowest scores, at least 10 s apart
+    std::vector<Moment> worst;              // the passages out of tolerance, the most costly (at most ten), in time order
     std::vector<float> timeline;            // robustness, one value a second (-1: no bass)
     std::vector<Why> timelineWhy;           // the reasons at that lowest value
 

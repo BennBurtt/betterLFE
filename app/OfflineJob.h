@@ -27,6 +27,20 @@ struct ReelSource
     std::array<int, 4> channel { { -1, -1, -1, -1 } };    // and which channel in it
     std::vector<std::vector<std::string>> labels;           // each file's channels by name, for the deliverable checks
     juce::String channels;                                  // how they were found, for the report
+    int numChannels = 0;                                    // one multichannel file: its channel count
+    bool assumed = false;                                   // L, C, R, LFE guessed (no layout in the file, not the chosen format): ask
+
+    /** For the report: which channel of the file each one is. */
+    juce::String assignment() const
+    {
+        const char* names[] = { "L", "C", "R", "LFE" };
+        juce::StringArray parts;
+
+        for (int c = 0; c < 4; ++c)
+            parts.add (juce::String (names[c]) + " = " + (channel[(size_t) c] >= 0 ? tr ("ch. ") + juce::String (channel[(size_t) c] + 1) : juce::String ("-")));
+
+        return parts.joinIntoString (", ");
+    }
 
     /** The chosen files as reels. Mono files named ..._L, ..._C, ..._R, ..._LFE (or . - space) are put together. */
     static std::vector<ReelSource> fromFiles (const juce::Array<juce::File>& chosen, const ChannelFormat& format)
@@ -115,6 +129,15 @@ struct ReelSource
             r.files.add (f);
             const int n = (int) reader->numChannels;
             std::array<int, 4> map { { -1, -1, -1, -1 } };
+            r.numChannels = n;
+
+            // The layout the file declares (WAVE_FORMAT_EXTENSIBLE channel mask), when it names L, C, R and the LFE
+            const auto layout = reader->getChannelLayout();
+            const bool fromFile = n > 3 && layout.size() == n
+                                  && layout.getChannelIndexForType (juce::AudioChannelSet::left) >= 0
+                                  && layout.getChannelIndexForType (juce::AudioChannelSet::right) >= 0
+                                  && layout.getChannelIndexForType (juce::AudioChannelSet::centre) >= 0
+                                  && layout.getChannelIndexForType (juce::AudioChannelSet::LFE) >= 0;
 
             // The channels' names: the chosen format's, else the WAV order
             {
@@ -123,7 +146,9 @@ struct ReelSource
 
                 for (int ch = 0; ch < n; ++ch)
                 {
-                    if (n == (int) format.channels.size())
+                    if (fromFile)
+                        names.push_back (juce::AudioChannelSet::getAbbreviatedChannelTypeName (layout.getTypeOfChannel (ch)).toStdString());
+                    else if (n == (int) format.channels.size())
                         names.push_back (format.channels[(size_t) ch]);
                     else if (n == 1)
                         names.push_back ("C");
@@ -136,7 +161,13 @@ struct ReelSource
                 r.labels.push_back (names);
             }
 
-            if (n == (int) format.channels.size())
+            if (fromFile)
+            {
+                map = { { layout.getChannelIndexForType (juce::AudioChannelSet::left), layout.getChannelIndexForType (juce::AudioChannelSet::centre),
+                          layout.getChannelIndexForType (juce::AudioChannelSet::right), layout.getChannelIndexForType (juce::AudioChannelSet::LFE) } };
+                r.channels = tr ("channels as the file declares them");
+            }
+            else if (n == (int) format.channels.size())
             {
                 map = format.analysisIndices();
 
@@ -154,9 +185,10 @@ struct ReelSource
             }
             else
             {
+                // Nothing says where the screen channels are: a guess, which the user is asked to confirm
                 map = { { 0, 2, 1, 3 } };
-
-                r.channels = juce::String (n) + tr (" channels, WAV order (L, R, C, LFE, ...)");
+                r.assumed = true;
+                r.channels = juce::String (n) + tr (" channels, assigned by hand");
             }
 
             for (int c = 0; c < 4; ++c)
@@ -323,7 +355,7 @@ private:
         report.deliverables = checks.finish (&report.events);
         std::stable_sort (report.events.begin(), report.events.end(), [] (const LogEvent& a, const LogEvent& b) { return a.start < b.start; });
         report.timecodeSource = tcSource.toStdString();
-        report.channels = src.channels.toStdString();
+        report.channels = (src.channels + (src.numChannels > 1 ? " (" + src.assignment() + ")" : juce::String())).toStdString();
         return report;
     }
 

@@ -87,6 +87,8 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
     long long done = 0, sinceEval = 0, sinceProgress = 0;
     std::vector<double> scores;
     double scoreSum = 0.0, shareSum = 0.0, interactionSum = 0.0, dependenceSum = 0.0, levelSum = 0.0;
+    std::array<double, 4> channelBass {};       // mean square of L, C, R, LFE in 20-120 Hz, as recorded, over the bass time
+    double channelBassSeconds = 0.0;
 
     const auto whyOf = [] (const Translation& t)
     {
@@ -145,6 +147,32 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
 
         r.bassSeconds += evalSeconds;
         scoreSum += t.robustness * evalSeconds;
+
+        // Each channel's bass as recorded (the matrix is at unity gain), RMS over 20-120 Hz
+        {
+            const auto& m = snap.analysis.matrix;
+            const auto& grid = snap.analysis.grid;
+            std::array<double, 4> sum {};
+            double weight = 0.0;
+
+            for (size_t g = 0; g < grid.size() && g < m.pLfe.size(); ++g)
+                if (grid[g] >= 20.0 && grid[g] < 120.0)
+                {
+                    sum[0] += grid[g] * m.pL[g];
+                    sum[1] += grid[g] * m.pC[g];
+                    sum[2] += grid[g] * m.pR[g];
+                    sum[3] += grid[g] * m.pLfe[g];
+                    weight += grid[g];
+                }
+
+            if (weight > 0.0)
+            {
+                for (size_t c = 0; c < 4; ++c)
+                    channelBass[c] += evalSeconds * sum[c] / weight * 100.0 * snap.analysis.windowSeconds / 3.0;     // Hann window, 100 Hz wide
+
+                channelBassSeconds += evalSeconds;
+            }
+        }
         interactionSum += t.interaction * evalSeconds;
         dependenceSum += t.dependence * evalSeconds;
         levelSum += t.levelDependence * evalSeconds;
@@ -256,28 +284,51 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
         r.robustnessP10 = scores[(size_t) (0.1 * (double) (scores.size() - 1))];
     }
 
-    // The worst seconds, at least 10 s apart, under 90
+    // The passages where the bass leaves the tolerance (score under 100 once rounded): runs of
+    // seconds, gaps of 2 s or less bridged. The most costly first (lost points x duration), at
+    // most ten, then put back in time order. Each keeps the reasons at its lowest second.
     {
-        std::vector<size_t> order;
+        struct Run { size_t first, last, lowest; double cost; };
+        std::vector<Run> runs;
 
         for (size_t i = 0; i < r.timeline.size(); ++i)
-            if (r.timeline[i] >= 0.0f && r.timeline[i] < 90.0f)
-                order.push_back (i);
-
-        std::sort (order.begin(), order.end(), [&r] (size_t a, size_t b) { return r.timeline[a] < r.timeline[b]; });
-
-        for (size_t i : order)
         {
-            const double at = startSeconds + (double) i;
-            const bool near = std::any_of (r.worst.begin(), r.worst.end(), [at] (const ReelReport::Moment& m) { return std::abs (m.at - at) < 10.0; });
+            const float v = r.timeline[i];
 
-            if (! near)
-                r.worst.push_back ({ at, (double) r.timeline[i], r.timelineWhy[i] });
+            if (v < 0.0f || v >= (float) Verdict::passScore)
+                continue;
 
-            if (r.worst.size() >= 5)
-                break;
+            if (! runs.empty() && i - runs.back().last <= 3)
+            {
+                auto& run = runs.back();
+                run.last = i;
+                run.lowest = v < r.timeline[run.lowest] ? i : run.lowest;
+                run.cost += 100.0 - v;
+            }
+            else
+            {
+                runs.push_back ({ i, i, i, 100.0 - v });
+            }
         }
+
+        std::sort (runs.begin(), runs.end(), [] (const Run& x, const Run& y) { return x.cost > y.cost; });
+
+        r.passagesTotal = runs.size();
+
+        if (runs.size() > 10)
+            runs.resize (10);
+
+        std::sort (runs.begin(), runs.end(), [] (const Run& x, const Run& y) { return x.first < y.first; });
+
+        for (const auto& run : runs)
+            r.worst.push_back ({ startSeconds + (double) run.first, (double) r.timeline[run.lowest], r.timelineWhy[run.lowest],
+                                 startSeconds + (double) run.last + 1.0 });
     }
+
+    // Each analysed channel's bass, 20-120 Hz, over the bass time: an assignment of the channels
+    // that leaves the screen silent shows here first
+    for (size_t c = 0; c < 4; ++c)
+        r.channelBassDbfs[c] = channelBassSeconds > 0.0 ? 10.0 * std::log10 (channelBass[c] / channelBassSeconds + 1e-30) : -300.0;
 
     if (progress)
         progress (1.0);
@@ -477,6 +528,30 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
                                            "Robustesse du grave le long de la bobine, la plus basse de chaque seconde (tirets : 50 ; rouge : sous 50 ; trous : pas de grave).") + "</p>";
         }
 
+        // The channels analysed and their bass: a screen left silent by the channel assignment shows here
+        if (r.bassSeconds > 0.0)
+        {
+            const char* names[] = { "L", "C", "R", "LFE" };
+            h += "<table><tr><th>" + T ("Bass 20-120 Hz, as recorded (RMS)", "Grave 20-120 Hz, tel qu'enregistré (RMS)") + "</th>";
+
+            for (const char* n : names)
+                h += "<th>" + std::string (n) + "</th>";
+
+            h += "</tr><tr><td></td>";
+
+            for (size_t c = 0; c < 4; ++c)
+                h += "<td class=\"n\">" + (r.channelBassDbfs[c] > -200.0 ? number (r.channelBassDbfs[c], 1) + " dBFS" : std::string ("-")) + "</td>";
+
+            h += "</tr></table>";
+            const double screen = std::max ({ r.channelBassDbfs[0], r.channelBassDbfs[1], r.channelBassDbfs[2] });
+
+            if (screen < r.channelBassDbfs[3] - 30.0 || screen < -90.0)
+                h += "<p class=\"fail\">" + T ("Check the channel assignment: the channels taken as L, C and R carry almost no bass. If they are not the "
+                                                "screen channels, the whole analysis of this reel is wrong.",
+                                                "Vérifier l'attribution des voies : les voies prises pour L, C et R n'ont presque pas de grave. Si ce ne sont "
+                                                "pas les voies d'écran, toute l'analyse de cette bobine est fausse.") + "</p>";
+        }
+
         // Why the score is low: the three factors over the reel, then the systems that were the worst case
         if (r.bassSeconds > 0.0)
         {
@@ -507,14 +582,19 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
 
         if (! r.worst.empty())
         {
-            h += "<table><tr><th>" + T ("Worst moments", "Pires moments") + "</th><th>" + T ("Robustness", "Robustesse") + "</th><th>"
-                 + T ("Why", "Pourquoi") + "</th></tr>";
+            h += "<table><tr><th>" + T ("Out of tolerance from", "Hors tolérance de") + "</th><th>" + T ("to", "à") + "</th><th>"
+                 + T ("Length", "Durée") + "</th><th>" + T ("Lowest", "Plus bas") + "</th><th>" + T ("Why (at the lowest)", "Pourquoi (au plus bas)")
+                 + "</th></tr>";
 
             for (const auto& m : r.worst)
-                h += "<tr><td>" + tc (m.at) + "</td><td class=\"n " + scoreClass (m.robustness) + "\">" + number (m.robustness, 0) + "</td><td>"
-                     + escape (explain (m.why)) + "</td></tr>";
+                h += "<tr><td>" + tc (m.at) + "</td><td>" + tc (m.end) + "</td><td class=\"n\">" + duration (m.end - m.at) + "</td><td class=\"n "
+                     + scoreClass (m.robustness) + "\">" + number (m.robustness, 0) + "</td><td>" + escape (explain (m.why)) + "</td></tr>";
 
             h += "</table>";
+
+            if (r.passagesTotal > r.worst.size())
+                h += "<p class=\"note\">" + std::to_string (r.worst.size()) + T (" most costly passages of ", " passages les plus coûteux sur ")
+                     + std::to_string (r.passagesTotal) + ".</p>";
         }
 
         if (! r.deliverables.empty())

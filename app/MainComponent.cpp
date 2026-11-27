@@ -1206,24 +1206,92 @@ void MainComponent::analyseFiles()
                                   return;
                               }
 
-                              // The same settings as the live analysis
-                              ReelSettings rs;
-                              rs.engine = self.engineSettings;
-                              rs.engine.tauCorrelation = self.integration.value();
-                              rs.transients = self.currentTransientSettings();
-                              rs.alert = self.alertOptions();
-                              rs.tuning = self.simulator.tuning;
-                              rs.level = self.currentLevel();
-                              rs.lfeGainDb = self.lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0;
-                              rs.windowSeconds = self.windowSeconds();
-                              rs.rules = self.eventLog.rules;
-                              rs.rules.minMatch = self.tMatch.value();
-                              rs.rules.french = currentLanguage() == Language::french;
-
-                              self.offlineJob = std::make_unique<OfflineJob> (std::move (reels), rs);
-                              self.offlineJob->startThread();
-                              self.showMode (4);
+                              // A file whose layout says nothing and does not match the chosen format: ask which channels are
+                              // L, C, R and the LFE rather than guess (a wrong guess makes the whole analysis wrong)
+                              self.assignChannels (std::make_shared<std::vector<ReelSource>> (std::move (reels)), 0);
                           });
+}
+
+void MainComponent::assignChannels (std::shared_ptr<std::vector<ReelSource>> reels, size_t next)
+{
+    while (next < reels->size() && ! (*reels)[next].assumed)
+        ++next;
+
+    if (next >= reels->size())
+    {
+        startOfflineAnalysis (std::move (*reels));
+        return;
+    }
+
+    auto& reel = (*reels)[next];
+    const int n = reel.numChannels;
+    auto window = std::make_shared<juce::AlertWindow> (tr ("Which channels are the screen and the LFE?"),
+                                                       reel.name + "\n" + juce::String (n) + tr (" channels, and the file does not say which is which. Choose L, C, R and LFE."),
+                                                       juce::MessageBoxIconType::QuestionIcon);
+    const char* names[] = { "L", "C", "R", "LFE" };
+    juce::StringArray choices;
+
+    for (int ch = 0; ch < n; ++ch)
+        choices.add (tr ("Channel ") + juce::String (ch + 1));
+
+    for (int c = 0; c < 4; ++c)
+    {
+        window->addComboBox (names[c], choices, names[c]);
+        window->getComboBoxComponent (names[c])->setSelectedItemIndex (juce::jlimit (0, n - 1, reel.channel[(size_t) c]), juce::dontSendNotification);
+    }
+
+    window->addButton (tr ("Analyse"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<MainComponent> safe (this);
+
+    window->enterModalState (true, juce::ModalCallbackFunction::create ([safe, window, reels, next, names] (int result)
+    {
+        if (safe == nullptr || result == 0)
+            return;
+
+        auto& r = (*reels)[next];
+
+        // The chosen channels, and their names for the deliverable checks (the others keep a number)
+        if (! r.labels.empty())
+            for (int ch = 0; ch < r.numChannels && ch < (int) r.labels.front().size(); ++ch)
+                r.labels.front()[(size_t) ch] = "ch " + std::to_string (ch + 1);
+
+        for (int c = 0; c < 4; ++c)
+        {
+            r.file[(size_t) c] = 0;
+            r.channel[(size_t) c] = window->getComboBoxComponent (names[c])->getSelectedItemIndex();
+
+            if (! r.labels.empty() && r.channel[(size_t) c] < (int) r.labels.front().size())
+                r.labels.front()[(size_t) r.channel[(size_t) c]] = names[c];
+        }
+
+        r.assumed = false;
+        safe->assignChannels (reels, next + 1);
+    }), false);
+}
+
+void MainComponent::startOfflineAnalysis (std::vector<ReelSource> reels)
+{
+    if (offlineJob != nullptr || reels.empty())
+        return;
+
+    // The same settings as the live analysis
+    ReelSettings rs;
+    rs.engine = engineSettings;
+    rs.engine.tauCorrelation = integration.value();
+    rs.transients = currentTransientSettings();
+    rs.alert = alertOptions();
+    rs.tuning = simulator.tuning;
+    rs.level = currentLevel();
+    rs.lfeGainDb = lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0;
+    rs.windowSeconds = windowSeconds();
+    rs.rules = eventLog.rules;
+    rs.rules.minMatch = tMatch.value();
+    rs.rules.french = currentLanguage() == Language::french;
+
+    offlineJob = std::make_unique<OfflineJob> (std::move (reels), rs);
+    offlineJob->startThread();
+    showMode (4);
 }
 
 void MainComponent::finishOfflineAnalysis()

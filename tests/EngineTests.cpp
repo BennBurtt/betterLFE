@@ -2158,6 +2158,18 @@ void testOfflineReel()
            "the score dips while the LFE works against C; the worst moment is there", r.timeline.size() > 30 ? r.timeline[30] : -1.0);
     check (seconds / took > 5.0, "faster than real time", seconds / took);
 
+    // The passages out of tolerance: one covers the inverted LFE (20 to 40 s, plus the averaging)
+    const auto covering = std::find_if (r.worst.begin(), r.worst.end(), [] (const ReelReport::Moment& m) { return m.at < 3625.0 && m.end > 3638.0; });
+    std::printf ("  %zu passages out of tolerance (%zu in all)", r.worst.size(), r.passagesTotal);
+
+    for (const auto& m : r.worst)
+        std::printf ("; %.0f-%.0f s, lowest %.0f", m.at - 3600.0, m.end - 3600.0, m.robustness);
+
+    std::printf ("\n  bass per channel: L %.1f, C %.1f, R %.1f, LFE %.1f dBFS\n", r.channelBassDbfs[0], r.channelBassDbfs[1], r.channelBassDbfs[2], r.channelBassDbfs[3]);
+    check (covering != r.worst.end() && covering->robustness < 50.0, "a passage covers the inverted LFE, with its lowest score", (double) r.worst.size());
+    check (std::abs (r.channelBassDbfs[0] - r.channelBassDbfs[2]) < 0.5 && r.channelBassDbfs[1] > -60.0 && r.channelBassDbfs[3] > -60.0,
+           "each channel's bass is reported (L and R alike here)", r.channelBassDbfs[0] - r.channelBassDbfs[2]);
+
     // 20 s of the 58 s judged work against C: more than a tenth of the bass time, the reel fails
     std::printf ("  verdict: %s, 10th percentile %.0f over %.0f s, %.0f s under 100\n", r.verdict.pass ? "pass" : "fail", r.verdict.score,
                  r.verdict.gatedSeconds, r.verdict.belowSeconds);

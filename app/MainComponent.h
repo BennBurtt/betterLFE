@@ -91,6 +91,8 @@ public:
     void exportLogCsv();
     void exportLogEdl();
     void analyseFiles();
+    void assignChannels (std::shared_ptr<std::vector<ReelSource>> reels, size_t next);
+    void startOfflineAnalysis (std::vector<ReelSource> reels);
 
 private:
     LanguageFlag languageFlag;
