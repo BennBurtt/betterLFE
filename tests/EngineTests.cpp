@@ -2303,7 +2303,7 @@ static void testTimeDomainReference()
     using namespace timedomain;
     std::printf ("playback chains against a time-domain reference (real filters and delays, one FFT)\n");
 
-    // 2^21 samples (43.7 s): bass noise 15-160 Hz. C and the LFE share a part, the LFE 2.5 ms late;
+    // 2^21 samples (43.7 s): bass noise 5-160 Hz. C and the LFE share a part, the LFE 2.5 ms late;
     // L and R have bass of their own, unrelated.
     const size_t n = (size_t) 1 << 21;
     const auto bassNoise = [n] (unsigned seed)
@@ -2315,7 +2315,7 @@ static void testTimeDomainReference()
         for (auto& v : x)
             v = dist (rng);
 
-        x = cascade (x, true, 15.0, { std::sqrt (0.5), std::sqrt (0.5) });
+        x = cascade (x, true, 5.0, { std::sqrt (0.5), std::sqrt (0.5) });     // infra-bass under the 20-30 Hz band too
         return cascade (x, false, 160.0, { std::sqrt (0.5), std::sqrt (0.5) });
     };
 
@@ -2367,13 +2367,14 @@ static void testTimeDomainReference()
         ++readings;
     });
 
-    double scatter = 0.0;
+    double scatter = 0.0, scatterLow = 0.0;     // 30-120 Hz, and 20-30 Hz (fewer analysis bins)
 
     for (size_t k = 0; k < t.chains.size(); ++k)
-        for (size_t b = 1; b < 4; ++b)
+        for (size_t b = 0; b < 4; ++b)
         {
             const double mean = sums[k][b] / readings;
-            scatter = std::max (scatter, std::sqrt (std::max (0.0, squares[k][b] / readings - mean * mean)));
+            auto& into = b == 0 ? scatterLow : scatter;
+            into = std::max (into, std::sqrt (std::max (0.0, squares[k][b] / readings - mean * mean)));
             t.chains[k].bandChangeDb[b] = mean;
         }
 
@@ -2387,7 +2388,7 @@ static void testTimeDomainReference()
     }
 
     const auto refBands = bands (reference);
-    double worst = 0.0;
+    double worst = 0.0, worstLow = 0.0;
     std::string worstName;
     int compared = 0;
 
@@ -2436,11 +2437,17 @@ static void testTimeDomainReference()
 
         const auto p = bands (out);
 
-        for (int b = 1; b < 4; ++b)     // 20-30 Hz: under the 15 Hz shaping, too little to compare finely
+        for (int b = 0; b < 4; ++b)
         {
             const double timeDomain = 10.0 * std::log10 (p[(size_t) b] / refBands[(size_t) b]);
             const double diff = chain.bandChangeDb[(size_t) b] - timeDomain;
             ++compared;
+
+            if (b == 0)
+            {
+                worstLow = std::max (worstLow, std::abs (diff));
+                continue;
+            }
 
             if (std::getenv ("SUBGUARD_VERBOSE") != nullptr)
                 std::printf ("    %-50s band %d: simulated %+6.2f, time domain %+6.2f dB\n", chain.name.c_str(), b, chain.bandChangeDb[(size_t) b], timeDomain);
@@ -2453,11 +2460,13 @@ static void testTimeDomainReference()
         }
     }
 
-    std::printf ("  %d band changes compared over %d readings; largest difference of the mean %+.2f dB (%s); one reading scatters %.2f dB at most (1 sigma)\n",
-                 compared, readings, worst, worstName.c_str(), scatter);
-    check (compared == 3 * 18 && std::abs (worst) < 0.25,
-           "every cinema and bass-managed system matches its time-domain reference within 0.25 dB, per band (no bias)", worst);
-    check (scatter < 0.7, "one reading scatters less than 0.7 dB per band (1 sigma) with the 1.5 s averaging", scatter);
+    std::printf ("  %d band changes compared over %d readings. 30-120 Hz: largest difference of the mean %+.2f dB (%s), one reading scatters %.2f dB "
+                 "at most (1 sigma). 20-30 Hz: %.2f dB, %.2f dB\n", compared, readings, worst, worstName.c_str(), scatter, worstLow, scatterLow);
+    check (compared == 4 * 18 && std::abs (worst) < 0.25,
+           "30-120 Hz: every cinema and bass-managed system matches its time-domain reference within 0.25 dB, per band (no bias)", worst);
+    check (worstLow < 0.35, "20-30 Hz: within 0.35 dB, deep cancellations included (-8 dB read -7.8)", worstLow);
+    check (scatter < 0.7 && scatterLow < 1.0, "one reading scatters less than 0.7 dB per band (1 sigma), 1.0 dB at 20-30 Hz, with the 1.5 s averaging",
+           std::max (scatter, scatterLow));
 
     // The asymmetric case decides the cross-spectrum convention: the LFE is 2.5 ms late, so the
     // system whose subwoofer is 2.5 ms early puts it back in time and gains the most bass
@@ -2471,6 +2480,150 @@ static void testTimeDomainReference()
         }
 
     check (early > lateGain + 1.0, "an LFE recorded 2.5 ms late is realigned by the subwoofer 2.5 ms early, not the late one", early - lateGain);
+}
+
+// Absolute levels, ISO 226:2023, and what the chance-level correction costs
+static void testCalibrationAndIso226()
+{
+    using namespace timedomain;
+    std::printf ("absolute level, ISO 226:2023 against published values, chance-level correction\n");
+    PlaybackSimulator sim;
+    sim.tuning.audibility = false;
+
+    // -20 dBFS RMS in one screen channel is the listening level (85 dB(C)), band by band
+    double worstSine = 0.0;
+
+    for (double hz : { 25.0, 45.0, 75.0, 100.0 })
+    {
+        LfeEngine e (sampleRate, 1.0, 0.0);
+        Scene s;
+        s.c = sine (hz, -20.0 + 10.0 * std::log10 (2.0), 10.0);
+        run (e, s);
+        worstSine = std::max (worstSine, std::abs (sim.compute (e.result()).bassSplDb - 85.0));
+    }
+
+    std::printf ("  sine at -20 dBFS RMS, 25 to 100 Hz: within %.2f dB of 85 dB SPL\n", worstSine);
+    check (worstSine < 0.2, "a sine at -20 dBFS RMS reads 85 dB SPL (the calibration of SMPTE RP 200), 25 to 100 Hz", worstSine);
+
+    // Noise: each band's level against its mean square from one FFT (Parseval)
+    {
+        const size_t n = (size_t) 1 << 20;
+        std::mt19937 rng (5);
+        std::normal_distribution<double> dist (0.0, 0.1);
+        std::vector<double> x (n);
+
+        for (auto& v : x)
+            v = dist (rng);
+
+        x = cascade (x, true, 15.0, { std::sqrt (0.5), std::sqrt (0.5) });
+        x = cascade (x, false, 160.0, { std::sqrt (0.5), std::sqrt (0.5) });
+        const auto p = bands (x);
+        Scene s;
+        s.c.assign (x.begin(), x.end());
+        LfeEngine e (sampleRate, 1.0, 0.0);
+        run (e, s);
+        const auto t = sim.compute (e.result());
+        double worst = 0.0;
+
+        for (int b = 0; b < 4; ++b)
+            worst = std::max (worst, std::abs (t.bandSplDb[(size_t) b] - (85.0 + 20.0 + 10.0 * std::log10 (2.0 * p[(size_t) b] / ((double) n * (double) n)))));
+
+        std::printf ("  noise, four bands: within %.2f dB of the FFT\n", worst);
+        check (worst < 0.5, "band levels of noise match the FFT within 0.5 dB", worst);
+    }
+
+    // ISO 226:2023: the threshold (2.4 phon) is Tf of Table 1; 40 phon within 0.6 dB of ISO 226:2003
+    // (the difference the 2023 edition states); phon -> dB -> phon exact
+    {
+        const double f[] = { 20, 25, 31.5, 40, 50, 63, 80, 100, 125 };
+        const double tf[] = { 78.1, 68.7, 59.5, 51.1, 44.0, 37.5, 31.5, 26.5, 22.1 };
+        const double c40[] = { 99.85, 93.94, 88.17, 82.63, 77.78, 73.08, 68.48, 64.37, 60.59 };
+        double threshold = 0.0, contour = 0.0, round = 0.0;
+
+        for (int i = 0; i < 9; ++i)
+        {
+            threshold = std::max (threshold, std::abs (PlaybackSimulator::iso226Spl (f[i], 2.4) - tf[i]));
+            contour = std::max (contour, std::abs (PlaybackSimulator::iso226Spl (f[i], 40.0) - c40[i]));
+
+            for (double phon = 10.0; phon <= 90.0; phon += 10.0)
+                round = std::max (round, std::abs (PlaybackSimulator::iso226Phon (f[i], PlaybackSimulator::iso226Spl (f[i], phon)) - phon));
+        }
+
+        std::printf ("  ISO 226: threshold %.3f dB from Tf, 40 phon %.2f dB from the 2003 contour, round trip %.1e phon\n", threshold, contour, round);
+        check (threshold < 0.01 && contour < 0.6 && round < 1e-6, "ISO 226:2023 reproduces Tf, the 40 phon contour, and inverts exactly", contour);
+    }
+
+    // The chance-level correction never invents an interaction, and costs little on a real one:
+    // an LFE 6 dB under the screen, a share rho coherent with it, the inverted subwoofer against
+    // the time domain
+    {
+        const size_t n = (size_t) 1 << 20;
+        const auto bn = [n] (unsigned seed)
+        {
+            std::mt19937 rng (seed);
+            std::normal_distribution<double> dist (0.0, 0.1);
+            std::vector<double> x (n);
+
+            for (auto& v : x)
+                v = dist (rng);
+
+            x = cascade (x, true, 15.0, { std::sqrt (0.5), std::sqrt (0.5) });
+            return cascade (x, false, 160.0, { std::sqrt (0.5), std::sqrt (0.5) });
+        };
+
+        const auto a = bn (11), b = bn (12);
+        const double g = std::sqrt (10.0);
+        double worstWeak = 0.0, worstStrong = 0.0, unrelated = 0.0;
+
+        for (double rho : { 0.0, 0.1, 0.2, 0.3, 0.6 })
+        {
+            std::vector<double> lfe (n), ref (n), inv (n);
+            Scene s;
+            s.c.resize (n);
+            s.lfe.resize (n);
+
+            for (size_t i = 0; i < n; ++i)
+            {
+                lfe[i] = 0.5 / g * (rho * a[i] + std::sqrt (1.0 - rho * rho) * b[i]);
+                ref[i] = a[i] + g * lfe[i];
+                inv[i] = a[i] - g * lfe[i];
+                s.c[i] = (float) a[i];
+                s.lfe[i] = (float) lfe[i];
+            }
+
+            const auto pr = bands (ref), pi = bands (inv);
+            LfeEngine e (sampleRate, 1.0, 0.0);
+            double sum = 0.0, truth = 0.0;
+            int k = 0;
+
+            run (e, s, {}, [&] (double at)
+            {
+                if (at < 6.0)
+                    return;
+
+                for (const auto& c : sim.compute (e.result()).chains)
+                    if (c.kind == ChainResult::Kind::cinema && c.inverted && c.delayMs == 0.0 && ! c.subHighPass)
+                        sum += c.bandChangeDb[2];
+
+                ++k;
+            });
+
+            truth = 10.0 * std::log10 (pi[2] / pr[2]);
+            const double error = std::abs (sum / k - truth);
+
+            if (rho == 0.0)
+                unrelated = std::abs (sum / k);
+            else if (rho < 0.25)
+                worstWeak = std::max (worstWeak, error);
+            else
+                worstStrong = std::max (worstStrong, error);
+        }
+
+        std::printf ("  chance-level correction: unrelated %.2f dB; 10-20 %% shared, %.2f dB under the truth at most; 30 %% and more, %.2f dB\n",
+                     unrelated, worstWeak, worstStrong);
+        check (unrelated < 0.1 && worstWeak < 0.8 && worstStrong < 0.3,
+               "the chance-level correction invents nothing, and misses at most 0.8 dB on a weakly shared LFE, 0.3 dB from 30 % up", worstWeak);
+    }
 }
 
 // Conformance vectors: every built-in test signal must give its verdict and its score
@@ -2849,6 +3002,7 @@ int main()
     testConformance();
     testRateChange();
     testTimeDomainReference();
+    testCalibrationAndIso226();
     testZwicker();
     testSmallSystems();
     testDeliverables();

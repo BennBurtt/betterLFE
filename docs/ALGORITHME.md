@@ -1174,16 +1174,35 @@ cohérence entre l'erreur réelle et l'incertitude annoncée.
 **Systèmes de lecture contre une référence temporelle.** Le calcul du score
 travaille sur des spectres et inter-spectres moyennés, sans refiltrer
 l'audio. Il est vérifié contre l'inverse : le même mix (43,7 s de grave
-15–160 Hz ; C et LFE en partie communs, LFE 2,5 ms en retard, L et R
+5–160 Hz ; C et LFE en partie communs, LFE 2,5 ms en retard, L et R
 indépendants) joué dans chaque système en vrais filtres (biquads : Linkwitz-
 Riley, Butterworth d'ordre 8, coupe-bas de 25 Hz), vrais retards en
 échantillons, polarité et gain de +10 dB, puis la puissance de chaque bande
 lue sur une seule FFT du signal entier. Sur les 18 systèmes cinéma et bass
-management et les trois bandes 30–120 Hz (54 comparaisons), l'écart moyen
-entre les deux est de 0,13 dB au plus : ni biais, ni erreur de convention
-(le sub en avance de 2,5 ms recale bien un LFE en retard de 2,5 ms). Une
-lecture isolée s'écarte de 0,5 dB au plus (1 σ) avec la moyenne de 1,5 s.
-C'est ce test qui a fait passer la moyenne de 0,2 à 1,5 s.
+management et les quatre bandes (72 comparaisons), l'écart moyen entre les
+deux est de 0,13 dB au plus de 30 à 120 Hz, 0,30 dB de 20 à 30 Hz (une
+annulation de −8,07 dB y est lue −7,77) : ni biais notable, ni erreur de
+convention (le sub en avance de 2,5 ms recale bien un LFE en retard de
+2,5 ms). Une lecture isolée s'écarte de 0,54 dB au plus (1 σ) avec la moyenne
+de 1,5 s, 0,85 dB de 20 à 30 Hz, où la fenêtre d'une seconde compte moins de
+points. C'est ce test qui a fait passer la moyenne de 0,2 à 1,5 s.
+
+**Niveau absolu.** Une sinusoïde à −20 dBFS RMS dans une voie d'écran se lit
+85 dB SPL à 0,12 dB près de 25 à 100 Hz (étalonnage RP 200 [9]) ; le niveau de
+chaque bande d'un bruit est celui de sa FFT à 0,4 dB près.
+
+**ISO 226:2023.** Au seuil (2,4 phones), la formule rend exactement les Tf du
+tableau 1 ; l'isosonique 40 phones est à 0,15 dB au plus de celle d'ISO
+226:2003, dans les 0,6 dB que l'édition 2023 annonce entre les deux ; phones
+→ dB → phones est exact (10⁻¹³).
+
+**Correction de hasard de la cohérence.** Sur un LFE 6 dB sous l'écran dont
+une part ρ est commune avec lui, sub inversé, contre la référence
+temporelle : sans rapport (ρ = 0), rien d'inventé (0,04 dB) ; ρ = 10 à 20 %,
+l'annulation est sous-estimée de 0,5 dB au plus (la correction efface la
+cohérence sous 2σ, σ ≈ 0,12 avec la moyenne de 1,5 s) ; dès 30 %, 0,03 dB.
+C'est le prix choisi pour ne jamais déclarer d'interaction entre signaux sans
+rapport : il reste sous la tolérance Strong.
 
 **Notation d'un écart.** Nulle dans la tolérance quel que soit le niveau,
 continue au-delà (pas de saut), 0,5 à un demi-doublement de sonie au-delà de
@@ -1246,6 +1265,13 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
 - Tout en bas (5–15 Hz), la résolution est limitée par la durée de la fenêtre :
   utiliser le mode « Ultra (2 s) » pour cette zone.
 - Les surrounds et hauteurs ne sont pas analysés (§ 3.4 bis).
+- Bords de la bande 20–120 Hz : le lissage de la grille d'analyse déborde un
+  peu des limites. Un son pur à 20 Hz ou à 119 Hz est lu 2,8 dB trop bas
+  (0,5 dB à 105 Hz, moins de 0,1 dB de 25 à 95 Hz). Les écarts entre un
+  système et la référence n'en sont pas touchés (les deux perdent autant) ;
+  seuls l'audibilité et la sonie y sont un peu indulgentes.
+- Une interaction faible (10 à 20 % de grave commun) est sous-estimée de
+  0,5 dB au plus : prix de la correction de hasard (§ Ce qui est vérifié).
 - Le niveau de référence est pris à −20 dBFS RMS ; RP 200 le mesure avec un
   appareil à réponse moyenne, ce qui donne environ 0,6 dB d'écart [9] (A.6).
 - Les systèmes de lecture sont des modèles électriques ; l'acoustique d'une
