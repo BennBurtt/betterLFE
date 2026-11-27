@@ -3001,6 +3001,51 @@ void testZwicker()
         check (alone.zwicker && alone.referenceSone > 0.0 && alone.robustness > 99.0 && identical.robustness < 1.0,
                "Zwicker model: screen alone 100, an LFE identical to the screen 0", identical.robustness);
     }
+
+    // Room Sim with the Zwicker model: each seat rated on the loudness of its bass. An LFE unrelated to the
+    // screen (10 dB under) keeps the rooms high; the same LFE copied on the screen lowers them, as band by band
+    {
+        const auto mixOf = [] (double shared)
+        {
+            Signal f = noise (8.0, 71), other = noise (8.0, 72);
+            LfeEngine e (sampleRate, 1.0, 0.0);
+            Scene sc;
+            sc.c = f;
+            sc.lfe = scaled (sum (scaled (f, shared), scaled (other, std::sqrt (1.0 - shared * shared))), std::pow (10.0, -10.0 / 20.0));
+            run (e, sc);
+            return e.result();
+        };
+
+        const auto meanOf = [] (const RoomSimResult& r)
+        {
+            double total = 0.0;
+            int count = 0;
+
+            for (const auto& room : r.rooms)
+                if (! room.otherSystem)
+                {
+                    total += room.roomScore;
+                    ++count;
+                }
+
+            return count > 0 ? total / count : -1.0;
+        };
+
+        PlaybackSimulator bands, zwicker;
+        zwicker.tuning.zwicker = true;
+        RoomSimulator rooms;
+        const auto apart = mixOf (0.0), copied = mixOf (1.0);
+        const double bandsApart = meanOf (rooms.compute (apart, bands.compute (apart), bands.tuning, PlaybackSimulator::Level::strong, 10.0));
+        const double bandsCopied = meanOf (rooms.compute (copied, bands.compute (copied), bands.tuning, PlaybackSimulator::Level::strong, 10.0));
+        const auto started = std::chrono::steady_clock::now();
+        const double zwApart = meanOf (rooms.compute (apart, zwicker.compute (apart), zwicker.tuning, PlaybackSimulator::Level::strong, 10.0));
+        const double ms = 1000.0 * std::chrono::duration<double> (std::chrono::steady_clock::now() - started).count();
+        const double zwCopied = meanOf (rooms.compute (copied, zwicker.compute (copied), zwicker.tuning, PlaybackSimulator::Level::strong, 10.0));
+        std::printf ("  Room Sim, mean of the fifteen rooms: LFE unrelated %.0f (bands) / %.0f (Zwicker), copied on the screen %.0f / %.0f; "
+                     "%.0f ms per update with Zwicker\n", bandsApart, zwApart, bandsCopied, zwCopied, ms);
+        check (zwApart > 90.0 && zwCopied < zwApart - 10.0,
+               "Room Sim with the Zwicker model: an unrelated LFE keeps the rooms high, a copied one lowers them", zwCopied);
+    }
 }
 
 void testSmallSystems()

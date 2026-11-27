@@ -16,58 +16,20 @@ namespace
     constexpr double lfeLowPassHz = 120.0;
     constexpr double subHighPassHz = 25.0;     // SMPTE RP 2096-1 6: optional LFE high-pass below 25 Hz
 
-    // Zwicker model: the third-octave bands of ISO 532-1 that the analysed bass reaches (25 to 125 Hz)
-    constexpr int numBassThirds = 8;
+    constexpr int numBassThirds = PlaybackSimulator::numBassThirds;
 
-    // Third-octave levels (dB SPL) of the bass from powers summed over the analysis grid (weighted by
-    // frequency, as the rating bands), the bands above 125 Hz left silent; shiftDb moves them all
-    std::array<double, Loudness532::numThirdOctaves> bassThirdLevels (const double* powers, const double* weights, double windowSeconds,
-                                                                      double listeningLevelDbC, double shiftDb)
+    int thirdOf (double hz)  { return PlaybackSimulator::bassThirdOf (hz); }
+
+    std::array<double, Loudness532::numThirdOctaves> bassThirdLevels (const double* p, const double* w, double seconds, double listening, double shift)
     {
-        std::array<double, Loudness532::numThirdOctaves> levels;
-        levels.fill (-100.0);
-
-        for (int k = 0; k < numBassThirds; ++k)
-        {
-            if (weights[k] <= 0.0 || powers[k] <= 0.0)
-                continue;
-
-            // As splOf: mean power density over the part of the band analysed (20-120 Hz), Hann window
-            const double centre = Loudness532::centreHz()[(size_t) k];
-            const double lo = std::max (centre * std::pow (2.0, -1.0 / 6.0), PlaybackSimulator::bandLimits[0]);
-            const double hi = std::min (centre * std::pow (2.0, 1.0 / 6.0), PlaybackSimulator::bandLimits[ChainResult::numBands]);
-            const double rms = powers[k] / weights[k] * (hi - lo) * windowSeconds / 3.0;
-            levels[(size_t) k] = listeningLevelDbC + (10.0 * std::log10 (rms + 1e-30) - PlaybackSimulator::referenceDbfs) + shiftDb;
-        }
-
-        return levels;
+        return PlaybackSimulator::bassThirdLevels (p, w, seconds, listening, shift);
     }
 
-    // Zwicker model: 0 within the loudness change the tolerance gives (up or down), 1 at a doubling or halving
-    double zwickerRating (double sone, double referenceSone, double toleranceUp, double toleranceDown, double& ratio)
+    double zwickerRating (double sone, double reference, double up, double down, double& ratio)
     {
-        ratio = (sone + 1e-9) / (referenceSone + 1e-9);
-
-        if (referenceSone < 1e-4 && sone < 1e-4)
-            return 0.0;
-
-        const double doublings = std::log2 (ratio);
-        const double allowed = std::min (doublings >= 0.0 ? toleranceUp : toleranceDown, 0.9);
-        return std::clamp ((std::abs (doublings) - allowed) / (1.0 - allowed), 0.0, 1.0);
+        return PlaybackSimulator::zwickerRating (sone, reference, up, down, ratio);
     }
 
-    int thirdOf (double hz)
-    {
-        for (int k = 0; k < numBassThirds; ++k)
-        {
-            const double centre = Loudness532::centreHz()[(size_t) k];
-
-            if (hz >= centre * std::pow (2.0, -1.0 / 6.0) && hz < centre * std::pow (2.0, 1.0 / 6.0))
-                return k;
-        }
-
-        return -1;
-    }
     constexpr double silencePower = 1e-19;      // mean per-bin power under which there is no bass at all
     constexpr int numBands = ChainResult::numBands;
 
@@ -208,6 +170,64 @@ namespace
     // ISO 532-1:2017, loudness N (sone) against loudness level LN (phon)
     double soneOf (double phon)  { return phon >= 40.0 ? std::pow (2.0, (phon - 40.0) / 10.0) : std::pow (phon / 40.0, 1.0 / 0.35) - 0.0005; }
     double phonOf (double sone)  { return sone >= 1.0 ? 40.0 + 10.0 * std::log2 (sone) : 40.0 * std::pow (sone + 0.0005, 0.35); }
+}
+
+int PlaybackSimulator::bassThirdOf (double hz)
+{
+    for (int k = 0; k < numBassThirds; ++k)
+    {
+        const double centre = Loudness532::centreHz()[(size_t) k];
+
+        if (hz >= centre * std::pow (2.0, -1.0 / 6.0) && hz < centre * std::pow (2.0, 1.0 / 6.0))
+            return k;
+    }
+
+    return -1;
+}
+
+std::array<double, 28> PlaybackSimulator::bassThirdLevels (const double* powers, const double* weights, double windowSeconds,
+                                                           double listeningLevelDbC, double shiftDb)
+{
+    std::array<double, Loudness532::numThirdOctaves> levels;
+    levels.fill (-100.0);
+
+    for (int k = 0; k < numBassThirds; ++k)
+    {
+        if (weights[k] <= 0.0 || powers[k] <= 0.0)
+            continue;
+
+        // As splOf: mean power density over the part of the band analysed (20-120 Hz), Hann window
+        const double centre = Loudness532::centreHz()[(size_t) k];
+        const double lo = std::max (centre * std::pow (2.0, -1.0 / 6.0), bandLimits[0]);
+        const double hi = std::min (centre * std::pow (2.0, 1.0 / 6.0), bandLimits[ChainResult::numBands]);
+        const double rms = powers[k] / weights[k] * (hi - lo) * windowSeconds / 3.0;
+        levels[(size_t) k] = listeningLevelDbC + (10.0 * std::log10 (rms + 1e-30) - referenceDbfs) + shiftDb;
+    }
+
+    return levels;
+}
+
+double PlaybackSimulator::zwickerRating (double sone, double referenceSone, double toleranceUp, double toleranceDown, double& ratio)
+{
+    ratio = (sone + 1e-9) / (referenceSone + 1e-9);
+
+    if (referenceSone < 1e-4 && sone < 1e-4)
+        return 0.0;
+
+    const double doublings = std::log2 (ratio);
+    const double allowed = std::min (doublings >= 0.0 ? toleranceUp : toleranceDown, 0.9);
+    return std::clamp ((std::abs (doublings) - allowed) / (1.0 - allowed), 0.0, 1.0);
+}
+
+double PlaybackSimulator::zwickerReference (const double* powers, const double* weights, double windowSeconds, double listeningLevelDbC,
+                                            double toleranceDb, double& toleranceUp, double& toleranceDown)
+{
+    const double reference = Loudness532::loudness (bassThirdLevels (powers, weights, windowSeconds, listeningLevelDbC, 0.0), true);
+    const double up = Loudness532::loudness (bassThirdLevels (powers, weights, windowSeconds, listeningLevelDbC, toleranceDb), true);
+    const double down = Loudness532::loudness (bassThirdLevels (powers, weights, windowSeconds, listeningLevelDbC, -toleranceDb), true);
+    toleranceUp = std::log2 ((up + 1e-9) / (reference + 1e-9));
+    toleranceDown = std::log2 ((reference + 1e-9) / (down + 1e-9));
+    return reference;
 }
 
 double PlaybackSimulator::loudnessDoublingDb (double hz, double phon)

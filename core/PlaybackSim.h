@@ -316,6 +316,24 @@ public:
         The level is kept within 10..80 phon (ISO 226 is informative below 20 phon). */
     static double loudnessDoublingDb (double hz, double phon);
 
+    // Zwicker model (ISO 532-1): the third-octave bands the analysed bass reaches (25 to 125 Hz)
+    static constexpr int numBassThirds = 8;
+
+    /** Which of those third-octave bands `hz` falls in, or -1. */
+    static int bassThirdOf (double hz);
+
+    /** Third-octave levels (dB SPL, ISO 532-1 bands, those above 125 Hz silent) of the bass from powers summed
+        over the analysis grid weighted by frequency (as the rating bands), each band's weight in `weights`. */
+    static std::array<double, 28> bassThirdLevels (const double* powers, const double* weights, double windowSeconds,
+                                                   double listeningLevelDbC, double shiftDb = 0.0);
+
+    /** 0 within the loudness change the tolerance gives (toleranceUp / Down, in doublings), 1 at a doubling or halving. */
+    static double zwickerRating (double sone, double referenceSone, double toleranceUp, double toleranceDown, double& ratio);
+
+    /** Loudness (sone, diffuse field) of the reference bass, and the tolerance in doublings of loudness up and down. */
+    static double zwickerReference (const double* powers, const double* weights, double windowSeconds, double listeningLevelDbC,
+                                    double toleranceDb, double& toleranceUp, double& toleranceDown);
+
     /** ISO 226:2023 threshold of hearing (Tf, as in ISO 389-7:2019), free field, binaural, 18-25 years: the median listener. */
     static double hearingThresholdDb (double hz);
 

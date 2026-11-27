@@ -1,4 +1,5 @@
 #include "RoomSim.h"
+#include "Loudness532.h"
 
 #include <algorithm>
 #include <cmath>
@@ -467,6 +468,10 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
     // power (no cross between the LFE and L C R), and its two parts on their own
     // (L C R with their own crosses, the LFE)
     double approved[numBands] = {}, approvedPower[numBands] = {}, approvedLcr[numBands] = {}, approvedLfe[numBands] = {};
+
+    // Zwicker model (ISO 532-1): the same in third-octave bands, 25 to 125 Hz
+    constexpr int numThirds = PlaybackSimulator::numBassThirds;
+    double approvedThird[numThirds] = {}, approvedPowerThird[numThirds] = {}, thirdWeight[numThirds] = {};
     constexpr int numLayers = RoomResult::numLayers;
     double approvedLayer[numLayers] = {}, approvedLayerPower[numLayers] = {}, approvedLcrLayer[numLayers] = {}, approvedLfeLayer[numLayers] = {};
 
@@ -503,6 +508,13 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
         approved[b] += hz * all;
         approvedLcr[b] += hz * lcr;
         approvedLfe[b] += hz * lfe;
+
+        if (const int k = PlaybackSimulator::bassThirdOf (hz); k >= 0)
+        {
+            approvedThird[k] += hz * all;
+            approvedPowerThird[k] += hz * (lcr + lfe);
+            thirdWeight[k] += hz;
+        }
     }
 
     double approvedTotal = 0.0, approvedPowerTotal = 0.0;
@@ -723,6 +735,13 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
 
     const int layerOfDecay[numDecayBands] = { 0, 1, 1, 2, 2 };
 
+    // Zwicker model: the loudness of the approved mix (for the coverage), and the tolerance in doublings
+    double coverageUp = 0.0, coverageDown = 0.0, approvedSone = 0.0;
+
+    if (tuning.zwicker)
+        approvedSone = PlaybackSimulator::zwickerReference (approvedThird, thirdWeight, a.windowSeconds, tuning.listeningLevelDbC,
+                                                            toleranceDb, coverageUp, coverageDown);
+
     for (int seat = 0; seat < room.seats + room.probes + room.gridPoints; ++seat)
     {
         // How long it rings here: each band against the music threshold, the worst one per layer and overall
@@ -755,6 +774,7 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
         }
 
         double actual[numBands] = {}, inPower[numBands] = {}, lcrBand[numBands] = {}, lfeBand[numBands] = {}, aloneBand[numBands] = {};
+        double actualThird[numThirds] = {}, inPowerThird[numThirds] = {};
         double actualLayer[numLayers] = {}, inPowerLayer[numLayers] = {}, lcrLayer[numLayers] = {}, lfeLayer[numLayers] = {};
         double aloneLayer[numLayers] = {}, felt = 0.0;
 
@@ -802,6 +822,12 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
             lcrBand[b] += hz * lcr;
             lfeBand[b] += hz * lfe;
             aloneBand[b] += hz * alone;
+
+            if (const int k = PlaybackSimulator::bassThirdOf (hz); k >= 0)
+            {
+                actualThird[k] += hz * here;
+                inPowerThird[k] += hz * (lcr + lfe);
+            }
         }
 
         // Each layer: the three causes (the mix one is the interference shown before), and the loudness of each part
@@ -941,6 +967,29 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
                 penalties[k] += weights[b] / (weightTotal + 1e-60) * rated[k][b];
 
             penalties[k] = std::min (1.0, penalties[k] + infraWeight / (weightTotal + 1e-60) * infraRated[k]);
+        }
+
+        // Zwicker model (ISO 532-1): the bass from 25 Hz up rated as a whole on its loudness at this seat.
+        // Interference: the bass heard here against the same speakers' bass with the approved mix's
+        // interference; coverage: against the approved mix. The infra-bass (Room Sim Pro) keeps its rating.
+        if (tuning.zwicker && weightTotal - infraWeight > 0.0)
+        {
+            double approvedHereThird[numThirds] = {};
+
+            for (int k = 0; k < numThirds; ++k)
+                if (approvedPowerThird[k] > 0.0)
+                    approvedHereThird[k] = inPowerThird[k] * approvedThird[k] / approvedPowerThird[k];
+
+            double up = 0.0, down = 0.0, ratio = 1.0;
+            const double approvedHereSone = PlaybackSimulator::zwickerReference (approvedHereThird, thirdWeight, a.windowSeconds,
+                                                                                 tuning.listeningLevelDbC, toleranceDb, up, down);
+            const double here = Loudness532::loudness (PlaybackSimulator::bassThirdLevels (actualThird, thirdWeight, a.windowSeconds,
+                                                                                            tuning.listeningLevelDbC), true);
+            const double main = (weightTotal - infraWeight) / (weightTotal + 1e-60), infra = infraWeight / (weightTotal + 1e-60);
+            const double mixRated = PlaybackSimulator::zwickerRating (here, approvedHereSone, up, down, ratio);
+            const double coverageRated = PlaybackSimulator::zwickerRating (here, approvedSone, coverageUp, coverageDown, ratio);
+            penalties[RoomResult::mixRating] = std::min (1.0, main * mixRated + infra * infraRated[RoomResult::mixRating]);
+            penalties[RoomResult::coverageRating] = std::min (1.0, main * coverageRated + infra * infraRated[RoomResult::coverageRating]);
         }
 
         // Room Sim: the interference only. Room Sim Pro: the interference and the coverage, as two risks
