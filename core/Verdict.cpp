@@ -1,7 +1,6 @@
 #include "Verdict.h"
 
 #include <algorithm>
-#include <cmath>
 
 namespace subguard
 {
@@ -13,29 +12,17 @@ Verdict::Result Verdict::evaluate (const std::vector<ShortTerm>& values, double 
     if (values.empty())
         return r;
 
-    // Relative gate: 20 dB under the power mean of the short-term levels
-    double power = 0.0;
-
-    for (const auto& v : values)
-        power += std::pow (10.0, v.levelDb / 10.0);
-
-    r.gateDb = 10.0 * std::log10 (power / (double) values.size() + 1e-300) + relativeGateDb;
-
-    std::vector<double> scores;
-
-    for (const auto& v : values)
-        if (v.levelDb >= r.gateDb)
-            scores.push_back (v.score);
-
-    if (scores.empty())
-        return r;
-
-    std::sort (scores.begin(), scores.end());
     r.hasBass = true;
-    r.score = scores[(size_t) std::floor (percentile * (double) (scores.size() - 1))];
-    r.pass = r.score >= passScore;
-    r.gatedSeconds = (double) scores.size() * blockSeconds;
-    r.belowSeconds = (double) std::count_if (scores.begin(), scores.end(), [] (double s) { return s < passScore; }) * blockSeconds;
+    r.score = 100.0;
+
+    for (const auto& v : values)
+    {
+        r.score = std::min (r.score, v.score);
+        r.belowSeconds += v.score < passScore ? blockSeconds : 0.0;
+    }
+
+    r.gatedSeconds = (double) values.size() * blockSeconds;
+    r.pass = r.belowSeconds <= 0.0;
     return r;
 }
 

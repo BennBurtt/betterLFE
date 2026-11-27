@@ -21,7 +21,7 @@ const std::vector<ConformanceVector>& Conformance::vectors()
         { "06_lfe_6dB_above_screen",           E::fail,           22.4, 2.0 },
         { "07_lfe_equal_unrelated",            E::fail,           79.5, 2.0 },
         { "08_lfe_partly_shared",              E::fail,           76.6, 2.0 },
-        { "09_per_channel",                    E::pass,          100.0, 1.0 },
+        { "09_per_channel",                    E::fail,          100.0, 1.0 },
         { "10_overlap_60_120",                 E::fail,           80.5, 2.0 },
         { "11_transients_aligned",             E::fail,            0.0, 2.0 },
         { "12_transients_lfe_12ms_late",       E::fail,            0.0, 2.0 },
@@ -71,7 +71,7 @@ bool Conformance::meets (const ReelReport& r, const ConformanceVector& expected)
 {
     const auto found = ! r.verdict.hasBass ? ConformanceVector::Expect::nothingToJudge
                                            : (r.verdict.pass ? ConformanceVector::Expect::pass : ConformanceVector::Expect::fail);
-    return found == expected.verdict && std::abs (r.verdict.score - expected.score) <= expected.tolerance + 1e-9;
+    return found == expected.verdict && std::abs (r.verdict.integratedScore - expected.score) <= expected.tolerance + 1e-9;
 }
 
 const char* Conformance::name (ConformanceVector::Expect e)

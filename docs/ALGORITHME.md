@@ -1056,36 +1056,35 @@ Vérifié sur une bobine synthétique de 60 s (graves indépendants de 15 à
 plus la moyenne ; le pire moment tombe dans ce passage ; rien n'est noté
 pendant les 2 premières secondes ; analyse environ 25 fois plus rapide que le
 temps réel (une bobine de 20 minutes en moins d'une minute, selon la
-machine). Son verdict : réussi (intégré 100, sous le plafond), 20 s hors
-tolérance en court terme (6 ter). Les premières secondes non notées durent le temps de la moyenne de
+machine). Son verdict : échoué, 20 s hors tolérance ; score intégré 100,
+pour information (6 ter). Les premières secondes non notées durent le temps de la moyenne de
 corrélation ou deux constantes de la moyenne du score (3 s), la plus longue.
 
-## 6 ter. Verdict : réussi ou échoué, comme EBU R 128
+## 6 ter. Verdict : réussi ou échoué
 
 Le verdict dit si le grave d'une bobine, puis du programme, tient sur chaque
-système de lecture d'un cinéma 3.1 conforme. Il reprend la méthode d'EBU R 128
-pour la sonie [19][47][48] : une mesure **intégrée** jugée contre une cible et
-une tolérance, plus un **plafond** sur le court terme.
+système de lecture d'un cinéma 3.1 conforme. Il ne repose que sur des chiffres
+sourcés :
 
-| Étape | SubGUARD | R 128 / BS.1770-5 |
+| Élément | Valeur | Statut |
 |---|---|---|
-| Blocs | la matrice interspectrale de L, C, R et du LFE toutes les 0,1 s | blocs de mesure, mis à jour à 10 Hz au moins (Tech 3341) |
-| Porte absolue | un bloc compte si l'auditeur médian entend son grave (seuil ISO 226 [14][27]) | −70 LUFS : le silence est écarté |
-| Porte relative | les blocs à plus de 10 dB sous le niveau moyen (en puissance) des blocs retenus sont écartés | −10 LU sous la sonie des blocs retenus |
-| Intégration | moyenne des matrices retenues sur toute la bobine (ou tout le programme), puis les systèmes calculés **une fois** sur cette moyenne | moyenne des carrés moyens des blocs retenus |
-| Cible et tolérance | chaque système à 0 dB d'écart, ± la tolérance (Medium : 2 dB, la référence) ; réussi quand le score intégré vaut 100 | −23 LUFS ± 0,5 LU (± 1 LU en direct) |
-| Plafond court terme | aucune valeur court terme (3 s) ne s'écarte de plus de 5 dB sur un système, dans une bande entendue | R 128 s1 : sonie court terme au plus cible + 5 LU ; R 128 : crête vraie au plus −1 dBTP |
-| Descriptif | moyenne, 10e percentile et temps hors tolérance des valeurs court terme, passages hors tolérance | plage de sonie (Tech 3342), descriptive |
-| Programme | les blocs de toutes les bobines intégrés ensemble ; le plafond, sur toutes | la sonie d'un programme entier |
+| Tolérance | 2 dB au niveau Medium, la référence (SMPTE ST 202, bandes d'octave [43]) | sourcé |
+| Ce qui compte | une valeur dont l'auditeur médian entend le grave (seuil ISO 226:2023 [14], auditeur médian ISO 28961 [27]) | sourcé |
+| Fenêtre | court terme de 3 s, mis à jour toutes les 0,1 s (EBU Tech 3341 [47]) | convention de mesure |
+| Règle | réussi seulement si **chaque** valeur court terme entendue reste dans la tolérance sur chaque système (score 100 une fois arrondi) | aucune agrégation ajoutée |
 
-Conséquences, comme pour la sonie : un écart court et modéré est dilué dans
-l'intégré (une bobine d'essai où le LFE s'oppose à C pendant 20 s sur 57, en
-déplaçant le grave d'environ 3 dB, réussit : hors tolérance 20 s en court
-terme, dans la tolérance intégré, sous le plafond) ; un passage qu'un système
-conforme annule échoue sur le plafond, quelle que soit sa durée (le même LFE
-copié sur un centre seul pendant 20 s : plafond dépassé 21 s, intégré 29). Le
-grave inaudible n'en décide pas ; une bobine sans grave audible n'a « rien à
-juger ».
+Aucune norme ne dit combien de temps un grave peut sortir de sa tolérance : il
+n'y a donc ni percentile, ni moyenne sur la bobine, ni plafond. (Une version
+précédente empruntait ces règles à la sonie, EBU R 128 et Tech 3342 : retirée,
+ces chiffres n'ont pas de source pour le grave.) Le rapport donne le temps hors
+tolérance et le score court terme le plus bas.
+
+**Pour information** : la mesure intégrée. Les matrices interspectrales des
+blocs entendus sont moyennées sur toute la bobine (et tout le programme), puis
+les systèmes calculés une fois sur cette moyenne. Elle dit ce que fait la
+bobine en moyenne, et dilue un passage court : elle ne décide pas du verdict.
+Une bobine d'essai où le LFE s'oppose à C pendant 20 s sur 57 (environ 3 dB
+d'écart) échoue (20 s hors tolérance) alors que son score intégré vaut 100.
 
 **Le détail dans le rapport.** Pour la mesure intégrée de chaque bobine (et du
 programme, s'il y a plusieurs bobines) : le score et ses trois facteurs (le
@@ -1095,8 +1094,8 @@ décalé) ; bande par bande, le niveau du grave, la part des auditeurs qui
 l'entendent, les dB qui doublent sa sonie, le niveau de l'écran (L+C+R) et du
 LFE à l'écoute, ce que perd le repli sans LFE et le pire système ; enfin chaque
 système, bande par bande, en rouge au-delà de la tolérance, avec son coût.
-Puis, dans le temps : le plafond (dépassé ou non, où, pourquoi), la courbe et
-les passages hors tolérance.
+Puis, dans le temps (le verdict) : la courbe et les passages hors tolérance,
+chacun avec son pourquoi.
 
 Le choix du modèle de sonie (bandes ISO 226 ou Zwicker) sera fixé avant la
 version finale.
@@ -1115,8 +1114,9 @@ référence.
   en WAV par `subguard_testfiles` ou joués dans l'app (« Signaux de test
   SubGUARD »). Chacun est précédé d'une seconde de silence.
 - **Les valeurs attendues** : `core/Conformance.cpp`, une ligne par signal :
-  verdict (réussi, échoué, rien à juger) et score intégré, à ±1 point (100 et
-  98) ou ±2 points (les autres). La tolérance couvre les écarts entre
+  verdict (réussi, échoué, rien à juger) et score intégré (stable, au
+  contraire de la valeur court terme la plus basse), à ±1 point (100 et 98)
+  ou ±2 points (les autres). La tolérance couvre les écarts entre
   compilateurs et processeurs, pas un changement de méthode.
 - **La vérification** : les tests passent les 22 signaux dans l'analyse de
   fichiers et comparent ; `subguard_testfiles` écrit dans son README, pour

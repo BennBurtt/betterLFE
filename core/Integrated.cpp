@@ -84,20 +84,16 @@ bool IntegratedBass::integrated (Analysis& out, double& gateDb, double& seconds)
     }
 
     seconds = 0.0;
-    gateDb = -300.0;
+    gateDb = allSeconds > 0.0 ? 10.0 * std::log10 (allPower / allSeconds) : -300.0;    // the mean bass level, for information
 
     if (allSeconds <= 0.0)
         return false;
 
-    // Relative gate: 10 dB under the power mean of the blocks the absolute gate kept
-    gateDb = 10.0 * std::log10 (allPower / allSeconds) + relativeGateDb;
+    // Every block the audibility gate kept (no relative gate: none is sourced for the bass)
     Analysis::Matrix sum;
 
     for (const auto& [key, bin] : bins)
     {
-        if ((double) (key + 1) * binDb <= gateDb)      // the whole bin under the gate
-            continue;
-
         seconds += bin.seconds;
         accumulateMatrix (sum, bin.sum, 1.0);
     }

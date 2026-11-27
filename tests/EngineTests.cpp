@@ -2171,43 +2171,17 @@ void testOfflineReel()
            "each channel's bass is reported (L and R alike here)", r.channelBassDbfs[0] - r.channelBassDbfs[2]);
 
     // 20 s of the 58 s judged work against C: more than a tenth of the bass time, the reel fails
-    std::printf ("  verdict: %s; integrated %.0f over %.0f s; %.0f s under 100 short-term; ceiling: lowest %.0f at %.0f s, %.1f s over\n",
-                 r.verdict.pass ? "pass" : "fail", r.verdict.score, r.verdict.gatedSeconds, r.verdict.belowSeconds, r.verdict.ceilingScore,
-                 r.verdict.ceilingAt - 3600.0, r.verdict.overCeilingSeconds);
-    // As R 128 judges loudness: the LFE against C moves the bass by about 3 dB (L and R carry bass too) for
-    // 20 s of 57: out of the 2 dB tolerance short-term, within it integrated, under the 5 dB ceiling
-    check (r.verdict.hasBass && r.verdict.integratedPass && r.verdict.ceilingPass && r.verdict.belowSeconds > 15.0 && r.verdict.gatedSeconds > 50.0,
-           "R 128 way: 20 s of a 3 dB change in 57 s passes integrated and under the ceiling; the short-term values say where", r.verdict.belowSeconds);
+    std::printf ("  verdict: %s; lowest short-term %.0f, %.0f s out of tolerance over %.0f s heard; integrated (information) %.0f\n",
+                 r.verdict.pass ? "pass" : "fail", r.verdict.score, r.verdict.belowSeconds, r.verdict.gatedSeconds, r.verdict.integratedScore);
+
+    // The LFE against C moves the bass by about 3 dB for 20 s: out of the 2 dB tolerance, the reel fails,
+    // however short the passage against the rest (no averaging, no percentile)
+    check (r.verdict.hasBass && ! r.verdict.pass && r.verdict.belowSeconds > 15.0 && r.verdict.belowSeconds < 30.0 && r.verdict.gatedSeconds > 50.0,
+           "strict tolerance: 20 s out of tolerance in 57 s fail the reel, the time out of tolerance is reported", r.verdict.belowSeconds);
+    check (r.verdict.integratedScore > r.verdict.score, "the integrated score (information) dilutes the passage, the verdict does not", r.verdict.integratedScore);
     const auto programme = OfflineAnalyzer::programmeVerdict ({ r, r });
-    check (programme.pass == r.verdict.pass && std::abs (programme.gatedSeconds - 2.0 * r.verdict.gatedSeconds) < 0.5,
-           "the programme's verdict integrates every reel's blocks together", programme.gatedSeconds);
-
-    // The ceiling: C alone on the screen, the LFE its copy from 20 to 40 s (an inverted subwoofer cancels it)
-    {
-        size_t at = 0;
-        const auto pullCopy = [&] (float* out, int maxFrames)
-        {
-            const int n = (int) std::min ((size_t) maxFrames, c.size() - at);
-
-            for (int i = 0; i < n; ++i, ++at)
-            {
-                const double time = (double) at / sampleRate;
-                out[i * 4 + 0] = 0.0f;
-                out[i * 4 + 1] = c[at];
-                out[i * 4 + 2] = 0.0f;
-                out[i * 4 + 3] = time >= 20.0 && time < 40.0 ? c[at] : 0.3f * lfeOwn[at];
-            }
-
-            return n;
-        };
-
-        const auto copy = OfflineAnalyzer::analyse ("Reel 2", sampleRate, 7200.0, (long long) c.size(), pullCopy, settings);
-        std::printf ("  LFE copied on a lone centre for 20 s: integrated %.0f (%s), ceiling lowest %.0f, %.1f s over; verdict %s\n",
-                     copy.verdict.score, copy.verdict.integratedPass ? "pass" : "fail", copy.verdict.ceilingScore, copy.verdict.overCeilingSeconds,
-                     copy.verdict.pass ? "pass" : "fail");
-        check (! copy.verdict.ceilingPass && copy.verdict.overCeilingSeconds > 15.0 && ! copy.verdict.pass,
-               "the short-term ceiling (5 dB, as R 128 s1) fails a passage an inverted subwoofer cancels", copy.verdict.overCeilingSeconds);
-    }
+    check (programme.pass == r.verdict.pass && std::abs (programme.belowSeconds - 2.0 * r.verdict.belowSeconds) < 0.05,
+           "the programme's verdict takes every reel's short-term values", programme.belowSeconds);
 
     const auto html = OfflineAnalyzer::htmlReport ({ r }, FrameRate::fps25, "Test", true);
     check (html.find ("Reel 1") != std::string::npos && html.find ("<svg") != std::string::npos && html.find ("01:00:00:00") != std::string::npos,
@@ -2691,15 +2665,15 @@ static void testConformance()
         const auto r = Conformance::run (scene);
         const bool ok = Conformance::meets (r, *it);
         std::printf ("  %-36s expected %-16s %5.1f +/- %.0f, found %-16s %5.1f%s\n", scene.file.c_str(), Conformance::name (it->verdict), it->score,
-                     it->tolerance, ! r.verdict.hasBass ? "nothing to judge" : r.verdict.pass ? "pass" : "fail", r.verdict.score, ok ? "" : "  <--");
-        check (ok, ("conformance: " + scene.file).c_str(), r.verdict.score);
+                     it->tolerance, ! r.verdict.hasBass ? "nothing to judge" : r.verdict.pass ? "pass" : "fail", r.verdict.integratedScore, ok ? "" : "  <--");
+        check (ok, ("conformance: " + scene.file).c_str(), r.verdict.integratedScore);
     }
 }
 
-// The verdict, built as the loudness standards build theirs (EBU Tech 3341 / 3342, BS.1770)
+// The verdict: every short-term value heard within the tolerance
 static void testVerdict()
 {
-    std::printf ("verdict (short-term 3 s, absolute and relative gates, 10th percentile)\n");
+    std::printf ("verdict (every short-term value heard within the tolerance)\n");
 
     // Blocks of 0.1 s: `seconds` of a score at a level, heard or not
     struct Part { double seconds, score, levelDb, heard; };
@@ -2715,28 +2689,19 @@ static void testVerdict()
     };
 
     const auto clean = run ({ { 60.0, 100.0, 80.0, 1.0 } });
-    check (clean.hasBass && clean.pass && clean.score == 100.0 && std::abs (clean.gatedSeconds - 60.0) < 0.15, "100 throughout: pass, 100", clean.gatedSeconds);
+    check (clean.hasBass && clean.pass && clean.score == 100.0 && std::abs (clean.gatedSeconds - 60.0) < 0.15, "100 throughout: pass", clean.gatedSeconds);
 
-    // A short fault (2 s in 100 s) does not fail the reel; 20 s does
+    // Any time out of tolerance fails, and is counted
     const auto shortFault = run ({ { 50.0, 100.0, 80.0, 1.0 }, { 2.0, 40.0, 80.0, 1.0 }, { 48.0, 100.0, 80.0, 1.0 } });
-    const auto longFault = run ({ { 40.0, 100.0, 80.0, 1.0 }, { 20.0, 40.0, 80.0, 1.0 }, { 40.0, 100.0, 80.0, 1.0 } });
-    std::printf ("  2 s fault: %.0f (%.1f s under 100); 20 s fault: %.0f (%.1f s under 100)\n", shortFault.score, shortFault.belowSeconds,
-                 longFault.score, longFault.belowSeconds);
-    check (shortFault.pass && std::abs (shortFault.belowSeconds - 2.0) < 0.15, "a 2 s fault in 100 s: under the 10th percentile, pass",
-           shortFault.belowSeconds);
-    check (! longFault.pass && longFault.score < 50.0, "a 20 s fault in 100 s: fail", longFault.score);
+    check (! shortFault.pass && std::abs (shortFault.belowSeconds - 2.0) < 0.15 && shortFault.score == 40.0,
+           "2 s out of tolerance in 100 s: fail, 2 s counted, lowest 40", shortFault.belowSeconds);
+    const auto rounded = run ({ { 50.0, 100.0, 80.0, 1.0 }, { 5.0, 99.6, 80.0, 1.0 } });
+    check (rounded.pass, "99.6 is 100 once rounded: within the tolerance", rounded.score);
 
-    // Relative gate: 30 s of faulty bass 30 dB under the rest is left out; 10 dB under, it counts
-    const auto quiet = run ({ { 35.0, 100.0, 80.0, 1.0 }, { 30.0, 0.0, 50.0, 1.0 }, { 35.0, 100.0, 80.0, 1.0 } });
-    const auto notSoQuiet = run ({ { 35.0, 100.0, 80.0, 1.0 }, { 30.0, 0.0, 70.0, 1.0 }, { 35.0, 100.0, 80.0, 1.0 } });
-    check (quiet.pass && quiet.gatedSeconds < 75.0, "relative gate: a fault 30 dB under the mean bass level is left out", quiet.gatedSeconds);
-    check (! notSoQuiet.pass, "relative gate: 10 dB under, it counts", notSoQuiet.score);
-
-    // Absolute gate: bass that most listeners do not hear does not count
+    // Bass the median listener does not hear cannot fail
     const auto unheard = run ({ { 35.0, 100.0, 80.0, 1.0 }, { 30.0, 0.0, 80.0, 0.2 }, { 35.0, 100.0, 80.0, 1.0 } });
-    check (unheard.pass, "absolute gate: bass heard by a fifth of listeners is left out", unheard.score);
+    check (unheard.pass, "bass heard by a fifth of listeners does not count", unheard.score);
 
-    // Nothing heard at all: nothing to judge, and nothing failed
     Verdict silent (0.1);
 
     for (int i = 0; i < 100; ++i)

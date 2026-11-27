@@ -118,11 +118,6 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
     };
     Verdict verdict (evalSeconds);
 
-    // The short-term ceiling (EBU R 128 s1): the same systems, 5 dB as the tolerance
-    PlaybackSimulator ceilingSim;
-    ceilingSim.tuning = settings.tuning;
-    ceilingSim.tuning.toleranceDb[(size_t) settings.level] = Verdict::maxShortTermDb;
-    double ceilingScore = 100.0, ceilingAt = -1.0, overCeiling = 0.0;
 
     const auto evaluate = [&]
     {
@@ -141,20 +136,6 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
         verdict.add (t.robustness, t.hasBass, t.bassHeard, t.bassSplDb);
         r.integratedBass.add (snap.analysis, t, evalSeconds);
 
-        if (t.hasBass && t.bassHeard >= Verdict::heardGate && t.robustness < Verdict::passScore)
-        {
-            const auto overCap = ceilingSim.compute (snap.analysis, settings.level, settings.lfeGainDb);
-
-            if (overCap.robustness < Verdict::passScore)
-                overCeiling += evalSeconds;
-
-            if (overCap.robustness < ceilingScore)
-            {
-                ceilingScore = overCap.robustness;
-                ceilingAt = now;
-                r.ceilingWhy = whyOf (overCap);
-            }
-        }
 
         const auto second = (size_t) ((double) done / sampleRate);
 
@@ -290,14 +271,9 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
     r.tuning = settings.tuning;
     r.level = settings.level;
     r.lfeGainDb = settings.lfeGainDb;
-    r.verdict = judge (r.integratedBass, settings.tuning, settings.level, settings.lfeGainDb, r.integrated, &r.integratedBands);
-    r.verdict.belowSeconds = r.shortTermStats.belowSeconds;
-    r.verdict.integratedPass = r.verdict.pass;
-    r.verdict.ceilingScore = ceilingScore;
-    r.verdict.ceilingAt = ceilingAt;
-    r.verdict.overCeilingSeconds = overCeiling;
-    r.verdict.ceilingPass = overCeiling <= 0.0;
-    r.verdict.pass = r.verdict.integratedPass && r.verdict.ceilingPass;
+    // The verdict: every short-term value heard within the tolerance; the integrated result for information
+    r.verdict = r.shortTermStats;
+    r.verdict.integratedScore = judge (r.integratedBass, settings.tuning, settings.level, settings.lfeGainDb, r.integrated, &r.integratedBands).score;
     r.verdictBlockSeconds = evalSeconds;
     r.verdictLevel = settings.level == PlaybackSimulator::Level::soft ? "Soft" : settings.level == PlaybackSimulator::Level::medium ? "Medium" : "Strong";
     r.events = log.events();
@@ -411,8 +387,8 @@ Verdict::Result OfflineAnalyzer::judge (const IntegratedBass& blocks, const Play
     v.hasBass = integrated.hasBass;
     v.score = integrated.robustness;
     v.pass = ! v.hasBass || integrated.robustness >= Verdict::passScore;
-    v.gateDb = gateDb;
     v.gatedSeconds = seconds;
+    (void) gateDb;
     return v;
 }
 
@@ -431,23 +407,10 @@ Verdict::Result OfflineAnalyzer::programmeVerdict (const std::vector<ReelReport>
     }
 
     Translation t;
-    auto v = reels.empty() ? Verdict::Result() : judge (all, reels.front().tuning, reels.front().level, reels.front().lfeGainDb, t, bands);
-    v.belowSeconds = Verdict::evaluate (shortTerm, block).belowSeconds;
-    v.integratedPass = v.pass;
+    auto v = Verdict::evaluate (shortTerm, block);
 
-    for (const auto& r : reels)
-    {
-        v.overCeilingSeconds += r.verdict.overCeilingSeconds;
-
-        if (r.verdict.ceilingScore < v.ceilingScore)
-        {
-            v.ceilingScore = r.verdict.ceilingScore;
-            v.ceilingAt = r.verdict.ceilingAt;
-        }
-    }
-
-    v.ceilingPass = v.overCeilingSeconds <= 0.0;
-    v.pass = v.integratedPass && v.ceilingPass;
+    if (! reels.empty())
+        v.integratedScore = judge (all, reels.front().tuning, reels.front().level, reels.front().lfeGainDb, t, bands).score;
 
     if (integrated != nullptr)
         *integrated = t;
@@ -544,16 +507,8 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         if (! v.hasBass)
             return "<td>" + T ("no bass to judge", "pas de grave à juger") + "</td>";
 
-        std::string why;
-
-        if (! v.integratedPass)
-            why += T ("integrated out of tolerance", "intégré hors tolérance");
-
-        if (! v.ceilingPass)
-            why += (why.empty() ? "" : ", ") + T ("ceiling exceeded ", "plafond dépassé ") + duration (v.overCeilingSeconds);
-
-        return std::string ("<td class=\"") + (v.pass ? "pass" : "fail") + "\">" + (v.pass ? T ("PASS", "RÉUSSI") : T ("FAIL", "ÉCHOUÉ")) + " ("
-               + T ("integrated ", "intégré ") + number (v.score, 0) + (why.empty() ? std::string() : "; " + why) + ")</td>";
+        return std::string ("<td class=\"") + (v.pass ? "pass" : "fail") + "\">" + (v.pass ? T ("PASS", "RÉUSSI") : T ("FAIL", "ÉCHOUÉ"))
+               + (v.pass ? std::string() : " (" + duration (v.belowSeconds) + T (" out of tolerance", " hors tolérance") + ")") + "</td>";
     };
 
     // The integrated result in detail: the factors, then band by band what the screen and the LFE
@@ -653,23 +608,21 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         const double tolerance = reels.front().tuning.toleranceDb[(size_t) reels.front().level];
         h += "<table><tr><th>" + T ("Programme verdict", "Verdict du programme") + "</th>" + verdictCell (programme) + "<td>"
              + T ("tolerance ", "tolérance ") + reels.front().verdictLevel + " (" + number (tolerance, 0) + " dB), "
-             + duration (programme.gatedSeconds) + T (" of bass integrated", " de grave intégré")
-             + (programme.belowSeconds > 0.0 ? ", " + duration (programme.belowSeconds) + T (" out of tolerance short-term", " hors tolérance en court terme") : std::string())
+             + duration (programme.gatedSeconds) + T (" of bass heard, lowest short-term score ", " de grave entendu, score court terme le plus bas ")
+             + number (programme.score, 0) + T ("; integrated score (information) ", " ; score intégré (information) ") + number (programme.integratedScore, 0)
              + "</td></tr></table>";
-        h += "<p class=\"note\">" + T ("Verdict as EBU R 128 judges loudness, two criteria. Integrated (ITU-R BS.1770-5): the blocks whose bass the median "
-                                        "listener hears (absolute gate, ISO 226), then those within 10 dB of their mean level (relative gate), integrated over "
-                                        "the whole programme; the playback systems of a conforming 3.1 cinema worked out once on that integration, each within "
-                                        "the tolerance (integrated score 100). Ceiling (as R 128 s1 caps short-term loudness at the target + 5 LU): no "
-                                        "short-term value (3 s, EBU Tech 3341) changes by more than 5 dB on any of those systems.",
-                                        "Verdict comme EBU R 128 juge la sonie, deux critères. Intégré (UIT-R BS.1770-5) : les blocs dont l'auditeur médian "
-                                        "entend le grave (porte absolue, ISO 226), puis ceux à moins de 10 dB de leur niveau moyen (porte relative), intégrés "
-                                        "sur tout le programme ; les systèmes de lecture d'un cinéma 3.1 conforme calculés une fois sur cette intégration, "
-                                        "chacun dans la tolérance (score intégré 100). Plafond (comme R 128 s1 plafonne la sonie court terme à la cible "
-                                        "+ 5 LU) : aucune valeur court terme (3 s, EBU Tech 3341) ne s'écarte de plus de 5 dB sur l'un de ces systèmes.")
+        h += "<p class=\"note\">" + T ("Verdict: every short-term value (3 s, EBU Tech 3341) whose bass the median listener hears (ISO 226) must stay within "
+                                        "the tolerance (SMPTE ST 202) on every playback system of a conforming 3.1 cinema. No percentile, no averaging, no "
+                                        "ceiling: no standard says how long a bass may leave its tolerance. The integrated score (the whole reel averaged, "
+                                        "then the systems) is given for information.",
+                                        "Verdict : chaque valeur court terme (3 s, EBU Tech 3341) dont l'auditeur médian entend le grave (ISO 226) doit rester "
+                                        "dans la tolérance (SMPTE ST 202) sur chaque système de lecture d'un cinéma 3.1 conforme. Ni percentile, ni moyenne, "
+                                        "ni plafond : aucune norme ne dit combien de temps un grave peut sortir de sa tolérance. Le score intégré (toute la "
+                                        "bobine moyennée, puis les systèmes) est donné pour information.")
              + "</p>";
 
         if (reels.size() > 1)
-            h += "<h2>" + T ("Programme, integrated", "Programme, intégré") + "</h2>" + integratedDetail (programmeIntegrated, programmeBands, tolerance);
+            h += "<h2>" + T ("Programme, integrated (information)", "Programme, intégré (information)") + "</h2>" + integratedDetail (programmeIntegrated, programmeBands, tolerance);
     }
 
     // Summary, one row a reel
@@ -740,17 +693,10 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         }
 
         // The integrated result, in detail
-        h += "<h3>" + T ("Integrated (the verdict)", "Intégré (le verdict)") + "</h3>"
+        h += "<h3>" + T ("Integrated (for information: the whole reel averaged)", "Intégré (pour information : toute la bobine moyennée)") + "</h3>"
              + integratedDetail (r.integrated, r.integratedBands, r.tuning.toleranceDb[(size_t) r.level]);
-        h += "<h3>" + T ("Over time (short-term, 3 s)", "Dans le temps (court terme, 3 s)") + "</h3>";
+        h += "<h3>" + T ("Over time (short-term, 3 s): the verdict", "Dans le temps (court terme, 3 s) : le verdict") + "</h3>";
 
-        if (r.verdict.hasBass)
-            h += "<p class=\"" + std::string (r.verdict.ceilingPass ? "pass" : "fail") + "\">"
-                 + (r.verdict.ceilingPass ? T ("Short-term ceiling (5 dB) never exceeded.", "Plafond court terme (5 dB) jamais dépassé.")
-                                          : T ("Short-term ceiling (5 dB) exceeded for ", "Plafond court terme (5 dB) dépassé pendant ")
-                                                + duration (r.verdict.overCeilingSeconds) + T ("; most at ", " ; le plus à ") + tc (r.verdict.ceilingAt) + ": "
-                                                + escape (explain (r.ceilingWhy)))
-                 + "</p>";
 
         // The channels analysed and their bass: a screen left silent by the channel assignment shows here
         if (r.bassSeconds > 0.0)

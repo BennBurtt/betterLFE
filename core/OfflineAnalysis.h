@@ -87,11 +87,10 @@ struct ReelReport
     std::vector<float> timeline;            // robustness, one value a second (-1: no bass)
     std::vector<Why> timelineWhy;           // the reasons at that lowest value
 
-    // The verdict, as EBU R 128 judges integrated loudness (see IntegratedBass): the playback
-    // systems worked out once on the gated, integrated matrix; pass when every one stays within
-    // the tolerance. `integrated` is that result, with every factor, system and band.
+    // The verdict (see Verdict): every short-term value heard within the tolerance. `integrated`,
+    // for information: the playback systems worked out on the whole reel averaged (IntegratedBass),
+    // with every factor, system and band.
     Verdict::Result verdict;
-    Why ceilingWhy;                             // the reasons where the short-term ceiling is most exceeded
     Translation integrated;
     struct Band { double screenDb = -300.0, lfeDb = -300.0; };     // integrated level of the screen sum and of the LFE as heard, dB SPL
     std::array<Band, ChainResult::numBands> integratedBands;
@@ -100,8 +99,7 @@ struct ReelReport
     PlaybackSimulator::Level level = PlaybackSimulator::Level::medium;
     double lfeGainDb = 10.0;
 
-    // Short-term (3 s) values, descriptive as the loudness range is (EBU Tech 3342): their 10th
-    // percentile, the time out of tolerance
+    // The short-term (3 s) values that count: the lowest, the time out of tolerance
     Verdict::Result shortTermStats;
     std::vector<Verdict::ShortTerm> shortTerm;
     double verdictBlockSeconds = 0.1;
@@ -123,8 +121,8 @@ public:
                                const Pull& pull, const ReelSettings& settings, const std::function<bool (double)>& progress = {});
 
     /** One page for all the reels: a summary table, then each reel with its findings and its events. */
-    /** The programme's verdict: every reel's blocks integrated together, as R 128 measures a programme.
-        `integrated`, if given, receives the programme's integrated result. */
+    /** The programme's verdict: every reel's short-term values together. `integrated`, if given, receives
+        the programme's integrated result (for information). */
     static Verdict::Result programmeVerdict (const std::vector<ReelReport>& reels, Translation* integrated = nullptr,
                                              std::array<ReelReport::Band, ChainResult::numBands>* bands = nullptr);
 

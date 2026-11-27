@@ -29,7 +29,7 @@ struct ConformanceVector
 
     std::string file;           // TestScene::file
     Expect verdict;
-    double score;               // 10th percentile of the gated short-term scores
+    double score;               // integrated score (stable: the lowest short-term value is not)
     double tolerance;           // allowed difference on the score, points
 };
 

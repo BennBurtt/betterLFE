@@ -238,7 +238,7 @@ int main (int argc, char** argv)
                           "Each file starts with one second of silence. Loop a file for a steadier read-out.\n"
                           "Default settings assumed: transient check switched on (Transients panel), level Strong, both polarities, LFE +10 dB box checked.\n"
                           "\"Measured\" is what the analysis engine itself reads at the end of the file.\n"
-                          "\"Verdict\" is the file analysed as a reel (File > Analyse files): integrated as EBU R 128 integrates loudness, pass at 100 and under the short-term ceiling.\n\n");
+                          "\"Verdict\" is the file analysed as a reel (File > Analyse files): pass when every short-term value heard stays within the tolerance; the integrated score is given for information.\n\n");
 
     std::printf ("%-36s %6s %6s %6s %7s   %-17s %s\n", "file", "score", "inter", "depen", "LFE dB", "corr L / C / R", "transients");
 
@@ -265,8 +265,8 @@ int main (int argc, char** argv)
         const auto& vectors = Conformance::vectors();
         const auto expected = std::find_if (vectors.begin(), vectors.end(), [&] (const ConformanceVector& v) { return v.file == scene.file; });
         char verdict[200];
-        std::snprintf (verdict, sizeof (verdict), "%s, integrated %.1f%s", ! reel.verdict.hasBass ? "nothing to judge" : reel.verdict.pass ? "PASS" : "FAIL",
-                       reel.verdict.score,
+        std::snprintf (verdict, sizeof (verdict), "%s, integrated (information) %.1f%s", ! reel.verdict.hasBass ? "nothing to judge" : reel.verdict.pass ? "PASS" : "FAIL",
+                       reel.verdict.integratedScore,
                        expected == vectors.end() ? " (no conformance vector)"
                                                  : (Conformance::meets (reel, *expected) ? " (meets its conformance vector)" : " (DOES NOT MEET its conformance vector)"));
 
