@@ -40,6 +40,10 @@ public:
     static constexpr double percentile = 0.10;          // EBU Tech 3342, lower percentile
     static constexpr double passScore = 99.5;           // 100 once rounded: within the tolerance everywhere
 
+    // The ceiling of a short-term value, as EBU R 128 s1 caps short-term loudness at the target + 5 LU:
+    // no short-term (3 s) change beyond 5 dB on any conforming system, in any band heard
+    static constexpr double maxShortTermDb = 5.0;
+
     struct ShortTerm
     {
         double score = 100.0;
@@ -54,6 +58,12 @@ public:
         double gateDb = -300.0;     // the relative gate applied, dB SPL
         double gatedSeconds = 0.0;  // time the verdict rests on
         double belowSeconds = 0.0;  // of which under the pass score
+
+        // The two criteria, as R 128: integrated within the tolerance, and no short-term value over the ceiling
+        bool integratedPass = true, ceilingPass = true;
+        double ceilingScore = 100.0;        // the lowest short-term score with the ceiling (5 dB) as tolerance
+        double ceilingAt = -1.0;            // where (timeline seconds)
+        double overCeilingSeconds = 0.0;    // time over the ceiling
     };
 
     explicit Verdict (double blockSeconds = 0.1) : blockSeconds (blockSeconds) {}

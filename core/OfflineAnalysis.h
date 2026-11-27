@@ -9,6 +9,7 @@
 #include "AnalysisRunner.h"
 #include "EventLog.h"
 #include "PlaybackSim.h"
+#include "Integrated.h"
 #include "Verdict.h"
 
 #include <atomic>
@@ -86,9 +87,23 @@ struct ReelReport
     std::vector<float> timeline;            // robustness, one value a second (-1: no bass)
     std::vector<Why> timelineWhy;           // the reasons at that lowest value
 
-    // The verdict (see Verdict): gated short-term scores, their 10th percentile, pass or fail
+    // The verdict, as EBU R 128 judges integrated loudness (see IntegratedBass): the playback
+    // systems worked out once on the gated, integrated matrix; pass when every one stays within
+    // the tolerance. `integrated` is that result, with every factor, system and band.
     Verdict::Result verdict;
-    std::vector<Verdict::ShortTerm> shortTerm;  // kept for the programme's verdict, every reel together
+    Why ceilingWhy;                             // the reasons where the short-term ceiling is most exceeded
+    Translation integrated;
+    struct Band { double screenDb = -300.0, lfeDb = -300.0; };     // integrated level of the screen sum and of the LFE as heard, dB SPL
+    std::array<Band, ChainResult::numBands> integratedBands;
+    IntegratedBass integratedBass;              // kept for the programme, every reel together
+    PlaybackSimulator::Tuning tuning;
+    PlaybackSimulator::Level level = PlaybackSimulator::Level::medium;
+    double lfeGainDb = 10.0;
+
+    // Short-term (3 s) values, descriptive as the loudness range is (EBU Tech 3342): their 10th
+    // percentile, the time out of tolerance
+    Verdict::Result shortTermStats;
+    std::vector<Verdict::ShortTerm> shortTerm;
     double verdictBlockSeconds = 0.1;
     std::string verdictLevel;                   // the tolerance it was judged at (Soft, Medium, Strong)
 
@@ -108,8 +123,14 @@ public:
                                const Pull& pull, const ReelSettings& settings, const std::function<bool (double)>& progress = {});
 
     /** One page for all the reels: a summary table, then each reel with its findings and its events. */
-    /** The programme's verdict: every reel's short-term values together, then the same gates and percentile. */
-    static Verdict::Result programmeVerdict (const std::vector<ReelReport>& reels);
+    /** The programme's verdict: every reel's blocks integrated together, as R 128 measures a programme.
+        `integrated`, if given, receives the programme's integrated result. */
+    static Verdict::Result programmeVerdict (const std::vector<ReelReport>& reels, Translation* integrated = nullptr,
+                                             std::array<ReelReport::Band, ChainResult::numBands>* bands = nullptr);
+
+    /** The verdict of integrated blocks (a reel's, or several merged). */
+    static Verdict::Result judge (const IntegratedBass&, const PlaybackSimulator::Tuning&, PlaybackSimulator::Level, double lfeGainDb,
+                                  Translation& integrated, std::array<ReelReport::Band, ChainResult::numBands>* bands = nullptr);
 
     static std::string htmlReport (const std::vector<ReelReport>& reels, FrameRate rate, const std::string& title, bool french = false);
 };

@@ -2171,13 +2171,43 @@ void testOfflineReel()
            "each channel's bass is reported (L and R alike here)", r.channelBassDbfs[0] - r.channelBassDbfs[2]);
 
     // 20 s of the 58 s judged work against C: more than a tenth of the bass time, the reel fails
-    std::printf ("  verdict: %s, 10th percentile %.0f over %.0f s, %.0f s under 100\n", r.verdict.pass ? "pass" : "fail", r.verdict.score,
-                 r.verdict.gatedSeconds, r.verdict.belowSeconds);
-    check (r.verdict.hasBass && ! r.verdict.pass && r.verdict.belowSeconds > 15.0 && r.verdict.gatedSeconds > 50.0,
-           "verdict: the reel with 20 s of LFE against C fails", r.verdict.score);
+    std::printf ("  verdict: %s; integrated %.0f over %.0f s; %.0f s under 100 short-term; ceiling: lowest %.0f at %.0f s, %.1f s over\n",
+                 r.verdict.pass ? "pass" : "fail", r.verdict.score, r.verdict.gatedSeconds, r.verdict.belowSeconds, r.verdict.ceilingScore,
+                 r.verdict.ceilingAt - 3600.0, r.verdict.overCeilingSeconds);
+    // As R 128 judges loudness: the LFE against C moves the bass by about 3 dB (L and R carry bass too) for
+    // 20 s of 57: out of the 2 dB tolerance short-term, within it integrated, under the 5 dB ceiling
+    check (r.verdict.hasBass && r.verdict.integratedPass && r.verdict.ceilingPass && r.verdict.belowSeconds > 15.0 && r.verdict.gatedSeconds > 50.0,
+           "R 128 way: 20 s of a 3 dB change in 57 s passes integrated and under the ceiling; the short-term values say where", r.verdict.belowSeconds);
     const auto programme = OfflineAnalyzer::programmeVerdict ({ r, r });
-    check (programme.pass == r.verdict.pass && std::abs (programme.gatedSeconds - 2.0 * r.verdict.gatedSeconds) < 1e-6,
-           "the programme's verdict pools every reel's short-term values", programme.gatedSeconds);
+    check (programme.pass == r.verdict.pass && std::abs (programme.gatedSeconds - 2.0 * r.verdict.gatedSeconds) < 0.5,
+           "the programme's verdict integrates every reel's blocks together", programme.gatedSeconds);
+
+    // The ceiling: C alone on the screen, the LFE its copy from 20 to 40 s (an inverted subwoofer cancels it)
+    {
+        size_t at = 0;
+        const auto pullCopy = [&] (float* out, int maxFrames)
+        {
+            const int n = (int) std::min ((size_t) maxFrames, c.size() - at);
+
+            for (int i = 0; i < n; ++i, ++at)
+            {
+                const double time = (double) at / sampleRate;
+                out[i * 4 + 0] = 0.0f;
+                out[i * 4 + 1] = c[at];
+                out[i * 4 + 2] = 0.0f;
+                out[i * 4 + 3] = time >= 20.0 && time < 40.0 ? c[at] : 0.3f * lfeOwn[at];
+            }
+
+            return n;
+        };
+
+        const auto copy = OfflineAnalyzer::analyse ("Reel 2", sampleRate, 7200.0, (long long) c.size(), pullCopy, settings);
+        std::printf ("  LFE copied on a lone centre for 20 s: integrated %.0f (%s), ceiling lowest %.0f, %.1f s over; verdict %s\n",
+                     copy.verdict.score, copy.verdict.integratedPass ? "pass" : "fail", copy.verdict.ceilingScore, copy.verdict.overCeilingSeconds,
+                     copy.verdict.pass ? "pass" : "fail");
+        check (! copy.verdict.ceilingPass && copy.verdict.overCeilingSeconds > 15.0 && ! copy.verdict.pass,
+               "the short-term ceiling (5 dB, as R 128 s1) fails a passage an inverted subwoofer cancels", copy.verdict.overCeilingSeconds);
+    }
 
     const auto html = OfflineAnalyzer::htmlReport ({ r }, FrameRate::fps25, "Test", true);
     check (html.find ("Reel 1") != std::string::npos && html.find ("<svg") != std::string::npos && html.find ("01:00:00:00") != std::string::npos,
