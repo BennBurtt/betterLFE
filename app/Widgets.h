@@ -116,20 +116,20 @@ private:
 };
 
 //==============================================================================
-/** Shared log-frequency axis (5 - 150 Hz) of the two plots. */
+/** Shared linear frequency axis (0 - 150 Hz) of the two plots: every hertz the same width. */
 struct FrequencyAxis
 {
-    static constexpr double lo = 5.0, hi = 150.0;
+    static constexpr double lo = 0.0, hi = 150.0;
     static constexpr int leftMargin = 62, rightMargin = 22;
 
     static float xFor (double hz, juce::Rectangle<float> area)
     {
-        return area.getX() + area.getWidth() * (float) (std::log (hz / lo) / std::log (hi / lo));
+        return area.getX() + area.getWidth() * (float) ((hz - lo) / (hi - lo));
     }
 
     static double hzFor (float x, juce::Rectangle<float> area)
     {
-        return lo * std::pow (hi / lo, (double) ((x - area.getX()) / area.getWidth()));
+        return lo + (hi - lo) * (double) ((x - area.getX()) / area.getWidth());
     }
 
     static void drawVerticalGrid (juce::Graphics&, juce::Rectangle<float> area);

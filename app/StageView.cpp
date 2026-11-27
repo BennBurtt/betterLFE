@@ -199,12 +199,13 @@ void StageView::paint (juce::Graphics& g)
 
     top = std::ceil (top / 5.0) * 5.0 + 3.0;
     const double bottom = top - 40.0;
-    const auto xOf = [&plot] (double hz) { return plot.getX() + plot.getWidth() * (float) (std::log (hz / 20.0) / std::log (10.0)); };
+    // Linear frequency axis, 0 to 200 Hz, as the analyzer's
+    const auto xOf = [&plot] (double hz) { return plot.getX() + plot.getWidth() * (float) juce::jlimit (0.0, 1.0, hz / 200.0); };
     const auto yOf = [&] (double db) { return plot.getY() + plot.getHeight() * (float) juce::jlimit (0.0, 1.0, (top - db) / (top - bottom)); };
 
     g.setFont (uiFont (11.0f));
 
-    for (double hz : { 20.0, 30.0, 50.0, 80.0, 100.0, 150.0, 200.0 })
+    for (double hz : { 0.0, 20.0, 40.0, 60.0, 80.0, 100.0, 120.0, 140.0, 160.0, 180.0, 200.0 })
     {
         g.setColour (juce::Colours::white.withAlpha (0.08f));
         g.fillRect (xOf (hz), plot.getY(), 1.0f, plot.getHeight());
@@ -228,7 +229,7 @@ void StageView::paint (juce::Graphics& g)
     {
         juce::Path p;
 
-        for (size_t k = 0; k < curve.size() && k < result.hz.size(); ++k)
+        for (size_t k = 0; k < curve.size() && k < result.hz.size() && result.hz[k] <= 200.0; ++k)
         {
             const auto pt = juce::Point<float> (xOf (result.hz[k]), yOf (curve[k]));
 

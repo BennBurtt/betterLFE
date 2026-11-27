@@ -79,8 +79,9 @@ namespace
         return -12.0 * (1.0 - pos) + 3.0 * std::exp (-0.5 * std::pow ((hz - 80.0) / 25.0, 2.0));
     }
 
-    const int frequencyTicks[] = { 5, 7, 10, 15, 20, 30, 40, 50, 60, 80, 100, 120, 150 };
-    const int minorTicks[] = { 6, 8, 9, 12, 25, 35, 45, 70, 90, 110, 130, 140 };
+    // Linear axis: a line every 10 Hz, labelled; a faint one every 5 Hz
+    const int frequencyTicks[] = { 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150 };
+    const int minorTicks[] = { 5, 15, 25, 35, 45, 55, 65, 75, 85, 95, 105, 115, 125, 135, 145 };
 }
 
 //==============================================================================
@@ -608,7 +609,7 @@ void SpectrumPlot::paint (juce::Graphics& g)
 
         for (size_t i = 0; i < freqs.size(); ++i)
         {
-            if (freqs[i] < 0.8 * FrequencyAxis::lo || freqs[i] > 1.1 * FrequencyAxis::hi)
+            if (freqs[i] < FrequencyAxis::lo || freqs[i] > 1.1 * FrequencyAxis::hi)
                 continue;
 
             const float x = FrequencyAxis::xFor (freqs[i], area);

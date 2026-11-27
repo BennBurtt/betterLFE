@@ -2,8 +2,9 @@
 
 Le LCR est toujours la référence : tout est exprimé comme « ce que fait le LFE
 par rapport au canal d'écran ». L'analyse porte sur la bande commune aux deux,
-de 5 à 190 Hz (affichée de 5 à 150 Hz), après filtrage anti-repliement et
-décimation vers ~500 Hz.
+de 5 à 190 Hz (affichée de 0 à 150 Hz sur un axe **linéaire** : chaque hertz
+a la même largeur ; l'onglet Régie, de 0 à 200 Hz, de même), après filtrage
+anti-repliement et décimation vers ~500 Hz.
 
 Tout est calculé sur des rapports ou en énergie logarithmique : les deux
 détecteurs se comportent de la même façon de −10 dBFS à −100 dBFS. En dessous
