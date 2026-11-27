@@ -373,11 +373,12 @@ en interaction.
 | Famille | Cas | Nombre |
 |---|---|---|
 | Cinéma | sub trop près ou trop loin de 0,9 m et 1,7 m (soit ±2,5 et ±5 ms à 343 m/s), ou en place × polarité normale ou inversée | 10 |
+| Cinéma, sub coupé sous 25 Hz | sub en place, dans les deux polarités, avec le coupe-bas optionnel de 12 dB/octave sous 25 Hz que permet la SMPTE RP 2096-1 [53] (Butterworth 2ᵉ ordre à 25 Hz sur le LFE). Un infra-grave qui n'existe que dans le LFE y perd 4 à 5 dB à 20 Hz | 2 |
 | Bass management | canaux d'écran croisés vers le sub (Linkwitz-Riley 4ᵉ ordre) à 60, 80, 100 Hz, LFE passe-bas 120 Hz ; avec et sans passe-bas raide à 120 Hz tenant lieu de filtre d'encodeur. Le grave d'écran redirigé vers le sub garde son niveau (gain 1, recombiné en passe-tout) ; seul le canal LFE reçoit le +10 dB, comme le distingue la SMPTE RP 200 [9] | 6 |
 | Stéréo | le mix sans son LFE, comme dans tout downmix deux canaux. Seul le LFE est retiré : la façade reste sommée comme dans la référence, pour que la façon dont L, C et R se replient (qui ne dépend pas du LFE) ne compte pas comme une perte | 1 |
 
 **Dépendance au niveau du sub (« LFE level dependence »).** Un avertissement,
-qui retire aussi jusqu'à 20 % du score. Chacun des 16 systèmes cinéma et bass management est recalculé avec son
+qui retire aussi jusqu'à 20 % du score. Chacun des 18 systèmes cinéma et bass management est recalculé avec son
 sub réglé à ±1, ±2, ±3 et ±6 dB. Avec un LFE sans rapport avec la façade, le
 grave suit simplement la somme des puissances : c'est attendu, tout comme un
 grave qui monte de 1 dB quand il est entièrement dans un LFE joué 1 dB plus
@@ -387,7 +388,7 @@ portant au moins 20 % du grave) :
 `écart = variation réelle − variation attendue d'un LFE sans rapport`
 
 La valeur affichée est la **moyenne** de cet écart sur tous les cas calculés
-(16 systèmes × 8 niveaux, la bande la plus touchée de chaque cas), avec le
+(18 systèmes × 8 niveaux, la bande la plus touchée de chaque cas), avec le
 **maximum** entre parenthèses.
 
 Un écart négatif est une annulation qui s'installe, un écart positif un grave
@@ -452,6 +453,45 @@ Pour chaque système et chaque bande (20–30, 30–60, 60–90, 90–120 Hz) :
    celle de la bande dans le grave de la référence. Juger par bande évite
    qu'une annulation à 40 Hz soit masquée par du niveau à 100 Hz.
 
+### 3.5 bis Au choix : la sonie de Zwicker (ISO 532-1)
+
+Case « Sonie de Zwicker, ISO 532-1 » de la carte Source, décochée par défaut.
+Cochée, les systèmes cinéma, bass management et other systems ne sont plus
+notés bande par bande : **tout le grave est noté par sa sonie**, calculée par la
+méthode de Zwicker pour les sons stationnaires d'ISO 532-1:2017 [38].
+
+1. Le grave de la référence et celui du système sont rangés en tiers d'octave
+   de 25 à 125 Hz (niveaux en dB SPL au niveau d'écoute choisi, comme en 3.2).
+   Les tiers d'octave plus hauts sont laissés vides : seul le grave est jugé.
+2. Sonie `N` en sones, champ **diffus** (une salle de cinéma dans le grave ;
+   la TASA [57] additionne d'ailleurs les canaux en puissance, comme le champ
+   réverbéré d'une salle). Code porté de l'annexe A.4 de la norme (programme
+   normatif, publié gratuitement par l'ISO) ; vérifié sur son annexe B.2 :
+   83,2957 sone et 103,80 phones pour le signal de test 1, sonie spécifique
+   identique à 0,0001 près.
+3. `doublements = log2(N système / N référence)`. La tolérance `T` reste en
+   dB : on calcule la sonie de la référence montée et baissée de `T` dB, ce qui
+   donne la marge en doublements `t`, à la hausse et à la baisse.
+   `pénalité = borne((|doublements| − t) / (1 − t), 0, 1)` : zéro dans la
+   tolérance, 1 quand la sonie double ou est divisée par deux.
+
+Ce qui change : sous 90 Hz, le modèle de Zwicker range tous les tiers
+d'octave de 25 à 80 Hz dans **une seule bande critique**. Une annulation à
+40 Hz compensée par du niveau à 70 Hz y est en partie masquée, alors que la
+notation par bande la compte entière. Le modèle est donc plus indulgent sur
+les annulations étroites, et plus juste sur ce que l'oreille additionne.
+Mesuré sur les fichiers de test (case LFE +10 dB cochée / décochée) :
+inchangés pour les cas extrêmes (01, 02, 05, 17 : 100, 0, 4, 13) ; plus hauts
+pour les annulations partielles (19 : 1 → 11 et 40 → 84 ; 20 : 3 → 14 et
+57 → 88 ; 12 : 23 → 40).
+
+Ce que le modèle ne change pas : la dépendance au LFE (le repli stéréo garde
+sa notation par bande, car son poids de l'infra-grave est défini par bande),
+la dépendance au niveau du sub, et Room Sim (toujours noté bande par bande).
+Coût : un calcul de sonie par système, soit une vingtaine par analyse.
+Limite : ISO 532-1 garde les corrections d'isosonie d'ISO 226:1987 (la norme
+le dit, pour la continuité), pas celles de 2023.
+
 ### 3.6 Score
 
 Deux risques distincts, multipliés, plus une légère retenue pour la dépendance au niveau du sub (20 % au plus, voir 3.4) :
@@ -468,11 +508,12 @@ il survit.
 | Cinéma, sub à 0 ms (les deux polarités) | 1 |
 | Cinéma, sub en retard (+2,5 et +5 ms) | 0,5 |
 | Cinéma, sub en avance (−5 et −2,5 ms) | 0,5 |
+| Cinéma, sub coupé sous 25 Hz (les deux polarités) | 0,5 |
 | Bass management (les six cas) | 1 |
 
 **Dépendance** : `1,00 × pénalité de la stéréo sans LFE`, c'est-à-dire de ce que
 le grave perd partout où le LFE manque ou est mal réglé. Le plafond de 1,00
-place un grave large bande entièrement dans le LFE vers 22 : grave (la salle
+place un grave large bande entièrement dans le LFE vers 3 : grave (la salle
 seule en décide) sans valoir une annulation.
 
 **L'infra-grave est mis à part.** Ce que la stéréo perd est pondéré par la
@@ -559,10 +600,11 @@ de cinéma plus fort, les mêmes mix remontent.
 | Filtres de bass management (Linkwitz-Riley 24 dB/oct) | Pente : au moins 24 dB/octave au-dessus de 120 Hz pour le LFE [53]. Le filtre exact varie selon les appareils |
 | Filtre d'encodeur (Butterworth 8ᵉ ordre à 120 Hz) | Coupure « extrêmement raide » à 120 Hz [54] ; le filtre LFE de Dolby Digital Plus n'est pas public |
 | Écarts de niveau du sub (±1, ±2, ±3 dB ; ±6 dB) | ±3 dB : tolérance du canal sub [53][54] ; ±6 dB au-delà, compté 0,3 : hypothèse |
-| Étendue des défauts de salle (±5 ms, polarité) | **Hypothèse.** Le calibrage vise un sub en polarité et en phase avec le centre [9][53] ; ni ST 202 ni RP 2096-1 ne donnent de tolérance de délai, et le rapport SMPTE [10] n'est pas public |
-| Pertinences des systèmes, plafond de dépendance (1,00), bornes et poids de l'infra-grave (25 et 40 Hz, 30 %), poids de la dépendance au niveau (20 %) | **Hypothèse** d'ingénierie, suivant la consigne (0 ms ×2, avance ×0,5 ; LFE seul vers 20–25). Aucune statistique publiée sur la fréquence de ces défauts |
+| Étendue des défauts de salle (±5 ms, polarité) | **Hypothèse** pour l'étendue. Le calibrage vise un sub en polarité et en phase avec le centre [9][53] ; ni ST 202 ni RP 2096-1 ne donnent de tolérance de délai. Mouterde et coll. 2024 [56] (écoute de 23 experts, façade et subs L-Acoustics) : un décalage de T/6 (T : période à la coupure) reste jugé bon, la qualité est au plus bas vers T/2 ; la perte spectrale ne dépend presque pas du sens (sub en avance ou en retard), seule la perception de deux sources, au-delà de T (19 à 24 ms), apparaît surtout quand le sub est en avance. Vers 80 Hz (T = 12,5 ms), ±2,5 ms vaut T/5 et ±5 ms 0,4 T : du bon au médiocre. Cela appuie des poids égaux en avance et en retard ; leur valeur reste un choix |
+| Coupe-bas du sub sous 25 Hz | Filtre : RP 2096-1 [53] (optionnel, 12 dB/octave). Pertinence 0,5 : hypothèse (permis, pas universel) |
+| Pertinences des systèmes, plafond de dépendance (1,00), bornes et poids de l'infra-grave (25 et 40 Hz, 30 %), poids de la dépendance au niveau (20 %) | **Hypothèse** d'ingénierie (0 ms : 1 ; en avance, en retard, coupe-bas : 0,5). Aucune statistique publiée sur la fréquence de ces défauts |
 | Acoustique de la salle (modes, places) | Hors des systèmes électriques ; simulée à part par Room Sim et Room Sim Pro (modèle modal) |
-| ISO 226 pour des bandes de bruit et de la musique | **Approximation** : ISO 226 décrit des sons purs continus. Un modèle de sonie pour sons complexes (ISO 532-3, Moore-Glasberg-Schlittenlacher) serait plus juste, au prix d'un calcul bien plus lourd |
+| ISO 226 pour des bandes de bruit et de la musique | **Approximation** : ISO 226 décrit des sons purs continus. Le modèle de Zwicker d'ISO 532-1, conçu pour les sons complexes, est proposé au choix (3.5 bis) |
 | Le score sur 100 | **Indice de risque propre à SubGUARD**, construit à partir de mesures et de normes mais avec des pondérations choisies ; ce n'est pas une mesure normalisée de la qualité d'un mix |
 
 ### 3.8 ter Réglages Dev : sourcé ou hypothèse
@@ -576,7 +618,7 @@ voisine d'un chiffre publié reste une hypothèse.
 |---|---|---|---|
 | Tolérance Soft | 3 dB | **sourcé** | la tolérance de ±3 dB permise à un cinéma calibré de 25 à 120 Hz (ST 202 § 6.3, RP 2096-1 § 8.6) [53][54] |
 | Tolérances Medium, Strong | 2 ; 1 dB | hypothèse | choix du mixeur selon le contenu ; 1 dB ≈ plus petit écart de niveau audible [16] |
-| Poids en retard, en avance | 0,5 ; 0,5 | hypothèse | le calibrage vise l'alignement [9][53] ; aucune enquête publiée sur les caissons des salles installées |
+| Poids en retard, en avance | 0,5 ; 0,5 | hypothèse | le calibrage vise l'alignement [9][53] ; l'égalité des deux est appuyée par Mouterde et coll. [56] (la perte spectrale ne dépend presque pas du sens), leur valeur non : aucune enquête publiée sur les caissons des salles installées |
 | Plafond de dépendance au LFE | 1,00 | hypothèse | le principe est sourcé (le LFE ne porte pas le grave du programme [12]), la quantité non |
 | Dépendance au niveau : poids, rouge à | 0,20 ; 3 dB | hypothèse | 3 dB = la moitié ou le double de la puissance ; les écarts essayés jusqu'à ±3 dB sont la tolérance du canal sub [53][54] |
 | Infra-grave : poids, jusqu'à, plein poids dès | 0,30 ; 25 Hz ; 40 Hz | hypothèse | beaucoup de systèmes s'arrêtent au-dessus de 40 Hz |
@@ -585,13 +627,15 @@ voisine d'un chiffre publié reste une hypothèse.
 | Creux contre pics : marge | 1,0 | partiellement sourcé | un creux n'est détecté qu'à une taille plus grande qu'un pic [44][45] ; mais le seuil des creux (63–500 Hz [44]) est comparé à un seuil de pic mesuré plus haut en fréquence [45]. Olive et coll. 1997 [45], qui mesure pics et creux dans le grave, n'a pas pu être lu |
 
 Lues depuis : SMPTE RP 200:2012 [9], ST 202:2010 [54], RP 2096-1:2017 [53],
-Toole 2015 [55]. Elles sourcent la tolérance Soft, les écarts de niveau du sub
-et les pentes de filtre ; aucune ne donne de tolérance de délai. RP 2054:2010
-(sonie des bandes-annonces) n'était qu'un extrait sans la méthode, et ne
-concerne pas le score. Toujours manquants (accès réseau bloqué) : l'étude de
-L-Acoustics sur l'audibilité d'un décalage façade / caissons (AES, 2024), qui
-pourrait remplacer les poids en retard ou en avance, et Olive et coll. 1997
-(seuils des pics et des creux dans le grave), pour la marge creux / pics.
+Toole 2015 [55], Mouterde et coll. 2024 [56], le standard TASA [57] et ISO
+532-1:2017 [38] (son programme normatif, téléchargé chez l'ISO). Elles sourcent
+la tolérance Soft, les écarts de niveau du sub, les pentes de filtre, le
+coupe-bas sous 25 Hz, la symétrie avance / retard et le modèle de Zwicker ;
+aucune ne donne de tolérance de délai. Sans effet sur le score : RP 2054:2010
+(un extrait sans la méthode) et Kaltheuner et coll. 2024 (réseaux audio AVB).
+Toujours manquant : S. E. Olive, P. L. Schuck, J. G. Ryan, S. L. Sally,
+M. E. Bonneville, « The Detection Thresholds of Resonances at Low
+Frequencies », *JAES* 45(3), 116–128 (1997), pour la marge creux / pics.
 
 ### 3.8 bis Dépendance au LFE : ce que dit la littérature
 
@@ -1657,9 +1701,8 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
 - Tout en bas (5–15 Hz), la résolution est limitée par la durée de la fenêtre :
   utiliser le mode « Ultra (2 s) » pour cette zone.
 - Les surrounds et hauteurs ne sont pas analysés (§ 3.4 bis).
-- Le coupe-bas optionnel du canal sub sous 25 Hz (12 dB/octave, RP 2096-1
-  [53]) n'est pas simulé dans les systèmes cinéma : l'infra-grave du LFE y est
-  supposé joué.
+- Le modèle de Zwicker (3.5 bis) ne note que les systèmes de lecture ; Room
+  Sim reste noté bande par bande.
 - Le niveau de référence est pris à −20 dBFS RMS ; RP 200 le mesure avec un
   appareil à réponse moyenne, ce qui donne environ 0,6 dB d'écart [9] (A.6).
 - Les systèmes de lecture sont des modèles électriques ; l'acoustique d'une
@@ -1752,10 +1795,11 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
     Equal-Loudness-Level Contours" from 2003 to 2023 edition: the background
     and results », *Acoust. Sci. & Tech.* 45(1), 2024.
 38. ISO 532-1:2017, *Acoustics — Methods for calculating loudness — Part 1:
-    Zwicker method* (relation entre sonie et niveau d'isosonie : 10 phones par
-    doublement à partir de 40 phones, `LN = 40·(N + 0,0005)^0,35` en dessous).
-    Texte de la norme non consulté ; formule relevée dans la littérature qui la
-    cite.
+    Zwicker method*, et son programme normatif (annexe A.4) et ses signaux de
+    validation (annexe B), publiés à standards.iso.org/iso/532/-1/ed-1/en
+    (relation entre sonie et niveau d'isosonie : 10 phones par doublement à
+    partir de 40 phones, `LN = 40·(N + 0,0005)^0,35` en dessous, fonction
+    `f_sone_to_phon`).
 39. L. E. Kinsler, A. R. Frey, A. B. Coppens, J. V. Sanders, *Fundamentals of
     Acoustics*, 4e éd., Wiley, 2000 (piston bafflé, directivité) ; L. L.
     Beranek, T. J. Mellow, *Acoustics: Sound Fields and Transducers*,
@@ -1812,6 +1856,13 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
     à faible Q, comptent plus que les étroits).
 55. F. E. Toole, « The Measurement and Calibration of Sound Reproducing
     Systems », *J. Audio Eng. Soc.* 63(7/8), 512–541 (2015).
+56. T. Mouterde, S. Moulin, N. Epain, E. Corteel, « On the perception of
+    time-alignment between full-range speakers and subwoofers for sound
+    reinforcement », AES International Conference on Acoustics & Sound
+    Reinforcement, Le Mans, 2024, paper 8.
+57. TASA (Trailer Audio Standards Association), *The TASA Standard*, révision
+    2015 et annexe Dolby Atmos (2018) : −20 dBFS = 85 dB(C) par canal ; canaux
+    additionnés en puissance, comme dans le champ réverbéré d'une salle.
 
 
 ## Niveau du LFE et réglages

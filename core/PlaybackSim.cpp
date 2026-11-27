@@ -1,4 +1,5 @@
 #include "PlaybackSim.h"
+#include "Loudness532.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,6 +14,60 @@ namespace
     using cd = std::complex<double>;
     constexpr double pi = 3.14159265358979323846;
     constexpr double lfeLowPassHz = 120.0;
+    constexpr double subHighPassHz = 25.0;     // SMPTE RP 2096-1 6: optional LFE high-pass below 25 Hz
+
+    // Zwicker model: the third-octave bands of ISO 532-1 that the analysed bass reaches (25 to 125 Hz)
+    constexpr int numBassThirds = 8;
+
+    // Third-octave levels (dB SPL) of the bass from powers summed over the analysis grid (weighted by
+    // frequency, as the rating bands), the bands above 125 Hz left silent; shiftDb moves them all
+    std::array<double, Loudness532::numThirdOctaves> bassThirdLevels (const double* powers, const double* weights, double windowSeconds,
+                                                                      double listeningLevelDbC, double shiftDb)
+    {
+        std::array<double, Loudness532::numThirdOctaves> levels;
+        levels.fill (-100.0);
+
+        for (int k = 0; k < numBassThirds; ++k)
+        {
+            if (weights[k] <= 0.0 || powers[k] <= 0.0)
+                continue;
+
+            // As splOf: mean power density over the part of the band analysed (20-120 Hz), Hann window
+            const double centre = Loudness532::centreHz()[(size_t) k];
+            const double lo = std::max (centre * std::pow (2.0, -1.0 / 6.0), PlaybackSimulator::bandLimits[0]);
+            const double hi = std::min (centre * std::pow (2.0, 1.0 / 6.0), PlaybackSimulator::bandLimits[ChainResult::numBands]);
+            const double rms = powers[k] / weights[k] * (hi - lo) * windowSeconds / 3.0;
+            levels[(size_t) k] = listeningLevelDbC + (10.0 * std::log10 (rms + 1e-30) - PlaybackSimulator::referenceDbfs) + shiftDb;
+        }
+
+        return levels;
+    }
+
+    // Zwicker model: 0 within the loudness change the tolerance gives (up or down), 1 at a doubling or halving
+    double zwickerRating (double sone, double referenceSone, double toleranceUp, double toleranceDown, double& ratio)
+    {
+        ratio = (sone + 1e-9) / (referenceSone + 1e-9);
+
+        if (referenceSone < 1e-4 && sone < 1e-4)
+            return 0.0;
+
+        const double doublings = std::log2 (ratio);
+        const double allowed = std::min (doublings >= 0.0 ? toleranceUp : toleranceDown, 0.9);
+        return std::clamp ((std::abs (doublings) - allowed) / (1.0 - allowed), 0.0, 1.0);
+    }
+
+    int thirdOf (double hz)
+    {
+        for (int k = 0; k < numBassThirds; ++k)
+        {
+            const double centre = Loudness532::centreHz()[(size_t) k];
+
+            if (hz >= centre * std::pow (2.0, -1.0 / 6.0) && hz < centre * std::pow (2.0, 1.0 / 6.0))
+                return k;
+        }
+
+        return -1;
+    }
     constexpr double silencePower = 1e-19;      // mean per-bin power under which there is no bass at all
     constexpr int numBands = ChainResult::numBands;
 
@@ -50,7 +105,19 @@ namespace
     Gains gainsFor (const ChainResult& chain, double hz, double lfeGain)
     {
         if (chain.kind == ChainResult::Kind::cinema)
-            return { 1.0, lfeGain * (chain.inverted ? -1.0 : 1.0) * std::polar (1.0, -2.0 * pi * hz * chain.delayMs * 0.001) };
+        {
+            cd lfe = lfeGain * (chain.inverted ? -1.0 : 1.0) * std::polar (1.0, -2.0 * pi * hz * chain.delayMs * 0.001);
+
+            // The optional subwoofer high-pass under 25 Hz, 12 dB/octave (SMPTE RP 2096-1 6):
+            // a second-order Butterworth high-pass, s^2 / (s^2 + sqrt 2 s + 1)
+            if (chain.subHighPass)
+            {
+                const cd s (0.0, hz / subHighPassHz);
+                lfe *= s * s / (s * s + std::sqrt (2.0) * s + 1.0);
+            }
+
+            return { 1.0, lfe };
+        }
 
         cd lfe = lfeGain * lr4LowPass (hz, lfeLowPassHz);
 
@@ -333,6 +400,7 @@ void PlaybackSimulator::computeOthers (const Analysis& a, Translation& t, Level 
         chain.name = spec.name;
         chain.weight = 1.0;
         double band[numBands] = {}, reference[numBands] = {}, total = 0.0, referenceTotal = 0.0;
+        double thirds[numBassThirds] = {}, referenceThirds[numBassThirds] = {}, thirdWeight[numBassThirds] = {};
 
         for (size_t g = 0; g < n; ++g)
         {
@@ -391,6 +459,13 @@ void PlaybackSimulator::computeOthers (const Analysis& a, Translation& t, Level 
             reference[b] += hz * uncancelledHere;
             total += hz * std::max (0.0, power);
             referenceTotal += hz * uncancelledHere;
+
+            if (const int k = thirdOf (hz); k >= 0)
+            {
+                thirds[k] += hz * std::max (0.0, power);
+                referenceThirds[k] += hz * uncancelledHere;
+                thirdWeight[k] += hz;
+            }
         }
 
         // Rated as the playback systems: band by band, the tolerance, a doubling of loudness for the full penalty,
@@ -425,6 +500,16 @@ void PlaybackSimulator::computeOthers (const Analysis& a, Translation& t, Level 
 
         for (double v : t.bandAudible)
             heardAtAll = std::max (heardAtAll, v);
+
+        // Zwicker model: the whole bass by its loudness, against the same legs with nothing cancelled
+        if (tuning.zwicker)
+        {
+            const auto levels = [&] (const double* p, double shift) { return bassThirdLevels (p, thirdWeight, a.windowSeconds, tuning.listeningLevelDbC, shift); };
+            const double ref = Loudness532::loudness (levels (referenceThirds, 0.0), true);
+            const double up = std::log2 ((Loudness532::loudness (levels (referenceThirds, tolerance), true) + 1e-9) / (ref + 1e-9));
+            const double down = std::log2 ((ref + 1e-9) / (Loudness532::loudness (levels (referenceThirds, -tolerance), true) + 1e-9));
+            chain.penalty = zwickerRating (Loudness532::loudness (levels (thirds, 0.0), true), ref, up, down, chain.loudnessRatio);
+        }
 
         chain.penalty = std::min (chain.penalty, 1.0) * heardAtAll;
         t.others.push_back (chain);
@@ -486,6 +571,18 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             c.name = text;
             t.chains.push_back (c);
         }
+
+    // The subwoofer in place, with the optional high-pass under 25 Hz (RP 2096-1)
+    for (bool inverted : { false, true })
+    {
+        ChainResult c;
+        c.kind = ChainResult::Kind::cinema;
+        c.inverted = inverted;
+        c.subHighPass = true;
+        c.weight = tuning.highPassRelevance;
+        c.name = inverted ? "cinema, sub high-passed at 25 Hz, inverted" : "cinema, sub high-passed at 25 Hz";
+        t.chains.push_back (c);
+    }
 
     for (bool encoder : { false, true })
         for (double corner : { 60.0, 80.0, 100.0 })
@@ -622,6 +719,37 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         heardAtAll = std::max (heardAtAll, t.bandAudible[(size_t) b]);
     }
 
+    // Zwicker model (ISO 532-1): the reference bass in third-octave bands, its loudness, and how
+    // much a change of the tolerance (in dB, the whole bass up or down) moves that loudness
+    t.zwicker = tuning.zwicker;
+    double referenceThirds[numBassThirds] = {}, thirdWeight[numBassThirds] = {};
+    double toleranceUp = 0.0, toleranceDown = 0.0;
+
+    const auto thirdLevels = [&] (const double* powers, double shiftDb)
+    {
+        return bassThirdLevels (powers, thirdWeight, a.windowSeconds, tuning.listeningLevelDbC, shiftDb);
+    };
+
+    if (t.zwicker)
+    {
+        for (size_t g = 0; g < n; ++g)
+        {
+            const int k = thirdOf (a.grid[g]);
+
+            if (k >= 0 && bandOf (a.grid[g]) >= 0)
+            {
+                referenceThirds[k] += a.grid[g] * referencePower[g];
+                thirdWeight[k] += a.grid[g];
+            }
+        }
+
+        t.referenceSone = Loudness532::loudness (thirdLevels (referenceThirds, 0.0), true);
+        const double up = Loudness532::loudness (thirdLevels (referenceThirds, tolerance), true);
+        const double down = Loudness532::loudness (thirdLevels (referenceThirds, -tolerance), true);
+        toleranceUp = std::log2 ((up + 1e-9) / (t.referenceSone + 1e-9));
+        toleranceDown = std::log2 ((t.referenceSone + 1e-9) / (down + 1e-9));
+    }
+
     // Each system against the reference, band by band
     double worst = -1.0;
     double levelSum = 0.0, levelWeightSum = 0.0, levelMax = 0.0;
@@ -635,6 +763,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         // For the level dependence: the same bands with the subwoofer off
         // its level, as they are and as an unrelated LFE would give them
         double screenPart[numBands] = {}, lfePart[numBands] = {}, crossPart[numBands] = {};
+        double thirds[numBassThirds] = {};
 
         for (size_t g = 0; g < n; ++g)
         {
@@ -667,6 +796,9 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
             band[b] += hz * std::max (power, 0.0);
             total += hz * std::max (power, 0.0);
+
+            if (const int k = thirdOf (hz); k >= 0)
+                thirds[k] += hz * std::max (power, 0.0);
         }
 
         chain.changeDb = limited ((total + 1e-60) / (referenceTotal + 1e-60));
@@ -706,6 +838,12 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             const double relevance = isStereo && reference[b] > 0.0 ? smallSystems[b] / reference[b] : 1.0;
             chain.penalty += share * rated * relevance;
         }
+
+        // Zwicker model: the playback systems are rated on the loudness of the whole bass (the
+        // stereo downmix keeps its band-by-band rating: its infra-bass weight is per band)
+        if (t.zwicker && ! isStereo)
+            chain.penalty = zwickerRating (Loudness532::loudness (thirdLevels (thirds, 0.0), true), t.referenceSone,
+                                           toleranceUp, toleranceDown, chain.loudnessRatio);
 
         // Scaled by how many listeners hear the bass at all
         chain.penalty = std::min (chain.penalty, 1.0) * heardAtAll;

@@ -92,6 +92,7 @@ struct ChainResult
     bool inverted = false;      // cinema: subwoofer polarity
     double crossoverHz = 0.0;   // bass managed
     bool encoderFilter = false; // bass managed: LFE through the encoder low-pass model
+    bool subHighPass = false;   // cinema: subwoofer with the optional 25 Hz high-pass, 12 dB/octave (SMPTE RP 2096-1)
     int other = -1;             // other systems: which (PlaybackSimulator::OtherSystem)
 
     static constexpr int numBands = 4;
@@ -101,6 +102,7 @@ struct ChainResult
     std::array<double, numBands> bandChangeDb {};   // same per band (20-30, 30-60, 60-90, 90-120 Hz)
     double penalty = 0.0;                           // 0..1, perceptual, see the header comment
     double weight = 0.0;                            // relevance, 0..1: how much this system counts
+    double loudnessRatio = 1.0;                     // Zwicker model: loudness of the bass here against the reference
 };
 
 struct Translation
@@ -108,6 +110,8 @@ struct Translation
     static constexpr double bandEdges[4] = { 30.0, 60.0, 90.0, 120.0 };     // overlap bands
 
     bool hasBass = false;               // false: silence, nothing below is meaningful
+    bool zwicker = false;               // rated with the Zwicker loudness model (ISO 532-1) rather than band by band
+    double referenceSone = 0.0;         // Zwicker model: loudness of the reference bass (sone, diffuse field)
 
     std::vector<ChainResult> chains;
     double robustness = 100.0;          // 0..100
@@ -270,6 +274,15 @@ public:
         // (coverage: holes, back rows losing the bass, boosts) counts next to
         // the interaction: seat penalty = 1 - (1 - interaction) (1 - w x coverage)
         double coverageWeight = 0.5;
+
+        // Cinema subwoofer with the optional high-pass under 25 Hz (12 dB/octave, SMPTE RP
+        // 2096-1 6): allowed, not universal, so it counts like a subwoofer off its place.
+        double highPassRelevance = 0.5;
+
+        // Loudness model. false: each band rated by the dB that double its loudness (ISO 226:2023
+        // and the sone / phon relation of ISO 532-1). true: the whole bass rated by its loudness in
+        // sone, Zwicker method for stationary sounds (ISO 532-1:2017), diffuse field.
+        bool zwicker = false;
 
         // Room Sim and Room Sim Pro: a dip is heard less than a peak of the same
         // size. A dip of a band counts as a change smaller by this share of the

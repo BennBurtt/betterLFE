@@ -1105,7 +1105,16 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
     const auto cinema = [&t] (double delayMs, bool inverted) -> const ChainResult*
     {
         for (const auto& c : t.chains)
-            if (c.kind == ChainResult::Kind::cinema && std::abs (c.delayMs - delayMs) < 1e-9 && c.inverted == inverted)
+            if (c.kind == ChainResult::Kind::cinema && ! c.subHighPass && std::abs (c.delayMs - delayMs) < 1e-9 && c.inverted == inverted)
+                return &c;
+
+        return nullptr;
+    };
+
+    const auto highPassed = [&t] (bool inverted) -> const ChainResult*
+    {
+        for (const auto& c : t.chains)
+            if (c.kind == ChainResult::Kind::cinema && c.subHighPass && c.inverted == inverted)
                 return &c;
 
         return nullptr;
@@ -1238,7 +1247,9 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
                                             : (ms > 0.0 ? "+" : "-") + juce::String (std::abs (ms) * 0.001 * PlaybackSimulator::speedOfSound, 1)
                                                 + " m\n(" + (ms > 0.0 ? "+" : "-") + juce::String (std::abs (ms), 1) + " ms)");
 
-    table (distances, { rowLabels[0], rowLabels[1] }, [&] (int r, int c) { return cinema (delays[c], r == 1); });
+    // The five placements, then the subwoofer in place with the optional 25 Hz high-pass (SMPTE RP 2096-1)
+    distances.add (tr ("0 m, high-pass 25 Hz"));
+    table (distances, { rowLabels[0], rowLabels[1] }, [&] (int r, int c) { return c < 5 ? cinema (delays[c], r == 1) : highPassed (r == 1); });
 
     const double corners[] = { 60.0, 80.0, 100.0 };
     table ({ "60 Hz", "80 Hz", "100 Hz", tr ("Stereo, no LFE") }, { rowLabels[2], rowLabels[3] },
@@ -1279,7 +1290,7 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
 
     // Read-outs: a label column, the value wrapped as needed
     const juce::String readLabels[] = { tr ("Robustness"), tr ("  from interaction"), tr ("  from LFE dependence (audible)"),
-                                        tr ("LFE level dependence") };
+                                        tr ("LFE level dependence"), tr ("Loudness model") };
     float readWidth = 0.0f;
 
     for (const auto& label : readLabels)
@@ -1321,6 +1332,11 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
                                        + tr (" % of the bass")
                                    : none,
           t.hasBass && t.lfeBalanceDb > PlaybackSimulator::balanceWarningDb);
+
+    // Which loudness model rated the playback systems
+    line (readLabels[4], t.zwicker ? tr ("Zwicker, ISO 532-1 (whole bass, diffuse field): reference ") + juce::String (t.referenceSone, 2) + " sone"
+                                   : tr ("ISO 226 and ISO 532-1, band by band"),
+          false);
 
     // Level dependence: one box, the stronger its colour the more a subwoofer
     // set off its level would move the bass beyond what is expected

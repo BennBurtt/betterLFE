@@ -308,6 +308,10 @@ void MainComponent::buildCards()
     lfeGainToggle.setTooltip (tr ("On: the LFE counts 10 dB louder than a screen channel, as a cinema plays it. Off: as recorded.\n"
                               "It applies everywhere: spectrum, alerts, playback chains and score."));
     lfeGainToggle.setToggleState (true, juce::dontSendNotification);
+    zwickerToggle.setTooltip (tr ("Off: each band rated by the dB that double its loudness (ISO 226:2023, ISO 532-1 sone / phon). "
+                                  "On: the whole bass rated by its loudness in sone, Zwicker method of ISO 532-1 (diffuse field): "
+                                  "one more loudness calculation per playback system. The stereo downmix keeps the band rating."));
+    zwickerToggle.onClick = [this] { applyDevSettings(); };
     header.setAnimationEnabled (false);       // a still picture: nothing moves in the corner of the eye
 
     inertia.format = [] (double v) { return juce::String ((int) v) + "%"; };
@@ -438,7 +442,7 @@ void MainComponent::buildCards()
         addChildComponent (card);
     };
 
-    populate (sourceCard, 400, 250, { &formatLabel, &formatBox, &deviceLabel, &deviceBox, &statusLabel, &lfeGainToggle },
+    populate (sourceCard, 400, 284, { &formatLabel, &formatBox, &deviceLabel, &deviceBox, &statusLabel, &lfeGainToggle, &zwickerToggle },
               [this] (juce::Rectangle<int> r)
               {
                   formatLabel.setBounds (r.removeFromTop (20));
@@ -449,6 +453,7 @@ void MainComponent::buildCards()
                   r.removeFromTop (4);
                   statusLabel.setBounds (r.removeFromTop (36));
                   lfeGainToggle.setBounds (r.removeFromTop (34));
+                  zwickerToggle.setBounds (r.removeFromTop (34));
               });
 
     populate (spectrumCard, 380, 380, { &rangeLabel, &rangeBox, &peakHoldToggle, &tiltToggle, &inertia, &integration,
@@ -1552,6 +1557,7 @@ void MainComponent::applyDevSettings()
     t.coverageWeight = dCoverage.value();
     t.dipAllowance = dDips.value();
     t.listeningLevelDbC = listeningDbC;
+    t.zwicker = zwickerToggle.getToggleState();
 }
 
 void MainComponent::setRoomSelected (int room, bool on)
@@ -2038,6 +2044,7 @@ void MainComponent::loadState()
     fpsBox.setSelectedId (settings->getIntValue ("fps", 60), juce::dontSendNotification);
     windowBox.setSelectedId (settings->getIntValue ("window", 2), juce::dontSendNotification);
     lfeGainToggle.setToggleState (settings->getBoolValue ("lfeGainEverywhere", true), juce::dontSendNotification);
+    zwickerToggle.setToggleState (settings->getBoolValue ("zwickerLoudness", false), juce::dontSendNotification);
 
     {
         const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devCeiling",
@@ -2113,6 +2120,7 @@ void MainComponent::saveState()
     settings->setValue ("fps", fpsBox.getSelectedId());
     settings->setValue ("window", windowBox.getSelectedId());
     settings->setValue ("lfeGainEverywhere", lfeGainToggle.getToggleState());
+    settings->setValue ("zwickerLoudness", zwickerToggle.getToggleState());
 
     {
         const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devCeiling",

@@ -34,7 +34,7 @@ hors git), avec un `README.txt` qui reprend ce tableau.
 | `19_music_kick_in_lfe_12ms_late` | Musique : ligne de basse (L, R et LFE), kick au centre (grave + clic), charleston à contretemps ; le LFE porte la basse et le kick, 12 ms en retard | Bandeau Transients : « LFE late » vers 12 ms à chaque kick. Avec Release baissé vers 10 %, les charlestons sont trouvés aussi : « nothing in the LFE » | 2 | 60 attaques du mix, 60 dans le LFE : LFE +12.0 ms |
 | `20_music_kick_in_lfe_inverted` | Même musique ; kick du LFE à l'heure, polarité inversée | Les kicks sont dans le LFE : « Aligned, polarity inverted » | 5 | 60 attaques du mix, 60 dans le LFE : LFE +0.0 ms, inversé |
 | `21_music_kick_not_in_lfe` | Même musique ; le LFE ne porte que la ligne de basse | Les attaques du mix sont comptées, aucune n'est dans le LFE | 2 | 60 attaques du mix, 1 dans le LFE : LFE +0.8 ms |
-| `22_unlike_lfe_send_200ms_late` | Kick au-dessus de 60 Hz au centre ; le LFE répond par un coup à 30 Hz, 200 ms plus tard | « LFE attack late » vers 200 ms, daté d'attaque à attaque. Avec une plage de recherche sous 200 ms : « nothing in the LFE » | 47 | 14 attaques du mix, 14 dans le LFE : attaque du LFE vers +202 ms (son différent) |
+| `22_unlike_lfe_send_200ms_late` | Kick au-dessus de 60 Hz au centre ; le LFE répond par un coup à 30 Hz, 200 ms plus tard | « LFE attack late » vers 200 ms, daté d'attaque à attaque. Avec une plage de recherche sous 200 ms : « nothing in the LFE » | 41 | 14 attaques du mix, 14 dans le LFE : attaque du LFE vers +202 ms (son différent) |
 
 La colonne « Transitoires mesurés » compte les attaques trouvées dans le
 downmix L+C+R, puis celles que le LFE partage, avec le décalage médian du LFE.

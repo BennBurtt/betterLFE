@@ -10,6 +10,7 @@
 #include "../core/AnalysisRunner.h"
 #include "../core/Inertia.h"
 #include "../core/LfeEngine.h"
+#include "../core/Loudness532.h"
 #include "../core/PlaybackSim.h"
 #include "../core/RoomSim.h"
 #include "../core/RoomPro.h"
@@ -1139,7 +1140,7 @@ static void testPlaybackChains()
         for (const auto& c : t.chains)
             worst = std::max (worst, std::abs (c.changeDb));
 
-        check (t.chains.size() == 17, "17 systems: 10 cinema, 6 bass managed, stereo", (double) t.chains.size());
+        check (t.chains.size() == 19, "19 systems: 10 cinema, 2 cinema with the 25 Hz high-pass, 6 bass managed, stereo", (double) t.chains.size());
         check (cinema (t, 0.0, false).weight == 1.0 && cinema (t, 0.0, true).weight == 1.0, "on time counts fully, either polarity", 0.0);
         check (home (t, 80.0, false).weight == 1.0, "bass managed counts fully", home (t, 80.0, false).weight);
         check (worst < 0.05, "screen alone: every system within 0.05 dB of the reference", worst);
@@ -1284,9 +1285,19 @@ static void testPlaybackChains()
             check (t.dependence >= previous - 1e-9, "dependence grows with frequency", t.dependence);
             previous = t.dependence;
 
+            // A 20 Hz tone alone in the LFE: the dependence counts it for 30 %, and a cinema whose
+            // subwoofer has the optional 25 Hz high-pass (RP 2096-1) plays it 4 to 5 dB down (5.4 dB for a pure 20 Hz tone, less over the analysis bins)
             if (hz <= 20.0)
-                check (t.dependence > 0.25 && t.dependence < 0.35 && t.robustness > 65.0 && t.robustness < 75.0,
-                       "20 Hz in the LFE alone: infra-bass counts for 30 %", t.robustness);
+            {
+                double highPassed = 0.0;
+
+                for (const auto& c : t.chains)
+                    if (c.subHighPass && ! c.inverted)
+                        highPassed = c.changeDb;
+
+                check (t.dependence > 0.25 && t.dependence < 0.35 && highPassed < -3.5 && highPassed > -6.0 && t.robustness < 70.0,
+                       "20 Hz in the LFE alone: infra-bass counts for 30 %, and a 25 Hz high-pass takes 4 to 5 dB off", highPassed);
+            }
 
             if (hz >= 70.0)
                 check (std::abs (t.dependence - PlaybackSimulator::dependenceCeiling) < 0.01, "70 Hz and above: full dependence", t.dependence);
@@ -1456,8 +1467,8 @@ static void testPlaybackChains()
                "a quieter listening level hears less of the bass", quietRoom.compute (middle).robustness);
 
         // LFE level dependence: every cinema and bass-managed system, at every subwoofer level
-        check (sim.compute (loud).levelScenarios == 16 * PlaybackSimulator::numLevelSteps,
-               "level dependence rated for each of the 16 cinema and home systems at each subwoofer level", sim.compute (loud).levelScenarios);
+        check (sim.compute (loud).levelScenarios == 18 * PlaybackSimulator::numLevelSteps,
+               "level dependence rated for each of the 18 cinema and home systems at each subwoofer level", sim.compute (loud).levelScenarios);
     }
     {
         // The bass in L and R, a quieter centre, and an LFE that is the centre
@@ -2944,6 +2955,54 @@ void testOfflineReel()
 }
 
 // The small systems: where the bass sits decides what survives; headphones keep L against R
+// Zwicker loudness (ISO 532-1:2017, stationary sounds): the reference test of Annex B.2, then the score in that mode
+void testZwicker()
+{
+    std::printf ("\nZwicker loudness (ISO 532-1)\n");
+
+    // Annex B.2, test signal 1: 28 third-octave levels, free field: N = 83.2957 sone, LN = 103.80 phon,
+    // N' = 5.3272, 7.3877, 7.5599, 7.2802, 6.1602 sone/Bark at 0.1, 1.0, 1.9, 2.9, 3.3 Bark
+    {
+        const std::array<double, Loudness532::numThirdOctaves> levels { { -60, -60, 78, 79, 89, 72, 80, 89, 75, 87, 85, 79, 86, 80,
+                                                                         71, 70, 72, 71, 72, 74, 69, 65, 67, 77, 68, 58, 45, 30 } };
+        std::array<double, Loudness532::numBark> specific {};
+        const double n = Loudness532::loudness (levels, false, &specific);
+        const double expected[5] = { 5.3272, 7.3877, 7.5599, 7.2802, 6.1602 };
+        const int at[5] = { 0, 9, 18, 28, 32 };
+        double worst = 0.0;
+
+        for (int i = 0; i < 5; ++i)
+            worst = std::max (worst, std::abs (specific[(size_t) at[i]] - expected[i]));
+
+        std::printf ("  Annex B.2 test signal 1: %.4f sone (expected 83.2957), %.2f phon (103.80), specific loudness off by %.5f at most\n",
+                     n, Loudness532::phonOf (n), worst);
+        check (std::abs (n - 83.2957) < 0.001 && std::abs (Loudness532::phonOf (n) - 103.80) < 0.01 && worst < 0.001,
+               "ISO 532-1 Annex B.2: the port gives the reference program's loudness", n);
+    }
+
+    // The score with the Zwicker model: the anchors hold
+    {
+        const auto mixOf = [] (double lfeGain)
+        {
+            Signal f = noise (8.0, 61);
+            LfeEngine e (sampleRate, 1.0, 0.0);
+            Scene sc;
+            sc.c = f;
+            sc.lfe = scaled (f, lfeGain);
+            run (e, sc);
+            return e.result();
+        };
+
+        PlaybackSimulator zwicker;
+        zwicker.tuning.zwicker = true;
+        const auto alone = zwicker.compute (mixOf (0.0)), identical = zwicker.compute (mixOf (0.316));
+        std::printf ("  Zwicker model: screen alone %.0f (%.2f sone of bass), LFE identical to the screen %.0f\n",
+                     alone.robustness, alone.referenceSone, identical.robustness);
+        check (alone.zwicker && alone.referenceSone > 0.0 && alone.robustness > 99.0 && identical.robustness < 1.0,
+               "Zwicker model: screen alone 100, an LFE identical to the screen 0", identical.robustness);
+    }
+}
+
 void testSmallSystems()
 {
     std::printf ("\nFold-downs and small systems\n");
@@ -3148,6 +3207,7 @@ int main()
     testInertiaAndAutoReset();
     testTimecodeAndLog();
     testOfflineReel();
+    testZwicker();
     testSmallSystems();
     testDeliverables();
     testStageAlignment();

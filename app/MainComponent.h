@@ -226,7 +226,8 @@ private:
     std::array<juce::TextButton, 3> levelButtons;       // Soft, Medium, Strong
     juce::ToggleButton lfeGainToggle { tr ("LFE +10 dB (theatre level)") },
                        peakHoldToggle { tr ("Peak hold") }, tiltToggle { tr ("Bass tilt (old display)") },
-                       levelWeightToggle { tr ("Weigh by level balance") };
+                       levelWeightToggle { tr ("Weigh by level balance") },
+                       zwickerToggle { tr ("Zwicker loudness, ISO 532-1 (CPU intensive)") };
     LabelledSlider inertia { tr ("Inertia:"), 0, 100, 1, 50 }, integration { tr ("Integration:"), 0.5, 5.0, 0.1, 2.0 },
                    decay { tr ("Decay:"), 0.1, 4.0, 0.05, 1.0 };
     juce::ToggleButton transientToggle { tr ("Transient check on") };
