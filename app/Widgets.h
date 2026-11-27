@@ -261,7 +261,6 @@ struct ChainsInfo
     Translation translation;
     std::array<double, 3> sessionCorrelation { { 0.0, 0.0, 0.0 } };
     double sessionSeconds = 0.0;
-    bool otherSystemTicked = false;     // an other system counts in the score (Room Sim)
 };
 
 /** Width kept free at the top right of the main views: the Soft / Medium / Strong selector sits there. */
@@ -301,19 +300,13 @@ class RoomSimView : public juce::Component
 public:
     void update (const RoomSimResult&, double robustness, bool hasScore);
     void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override;
 
     /** The height everything takes at this width; the view scrolls in the window when it is taller. */
     int preferredHeight (int width);
 
-    /** Which rooms count in the score; a click on a row toggles it. */
-    void setSelection (const std::vector<bool>& on)     { selected = on; repaint(); }
-    std::function<void (int room)> onToggle;
 
 private:
     RoomSimResult result;
-    std::vector<bool> selected;
-    std::vector<juce::Rectangle<float>> rowAreas;
     std::vector<double> shownRoom;      // room scores, smoothed for display
     double robustness = 100.0;
     bool hasScore = false;

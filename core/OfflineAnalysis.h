@@ -9,7 +9,7 @@
 #include "AnalysisRunner.h"
 #include "EventLog.h"
 #include "PlaybackSim.h"
-#include "RoomSim.h"
+#include "Verdict.h"
 
 #include <atomic>
 #include <functional>
@@ -29,8 +29,6 @@ struct ReelSettings
     double lfeGainDb = 10.0;
     double windowSeconds = 1.0;             // the engine's time / frequency window
     double evaluateSeconds = 0.1;           // the score and the log are worked out this often
-    std::vector<bool> roomSelection;        // Room Sim rows that count in the score (rooms, then other systems)
-    double roomSeconds = 1.0;               // Room Sim is worked out this often when a row counts
     double warmupSeconds = -1.0;            // the start, while the averages fill: not logged, not counted (-1: the correlation averaging time)
     EventLog::Rules rules;
 };
@@ -66,6 +64,12 @@ struct ReelReport
     std::vector<Moment> worst;              // the lowest scores, at least 10 s apart
     std::vector<float> timeline;            // robustness, one value a second (-1: no bass)
 
+    // The verdict (see Verdict): gated short-term scores, their 10th percentile, pass or fail
+    Verdict::Result verdict;
+    std::vector<Verdict::ShortTerm> shortTerm;  // kept for the programme's verdict, every reel together
+    double verdictBlockSeconds = 0.1;
+    std::string verdictLevel;                   // the tolerance it was judged at (Soft, Medium, Strong)
+
     std::vector<LogEvent> events;
     std::vector<DeliverableFinding> deliverables;
     bool cancelled = false;
@@ -82,6 +86,9 @@ public:
                                const Pull& pull, const ReelSettings& settings, const std::function<bool (double)>& progress = {});
 
     /** One page for all the reels: a summary table, then each reel with its findings and its events. */
+    /** The programme's verdict: every reel's short-term values together, then the same gates and percentile. */
+    static Verdict::Result programmeVerdict (const std::vector<ReelReport>& reels);
+
     static std::string htmlReport (const std::vector<ReelReport>& reels, FrameRate rate, const std::string& title, bool french = false);
 };
 

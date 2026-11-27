@@ -114,15 +114,7 @@ public:
     static std::complex<double> response (const RoomSpec&, const std::array<double, 3>& source,
                                           const std::array<double, 3>& receiver, double hz);
 
-    /** The rooms ticked by default: five of the middle of the range, neither the worst nor the best; then the
-        other systems (venues), not ticked. One entry per row of RoomSimResult::rooms. */
-    static std::vector<bool> defaultSelection();
     static constexpr int numRows()      { return 15 + PlaybackSimulator::numOtherSystems; }
-
-    /** Folds the ticked rooms into the score, as further playback systems: a room
-        counts with the penalty of its average seat (1 - room score / 100), and
-        the score keeps the worst case, as for the other systems. */
-    static void applyToScore (Translation&, const RoomSimResult&, const std::vector<bool>& selected, double levelDependenceWeight);
 
     /** Grid indices the rooms are computed on (20-120 Hz). */
     static std::vector<int> bandPoints (const std::vector<double>& grid, double lowHz = bandLoHz);

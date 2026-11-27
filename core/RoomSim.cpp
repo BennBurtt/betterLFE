@@ -104,39 +104,6 @@ std::vector<RoomSpec> RoomSimulator::defaultRooms()
     };
 }
 
-std::vector<bool> RoomSimulator::defaultSelection()
-{
-    // Multiplex 150, 200 and 300 seats, large 400 seats, premium large format
-    std::vector<bool> on (defaultRooms().size() + PlaybackSimulator::numOtherSystems, false);
-
-    for (size_t i : { 5u, 6u, 7u, 8u, 11u })
-        on[i] = true;
-
-    return on;
-}
-
-void RoomSimulator::applyToScore (Translation& t, const RoomSimResult& rooms, const std::vector<bool>& selected, double levelDependenceWeight)
-{
-    if (! t.hasBass || ! rooms.hasBass)
-        return;
-
-    for (size_t i = 0; i < rooms.rooms.size() && i < selected.size(); ++i)
-    {
-        if (! selected[i])
-            continue;
-
-        const double penalty = std::clamp (1.0 - rooms.rooms[i].roomScore / 100.0, 0.0, 1.0);
-
-        if (penalty > t.interaction)
-        {
-            t.interaction = penalty;
-            t.worstRoom = rooms.rooms[i].spec.name;
-        }
-    }
-
-    t.robustness = 100.0 * (1.0 - t.interaction) * (1.0 - t.dependence) * (1.0 - levelDependenceWeight * t.levelDependence);
-}
-
 cd RoomSimulator::response (const RoomSpec& r, const Point& source, const Point& receiver, double hz)
 {
     const double w = 2.0 * pi * hz;

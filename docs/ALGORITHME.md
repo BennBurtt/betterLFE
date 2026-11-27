@@ -378,30 +378,36 @@ en interaction.
 | Bass management | canaux d'écran croisés vers le sub (Linkwitz-Riley 4ᵉ ordre) à 60, 80, 100 Hz, LFE passe-bas 120 Hz ; avec et sans passe-bas raide à 120 Hz tenant lieu de filtre d'encodeur. Le grave d'écran redirigé vers le sub garde son niveau (gain 1, recombiné en passe-tout) ; seul le canal LFE reçoit le +10 dB, comme le distingue la SMPTE RP 200 [9] | 6 |
 | Stéréo | le mix sans son LFE, comme dans tout downmix deux canaux. Seul le LFE est retiré : la façade reste sommée comme dans la référence, pour que la façon dont L, C et R se replient (qui ne dépend pas du LFE) ne compte pas comme une perte | 1 |
 
-**Dépendance au niveau du sub (« LFE level dependence »).** Un avertissement,
-qui retire aussi jusqu'à 20 % du score. Chacun des 18 systèmes cinéma et bass management est recalculé avec son
-sub réglé à ±1, ±2, ±3 et ±6 dB. Avec un LFE sans rapport avec la façade, le
-grave suit simplement la somme des puissances : c'est attendu, tout comme un
-grave qui monte de 1 dB quand il est entièrement dans un LFE joué 1 dB plus
-fort. Ce qui est signalé est l'écart à cette attente, bande par bande (bandes
-portant au moins 20 % du grave) :
+**Dépendance au niveau du sub (« LFE level dependence »).** Chacun des 18
+systèmes cinéma et bass management est recalculé avec son sub réglé à ±1, ±2
+et ±3 dB : la tolérance du canal sub d'un cinéma étalonné (ST 202 § 6.3,
+RP 2096-1 § 8.6 [42][43]). Au-delà, la salle n'est plus conforme et n'est pas
+simulée. Avec un LFE sans rapport avec la façade, le grave suit simplement la
+somme des puissances : c'est attendu, tout comme un grave qui monte de 1 dB
+quand il est entièrement dans un LFE joué 1 dB plus fort. Ce qui compte est
+l'écart à cette attente, bande par bande :
 
 `écart = variation réelle − variation attendue d'un LFE sans rapport`
 
-La valeur affichée est la **moyenne** de cet écart sur tous les cas calculés
-(18 systèmes × 8 niveaux, la bande la plus touchée de chaque cas), avec le
+Chaque cas est noté comme un système de lecture (3.5) : dans chaque bande,
+l'écart au-delà de la tolérance `T`, rapporté aux dB qui doublent la sensation,
+pondéré par la part du grave entendu de cette bande. La dépendance au niveau
+est le pire cas (comme l'interaction), et entre au score avec un poids de 1 :
+un sub dans sa tolérance est un système de lecture conforme comme un autre.
+
+La valeur affichée est la **moyenne** de l'écart sur tous les cas calculés
+(18 systèmes × 6 niveaux, la bande la plus touchée de chaque cas), avec le
 **maximum** entre parenthèses.
 
 Un écart négatif est une annulation qui s'installe, un écart positif un grave
-qui sort d'une annulation. La case passe de l'orange clair au rouge ; rouge
-quand la moyenne atteint 3 dB. Un cas à ±6 dB compte pour 0,3 dans la moyenne.
-
-Les niveaux négatifs sont gardés : avec un LFE plus fort que la façade et en
-opposition, *baisser* le sub rapproche les deux de l'annulation.
+qui sort d'une annulation. Les niveaux négatifs sont gardés : avec un LFE plus
+fort que la façade et en opposition, *baisser* le sub rapproche les deux de
+l'annulation.
 
 ### 3.4 bis Seulement L, C, R et le LFE
 
-Seules ces quatre voies sont analysées. Les surrounds, arrières, larges et
+Le score et le verdict sont ceux d'une lecture **3.1** (L, C, R, LFE). Seules
+ces quatre voies sont analysées. Les surrounds, arrières, larges et
 hauteurs ne le sont pas : en pratique ils n'ont rien sous 60 à 80 Hz, et le
 grave d'un mix cinéma est dans L, C, R et le LFE. Une version précédente les
 sommait en une voie S ; elle a été retirée, car un grave corrélé de S faisait
@@ -421,8 +427,7 @@ au score :
 - la dépendance au LFE, avec la part du grave qu'il porte et ce qu'un repli
   sans LFE perd ;
 - l'interaction LFE / écran, avec le pire système ;
-- la dépendance au niveau du sub ;
-- ce que retirent les salles ou other systems cochés.
+- la dépendance au niveau du sub.
 
 Seuls les termes qui coûtent 8 % ou plus sont affichés. Si le grave est à
 peine audible au niveau d'écoute (moins de 30 % des auditeurs l'entendent),
@@ -506,68 +511,71 @@ le dit, pour la continuité), pas celles de 2023.
 
 ### 3.6 Score
 
-Deux risques distincts, multipliés, plus une légère retenue pour la dépendance au niveau du sub (20 % au plus, voir 3.4) :
+Trois risques, multipliés :
 
-`robustesse = 100 × (1 − interaction) × (1 − dépendance) × (1 − 0,20 × dépendance au niveau)`
+`robustesse = 100 × (1 − interaction) × (1 − dépendance) × (1 − dépendance au niveau)`
 
 **Interaction** : la plus forte valeur de `pertinence × pénalité` parmi les
 systèmes cinéma et bass management. C'est le pire cas, pas une moyenne : un mix
 qui s'annule sur un système plausible n'est pas rendu sûr par les systèmes où
-il survit.
+il survit. Chaque système qu'un cinéma conforme admet compte pleinement : les
+normes disent ce qui est permis, pas combien de salles le font, et aucune
+enquête publiée ne permet de pondérer. Le score est donc celui du pire cas
+conforme, comme une tolérance.
 
-| Système | Pertinence |
-|---|---|
-| Cinéma, sub à 0 ms (les deux polarités) | 1 |
-| Cinéma, sub en retard (+2,5 et +5 ms) | 0,5 |
-| Cinéma, sub en avance (−5 et −2,5 ms) | 0,5 |
-| Cinéma, sub coupé sous 25 Hz (les deux polarités) | 0,5 |
-| Bass management (les six cas) | 1 |
+| Système | Pertinence | Appui |
+|---|---|---|
+| Cinéma, sub à 0 ms (les deux polarités) | 1 | RP 200 A.4, RP 2096-1 7.11 [9][42] |
+| Cinéma, sub en retard ou en avance (±2,5 et ±5 ms) | 1 | T/4 et T/2 à 100 Hz, Mouterde et coll. [45] |
+| Cinéma, sub coupé sous 25 Hz (les deux polarités) | 1 | coupe-bas optionnel, RP 2096-1 § 6 [42] |
+| Bass management (les six cas) | 1 | |
 
-**Dépendance** : `1,00 × pénalité de la stéréo sans LFE`, c'est-à-dire de ce que
-le grave perd partout où le LFE manque ou est mal réglé. Le plafond de 1,00
-place un grave large bande entièrement dans le LFE vers 3 : grave (la salle
-seule en décide) sans valoir une annulation.
+**Dépendance** : la pénalité de la stéréo sans LFE, sans facteur ajouté,
+c'est-à-dire de ce que le grave perd partout où le LFE manque. Un grave large
+bande entièrement dans le LFE tombe vers 3 à 5.
 
-**L'infra-grave est mis à part.** Ce que la stéréo perd est pondéré par la
-fréquence : 30 % en dessous de 25 Hz, tout à partir de 40 Hz, et entre les
-deux un poids qui monte linéairement en octaves. Une sinusoïde de 20 Hz seule
-dans le LFE coûte donc peu : on ne la ressent qu'en salle, et l'enlever change
-peu le downmix stéréo. Elle garde 30 % de son poids, pour ne pas compter
-pour rien.
+**L'infra-grave par le filtre de la norme.** Ce que la stéréo perd est
+pondéré, fréquence par fréquence, par ce que laisse passer le coupe-bas
+optionnel du LFE de la RP 2096-1 [42] : 25 Hz, 12 dB/octave (Butterworth
+2ᵉ ordre), soit `|H|² = x / (1 + x)` avec `x = (f / 25)⁴`. C'est le grave
+qu'un cinéma conforme joue à coup sûr : 29 % à 20 Hz, 50 % à 25 Hz, 87 % à
+40 Hz, 98 % à 70 Hz. Une sinusoïde de 20 Hz seule dans le LFE coûte donc peu
+en dépendance ; elle coûte en revanche dans les cinémas qui ont ce coupe-bas,
+où elle perd 4 à 5 dB (interaction).
 
 | Grave présent uniquement dans le LFE | Dépendance | Score |
 |---|---|---|
-| Sinusoïde à 20 Hz | 0,30 | 70 |
-| 30 Hz | 0,59 | 41 |
-| 40 Hz | 0,96 | 4 |
-| 50 Hz | 1,00 | 0 |
-| 70 Hz et plus | 1,00 | 0 |
-| Bruit large bande 20–120 Hz | — | 2 |
+| Sinusoïde à 20 Hz | 0,36 | 2 (le coupe-bas de 25 Hz lui retire 4,4 dB) |
+| 30 Hz | 0,68 | 26 |
+| 40 Hz | 0,87 | 13 |
+| 50 Hz | 0,94 | 6 |
+| 70 Hz | 0,98 | 2 |
+| 100 Hz | 1,00 | 0 |
+| Bruit large bande 20–120 Hz | — | 5 |
 
-Les bornes viennent de trois constats (voir 3.8 bis) : le seuil d'audition
-monte très vite vers le bas (78,1 dB SPL à 20 Hz, 68,7 dB à 25 Hz, 37,5 dB à
-63 Hz [14]) ; sous 20–25 Hz la sensation passe de l'écoute au ressenti
-corporel [25] ; et les appareils sur lesquels s'écoute un downmix ne
-descendent pas là : un téléviseur qui atteint 60 Hz est déjà un bon
-téléviseur, un petit haut-parleur coupe vers 150 Hz [26].
+Les dépendances un peu au-dessus de `|H|²` à 20 Hz viennent des points voisins
+de la grille d'analyse. Le seuil d'audition monte très vite vers le bas
+(78,1 dB SPL à 20 Hz, 68,7 dB à 25 Hz, 37,5 dB à 63 Hz [14]) ; sous 20–25 Hz
+la sensation passe de l'écoute au ressenti corporel [25] (voir 3.8 bis).
 
 Les chaînes sont calculées sur une moyenne de 0,2 s : le score réagit en 0,7 à
 0,8 s avec la fenêtre d'analyse de 1 s. Le chiffre affiché ne change que
 lorsqu'il a bougé d'au moins 1,5 point.
 
 **Niveau de sévérité.** Le sélecteur au-dessus du spectre règle à la fois le
-seuil de l'alerte de phase et la tolérance `T` du score :
+seuil de l'alerte de phase et la tolérance `T` du score. Les trois tolérances
+viennent de la SMPTE ST 202 [43] :
 
-| Niveau | Alerte de phase à partir de | Tolérance du score | Effet |
+| Niveau | Alerte de phase à partir de | Tolérance du score | Appui |
 |---|---|---|---|
-| Soft | corrélation 0,90 | 3 dB | Le plus indulgent : un mix sain reste à 100 |
-| Medium | 0,75 | 2 dB | 100 possible, rarement longtemps |
-| Strong | 0,50 | 1 dB, vers le plus petit écart audible | Le plus sévère : 100 exceptionnel sur du contenu réel |
+| Soft | corrélation 0,90 | 3 dB | tolérance en tiers d'octave d'un cinéma étalonné, 25–120 Hz (ST 202 § 6.3, RP 2096-1 § 8.6) |
+| Medium | 0,75 | 2 dB | la même en bandes d'octave (« réduire la tolérance de 1 dB », note du § 6.3) |
+| Strong | 0,50 | 1 dB | appariement de niveau des voies écran entre elles (ST 202 A.8) |
 
 Strong est le réglage d'origine de l'app, et le niveau par défaut.
 
-Les repères ne dépendent pas du niveau de sévérité : LFE identique à la façade 0, LFE seul
-vers 2 avec les réglages par défaut (plafond 1,00 ; un plafond de 0,80 environ le remet vers 20).
+Les repères ne dépendent pas du niveau de sévérité : LFE identique à la façade
+0, LFE seul vers 3 à 5.
 
 ### 3.7 Lecture du score et valeurs de référence
 
@@ -584,13 +592,13 @@ Vérifiées par les tests, sur bruit blanc à −20 dBFS, au niveau Strong, éco
 |---|---|
 | Façade seule, LFE muet | 100 |
 | LFE sans rapport avec la façade, 10 dB sous elle à l'écoute | 100 |
-| LFE 10 dB sous la façade, à 30 % copié sur elle | 89 |
-| LFE sans rapport, aussi fort que la façade | 29 |
+| LFE 10 dB sous la façade, à 30 % copié sur elle | 88 |
+| LFE sans rapport, aussi fort que la façade | 30 |
 | LFE 10 dB sous la façade, à 60 % copié sur elle | 24 |
-| LFE seul | 3 |
-| LFE sans rapport, 6 dB au-dessus de la façade | 3 |
+| LFE seul | 5 |
+| LFE sans rapport, 6 dB au-dessus de la façade | 5 |
 | LFE aussi fort que la façade, à 60 % copié sur elle | 3 |
-| LFE 10 dB sous la façade, entièrement copié sur elle | 2 |
+| LFE 10 dB sous la façade, entièrement copié sur elle | 1 |
 | LFE identique à la façade | 0 |
 | LFE identique mais en retard de 5 ms | 0 |
 
@@ -608,39 +616,44 @@ de cinéma plus fort, les mêmes mix remontent.
 | Conversion dB → sensation (5,0 à 7,0 dB par doublement vers 80 phones, moins près du seuil) | Calculé depuis ISO 226:2023 [14] et ISO 532-1:2017 [33] (relation sone / phone) |
 | Seuil d'audition | ISO 226:2023 [14] / ISO 389-7:2019 [28], point par point sur la grille, niveau pris sur un filtre auditif [29] |
 | Dispersion des seuils (écart-type 5 dB) | Ordre de grandeur publié [25][30] ; les niveaux d'isosonie mesurés qui fondent ISO 226:2023 ont eux-mêmes un écart-type d'environ 5 à 6 dB [32]. ISO 28961 [27] donne la distribution exacte des seuils, fréquence par fréquence : non consultée (payante), la valeur uniforme de 5 dB reste une approximation |
-| Tolérances des trois niveaux (3 ; 2 ; 1 dB) | Soft : la tolérance de ±3 dB permise à une salle calibrée [42][43]. Medium et Strong : choix ; 1 dB est l'ordre de grandeur admis du plus petit écart audible [16] |
+| Tolérances des trois niveaux (3 ; 2 ; 1 dB) | ST 202 [43] : ±3 dB en tiers d'octave (§ 6.3, aussi RP 2096-1 § 8.6 [42]) ; ±2 dB en octaves (note du § 6.3) ; 1 dB d'appariement des voies écran (A.8) |
 | Filtres de bass management (Linkwitz-Riley 24 dB/oct) | Pente : au moins 24 dB/octave au-dessus de 120 Hz pour le LFE [42]. Le filtre exact varie selon les appareils |
 | Filtre d'encodeur (Butterworth 8ᵉ ordre à 120 Hz) | Coupure « extrêmement raide » à 120 Hz [43] ; le filtre LFE de Dolby Digital Plus n'est pas public |
-| Écarts de niveau du sub (±1, ±2, ±3 dB ; ±6 dB) | ±3 dB : tolérance du canal sub [42][43] ; ±6 dB au-delà, compté 0,3 : hypothèse |
-| Étendue des défauts de salle (±5 ms, polarité) | **Hypothèse** pour l'étendue. Le calibrage vise un sub en polarité et en phase avec le centre [9][42] ; ni ST 202 ni RP 2096-1 ne donnent de tolérance de délai. Mouterde et coll. 2024 [45] (écoute de 23 experts, façade et subs L-Acoustics) : un décalage de T/6 (T : période à la coupure) reste jugé bon, la qualité est au plus bas vers T/2 ; la perte spectrale ne dépend presque pas du sens (sub en avance ou en retard), seule la perception de deux sources, au-delà de T (19 à 24 ms), apparaît surtout quand le sub est en avance. Vers 80 Hz (T = 12,5 ms), ±2,5 ms vaut T/5 et ±5 ms 0,4 T : du bon au médiocre. Cela appuie des poids égaux en avance et en retard ; leur valeur reste un choix |
-| Coupe-bas du sub sous 25 Hz | Filtre : RP 2096-1 [42] (optionnel, 12 dB/octave). Pertinence 0,5 : hypothèse (permis, pas universel) |
-| Pertinences des systèmes, plafond de dépendance (1,00), bornes et poids de l'infra-grave (25 et 40 Hz, 30 %), poids de la dépendance au niveau (20 %) | **Hypothèse** d'ingénierie (0 ms : 1 ; en avance, en retard, coupe-bas : 0,5). Aucune statistique publiée sur la fréquence de ces défauts |
-| Acoustique de la salle (modes, places) | Hors des systèmes électriques ; simulée à part par Room Sim (modèle modal) |
+| Écarts de niveau du sub (±1, ±2, ±3 dB) | Tolérance du canal sub [42][43] ; au-delà, la salle n'est plus conforme et n'est pas simulée |
+| Étendue des défauts de salle (±5 ms, polarité) | Le calibrage vise un sub en polarité et en phase avec le centre [9][42] ; ni ST 202 ni RP 2096-1 ne donnent de tolérance de délai. Mouterde et coll. 2024 [45] (écoute de 23 experts, façade et subs L-Acoustics) : un décalage de T/6 (T : période à la coupure) reste jugé bon, la qualité est au plus bas vers T/2 ; la perte spectrale ne dépend presque pas du sens. À 100 Hz (T = 10 ms), ±2,5 ms vaut T/4 et ±5 ms T/2 : l'étendue simulée va jusqu'au pire cas de l'étude, dans les deux sens |
+| Coupe-bas du sub sous 25 Hz | RP 2096-1 [42] (optionnel, 12 dB/octave) : permis dans un cinéma conforme, donc compté comme tout autre système (pertinence 1). Le même filtre pondère l'infra-grave de la dépendance |
+| Pertinences des systèmes (toutes à 1), dépendance sans facteur (1,00), poids de la dépendance au niveau (1) | Règle de tolérance : tout ce qu'une norme admet compte pleinement, le score garde le pire. Aucune pondération par la fréquence des défauts, faute de statistique publiée |
+| Acoustique de la salle (modes, places) | Hors des systèmes électriques et **hors du score** ; montrée à part par Room Sim (modèle modal) |
+| Voies prises en compte | L, C, R et LFE seulement (3.1) ; les autres voies n'ont pas de grave utile en pratique (3.4 bis) |
 | ISO 226 pour des bandes de bruit et de la musique | **Approximation** : ISO 226 décrit des sons purs continus. Le modèle de Zwicker d'ISO 532-1, conçu pour les sons complexes, est proposé au choix (3.5 bis) |
-| Le score sur 100 | **Indice de risque propre à SubGUARD**, construit à partir de mesures et de normes mais avec des pondérations choisies ; ce n'est pas une mesure normalisée de la qualité d'un mix |
+| Le score sur 100 | **Indice propre à SubGUARD**, construit à partir de normes et de mesures publiées, sans pondération choisie ; ce n'est pas une mesure normalisée de la qualité d'un mix. Le verdict qui en découle est bâti comme ceux des normes de sonie (6 ter) |
 
 ### 3.8 ter Réglages Dev : sourcé ou hypothèse
 
 Chaque réglage de l'onglet Dev porte une étiquette : **sourcé** (vert) quand
 sa valeur par défaut vient d'une publication, **hypothèse** (orange) quand
-c'est un choix. Survoler l'étiquette donne la raison. Une valeur seulement
-voisine d'un chiffre publié reste une hypothèse.
+c'est un choix. Survoler l'étiquette donne la raison. Les réglages restent
+modifiables dans Dev ; leurs valeurs par défaut sont toutes sourcées. Les
+valeurs enregistrées par une version antérieure (réglages de version 1) sont
+ignorées au démarrage, pour ne pas ramener les anciennes hypothèses.
 
 | Réglage | Défaut | Statut | Appui |
 |---|---|---|---|
-| Tolérance Soft | 3 dB | **sourcé** | la tolérance de ±3 dB permise à un cinéma calibré de 25 à 120 Hz (ST 202 § 6.3, RP 2096-1 § 8.6) [42][43] |
-| Tolérances Medium, Strong | 2 ; 1 dB | hypothèse | choix du mixeur selon le contenu ; 1 dB ≈ plus petit écart de niveau audible [16] |
-| Poids en retard, en avance | 0,5 ; 0,5 | hypothèse | le calibrage vise l'alignement [9][42] ; l'égalité des deux est appuyée par Mouterde et coll. [45] (la perte spectrale ne dépend presque pas du sens), leur valeur non : aucune enquête publiée sur les caissons des salles installées |
-| Plafond de dépendance au LFE | 1,00 | hypothèse | le principe est sourcé (le LFE ne porte pas le grave du programme [12]), la quantité non |
-| Dépendance au niveau : poids, rouge à | 0,20 ; 3 dB | hypothèse | 3 dB = la moitié ou le double de la puissance ; les écarts essayés jusqu'à ±3 dB sont la tolérance du canal sub [42][43] |
-| Infra-grave : poids, jusqu'à, plein poids dès | 0,30 ; 25 Hz ; 40 Hz | hypothèse | beaucoup de systèmes s'arrêtent au-dessus de 40 Hz |
-| Pires places : poids, part | 0,25 ; 10 % | hypothèse | — |
-| Creux contre pics : marge | 1,0 | partiellement sourcé | un creux n'est détecté qu'à une taille plus grande qu'un pic [35][36] ; mais le seuil des creux (63–500 Hz [35]) est comparé à un seuil de pic mesuré plus haut en fréquence [36]. Olive et coll. 1997 [36], qui mesure pics et creux dans le grave, n'a pas pu être lu |
+| Tolérance Soft | 3 dB | **sourcé** | tolérance en tiers d'octave d'un cinéma étalonné de 25 à 120 Hz (ST 202 § 6.3, RP 2096-1 § 8.6) [42][43] |
+| Tolérance Medium | 2 dB | **sourcé** | la même en bandes d'octave, moins 1 dB (ST 202, note du § 6.3) [43] |
+| Tolérance Strong | 1 dB | **sourcé** | appariement de niveau des voies écran (ST 202 A.8) [43] |
+| Poids en retard, en avance | 1 ; 1 | **sourcé** | tout placement admis compte pleinement ; T/4 et T/2 à 100 Hz, T/2 jugé le pire, peu d'effet du sens [45] ; le calibrage aligne le sub sur le centre [9][42] sans dire combien de salles le ratent |
+| Poids avec le coupe-bas 25 Hz | 1 | **sourcé** | coupe-bas optionnel admis dans un cinéma conforme (RP 2096-1 § 6) [42] |
+| Plafond de dépendance au LFE | 1,00 | **sourcé** | la dépendance est la perte du downmix sans LFE, sans facteur ajouté ; le LFE ne porte pas le grave du programme [12][13] |
+| Dépendance au niveau : poids | 1 | **sourcé** | un sub à ±1–3 dB reste dans la tolérance du canal sub [42][43] : un système conforme comme un autre |
+| Infra-grave : fréquence, ordre du coupe-bas | 25 Hz ; 2 | **sourcé** | coupe-bas optionnel du LFE, 12 dB/octave (RP 2096-1 § 6) [42] |
+| Pires places : poids, part (Room Sim) | 0 ; 10 % | **sourcé** | une salle se juge sur la moyenne spatiale de sa zone d'écoute (ST 202 A.3.5) [43] ; Room Sim est hors du score |
+| Creux contre pics : marge (Room Sim) | 0 | **sourcé** | la tolérance ST 202 est symétrique (±3 dB) : un creux compte comme un pic. Un creux n'est détecté qu'à une taille plus grande [35], mesuré au-dessus de 63 Hz seulement |
 
 Lues depuis : SMPTE RP 200:2012 [9], ST 202:2010 [43], RP 2096-1:2017 [42],
 Toole 2015 [44], Mouterde et coll. 2024 [45], le standard TASA [46] et ISO
 532-1:2017 [33] (son programme normatif, téléchargé chez l'ISO). Elles sourcent
-la tolérance Soft, les écarts de niveau du sub, les pentes de filtre, le
+les trois tolérances, les écarts de niveau du sub, les pentes de filtre, le
 coupe-bas sous 25 Hz, la symétrie avance / retard et le modèle de Zwicker ;
 aucune ne donne de tolérance de délai. Sans effet sur le score : RP 2054:2010
 (un extrait sans la méthode) et Kaltheuner et coll. 2024 (réseaux audio AVB).
@@ -666,7 +679,8 @@ Les premières vont dans le même sens : ce qui n'existe que dans le LFE peut ma
 Mesurer la dépendance par ce que perd la stéréo sans LFE est donc la traduction
 directe de ces textes. Aucune ne donne de seuil chiffré (« à partir de quelle
 part le LFE porte trop »), ni de statistique sur la proportion de spectateurs
-écoutant sans caisson : le plafond de 1,00 reste un choix.
+écoutant sans caisson. La dépendance est donc prise telle quelle (plafond 1,00,
+sans facteur), et le verdict (6 ter) demande qu'elle reste dans la tolérance.
 
 Le repli manuel décrit par Netflix n'est pas simulé : à −10 dB, le LFE y arrive
 20 dB sous son niveau de salle, ce qui change peu le résultat.
@@ -684,15 +698,14 @@ jouent à moins de 10 dB l'un de l'autre dans 60–120 Hz.
 
 ## 3 bis. Room Sim : quinze salles, place par place
 
-Onglet « Room Sim » (il remplace l'analyseur ; le score et la frise restent),
-et salles cochées dans le score.
+Onglet « Room Sim » (il remplace l'analyseur ; le score et la frise restent).
 
-**Dans le score.** Les salles cochées (dans Playback chains ou en cliquant une
-ligne de Room Sim) comptent comme des systèmes de lecture de plus : une salle
-pèse la pénalité de sa place moyenne (1 − score de la salle / 100), et le score
-garde le pire cas, comme pour les autres systèmes. Par défaut, cinq salles du
-milieu de gamme sont cochées : multiplexes de 150, 200 et 300 places, grande
-salle de 400 places, grand format premium.
+**Hors du score.** Room Sim est une fenêtre d'étude : aucune salle n'entre dans
+le score ni dans le verdict. Une salle rectangulaire aux parois rigides n'est
+pas une salle normalisée, et sa note dépend d'un modèle et d'une géométrie que
+la norme ne fixe pas ; le score s'en tient aux systèmes électriques qu'un
+cinéma 3.1 conforme admet (§ 3.4). Le calcul ne tourne que lorsque l'onglet
+est affiché. Les cases à cocher des versions précédentes ont été retirées.
 
 **Modèle.** Chaque salle est une boîte rectangulaire aux parois rigides,
 uniformément amorties. La pression en une place r due à une source r0 est la
@@ -735,20 +748,20 @@ nombre de dB qui doublent la sonie sont pris au niveau réel du grave à cette
 place, bosses et creux de la salle compris. L'acoustique de la salle ne dépend
 pas du niveau (elle est linéaire) ; ce qui en dépend, c'est ce qu'on en
 entend : plus le niveau d'écoute est élevé, plus ses défauts sont audibles.
-Mesuré, LFE identique à la façade à −50 dBFS : note moyenne des salles 99 à
-70 dB(C), 58 à 90 dB(C) (score de salle pesant les pires places).
+Mesuré, LFE identique à la façade à −50 dBFS : note moyenne des salles 98 à
+70 dB(C), 38 à 90 dB(C).
 
 Chaque place est notée comme un système de lecture (tolérance, doublement de
 sonie ISO 226, audibilité) : note de la place = 100 × (1 − pénalité).
-**Score de la salle** : la note moyenne des places, tirée vers le bas par les
-pires places,
+**Score de la salle** : la note moyenne des places, comme une moyenne spatiale
+sur la zone d'écoute (ST 202 A.3.5 [43]). Dans Dev, on peut la tirer vers le
+bas par les pires places,
 
 `score = (1 − w) × moyenne des places + w × moyenne des pires places`
 
-avec par défaut w = 0,25 et les pires places = 10 % des places (au moins une),
-réglables dans Dev. Ainsi 17 bonnes places et 3 mauvaises (30 %) donnent 74,6
-au lieu de 89,5 en moyenne simple (vérifié) : quelques places ratées coûtent
-10 à 30 points à une bonne salle. w = 0 redonne la moyenne simple.
+avec par défaut w = 0 (la moyenne simple) et les pires places = 10 % des
+places (au moins une). Avec w = 0,25, 17 bonnes places et 3 mauvaises (30 %)
+donnent 74,6 au lieu de 89,5 (vérifié).
 **Résultat = robustesse du grave × score de la salle / 100**.
 
 **Les quinze salles** sont des exemples représentatifs (dimensions et TR60
@@ -830,8 +843,8 @@ la façade, 0,0 dB au casque.
 
 **Note.** Comme un système de lecture (§ 3.5) : tolérance, doublement de sonie
 ISO 226, chaque bande pesée par sa part du grave entendu. Note du système =
-100 × (1 − pénalité). Coché dans Room Sim, il entre dans le score comme une
-salle. Non coché, il ne compte pas.
+100 × (1 − pénalité). Montré dans Room Sim, hors du score : ces lieux ne sont
+pas du cinéma 3.1.
 
 **Opposition de phase : un coin à part.** Au cinéma, chaque voie a son
 enceinte : L et R en opposition de phase ne s'annulent pas dans l'air de la
@@ -839,9 +852,9 @@ même façon, et les systèmes cinéma ne le voient pas. Toute somme le voit :
 repli stéréo, façade, téléphone, petites enceintes. Le coin « Voies écran en
 opposition de phase », dans la carte Playback Sim, donne bande par bande ce
 que perd l'écran une fois sommé face aux mêmes voies sans annulation, la pire
-bande et le couple en cause (L / R, L / C ou C / R). Il compte dans le score
-**seulement par les other systems, quand l'un est coché**. Seuil
-d'avertissement 3 dB (hypothèse : la moitié de la puissance).
+bande et le couple en cause (L / R, L / C ou C / R). Il est montré, **hors du
+score** : au cinéma, chaque voie a son enceinte. Seuil d'avertissement 3 dB
+(la moitié de la puissance ; un repère d'affichage, pas une valeur de score).
 
 **Seuil de hasard propre à l'écran.** Les corrélations entre L, C et R sont
 ramenées à zéro sous le niveau que le hasard seul produirait, comme celles du
@@ -851,8 +864,8 @@ exploitable entre ses voies d'écran. De même, un écran dont les voies
 s'annulent dans leur somme compte comme « du grave présent ». Vérifié : L et R
 en opposition (grave de 12 à 180 Hz, C 8 dB plus bas, sans rapport) perdent
 12,3 dB à 40 Hz une fois sommés, L / R désigné ; en phase, 0 dB. La façade
-stéréo perd 8,4 dB et note 0 (contre 0,0 dB et 100 en phase) ; cochée, elle
-fait passer le score du même mix de 100 à 0.
+stéréo perd 8,4 dB et note 0 (contre 0,0 dB et 100 en phase), sans toucher
+au score.
 
 ## 4. Cadence d'analyse et inertie d'affichage
 
@@ -969,17 +982,18 @@ est placée à N:00:00:00, N étant lu dans le nom (« Reel 2 », « R3 ») ou p
 dans l'ordre des fichiers. Le rapport dit lequel.
 
 **Le même calcul que le direct.** Chaque bobine passe par le même moteur, la
-même Phase Alert, la même simulation des systèmes de lecture (salles cochées
-comprises) et le même journal, avec les réglages de l'app au moment du
-lancement. Seule différence : le score est calculé toutes les 0,1 s (Room
-Sim toutes les secondes) au lieu de chaque image, sans lissage d'affichage.
+même Phase Alert, la même simulation des systèmes de lecture et le même
+journal, avec les réglages de l'app au moment du lancement. Seule différence :
+le score est calculé toutes les 0,1 s au lieu de chaque image, sans lissage
+d'affichage.
 Les premières secondes, le temps que les moyennes se remplissent (le temps
 d'intégration), ne sont ni notées ni comptées.
 
 **Le rapport** (une page HTML, plus un CSV et une EDL de marqueurs par
 bobine à côté) :
 
-- un tableau de toutes les bobines : début, durée, temps de grave,
+- le verdict du programme (6 ter), puis un tableau de toutes les bobines :
+  verdict, début, durée, temps de grave,
   robustesse moyenne, des 10 % pires instants et minimale, temps sous 50,
   part du grave dans le LFE, temps d'alerte de phase sur L, C et R,
   événements de calage du LFE, pire antiphase de l'écran, contrôles du
@@ -994,7 +1008,70 @@ Vérifié sur une bobine synthétique de 60 s (graves indépendants de 15 à
 plus la moyenne ; le pire moment tombe dans ce passage ; rien n'est noté
 pendant les 2 premières secondes ; analyse environ 25 fois plus rapide que le
 temps réel (une bobine de 20 minutes en moins d'une minute, selon la
-machine).
+machine). Son verdict : échoué (10e percentile 81), 22 s sous 100 sur 57 s
+jugées.
+
+## 6 ter. Verdict : réussi ou échoué, comme les normes de sonie
+
+Le verdict dit si le grave d'une bobine, puis du programme, tient sur chaque
+système de lecture d'un cinéma 3.1 conforme. Il ne s'invente pas de règle : il
+reprend la construction des normes de sonie que les mixeurs appliquent déjà
+(ITU-R BS.1770, EBU R 128 et ses notes techniques 3341 et 3342 [19][47][48]).
+
+| Étape | SubGUARD | Modèle |
+|---|---|---|
+| Mesure | le score, toutes les 0,1 s | EBU Tech 3341 : mise à jour à 10 Hz au moins |
+| Intégration | moyenne sur 3 s glissantes (« court terme »), des blocs entendus | EBU Tech 3341 : sonie court terme, fenêtre de 3 s |
+| Porte absolue | un bloc compte si la moitié des auditeurs au moins entend son grave (seuil ISO 226, auditeur médian [14][27]) ; une valeur court terme demande la moitié de sa fenêtre entendue | BS.1770 : porte absolue à −70 LUFS, qui écarte le silence |
+| Porte relative | les valeurs court terme à plus de 20 dB sous le niveau moyen (en puissance) du grave de la bobine sont écartées | EBU Tech 3342 : porte relative à −20 LU |
+| Statistique | le 10e percentile des valeurs retenues | EBU Tech 3342 : percentile bas de la plage de sonie (10 %) |
+| Seuil | réussi si ce percentile vaut 100 une fois arrondi (99,5 ou plus) : le grave reste dans la tolérance choisie (3, 2 ou 1 dB, ST 202) sur chaque système | une tolérance, comme ±1 LU autour de la cible en R 128 |
+| Bobine, programme | chaque bobine seule, puis toutes les valeurs court terme de toutes les bobines ensemble | EBU Tech 3342 : la plage de sonie d'un programme entier |
+
+Conséquences : un défaut bref (une ou deux secondes) ne fait pas échouer une
+bobine ; un défaut qui dure plus d'un dixième du temps de grave la fait
+échouer ; un grave inaudible ou très faible sous une scène calme n'en décide
+pas ; une bobine sans grave audible n'a « rien à juger » et ne compte pas
+contre le programme. Vérifié par les tests : 2 s de défaut sur 100 s, réussi
+(4,9 s sous 100 une fois lues sur 3 s) ; 20 s, échoué ; 30 s de défaut 30 dB
+sous le reste, écartées par la porte relative, 10 dB sous, comptées ; un grave
+entendu par 20 % des auditeurs, écarté par la porte absolue.
+
+Le niveau de tolérance (Soft, Medium, Strong) est celui des réglages au
+lancement ; le rapport l'indique. Le choix du modèle de sonie (bandes ISO 226
+ou Zwicker) sera fixé avant la version finale.
+
+## 6 quater. Vecteurs de conformité
+
+Comme l'annexe B d'ISO 532-1 [33] pour la sonie de Zwicker, ou les signaux de
+test des EBU Tech 3341 et 3342 pour les sonomètres : un jeu de signaux, le
+résultat attendu de chacun et une tolérance. Quiconque génère les mêmes
+signaux et les passe dans l'analyse de fichiers avec les réglages par défaut
+doit lire le même verdict et un score dans la tolérance. C'est ce qui permet de
+dire qu'une implémentation, ou une nouvelle version, mesure comme la
+référence.
+
+- **Les signaux** : les 22 signaux de test (`core/TestSignals.cpp`), écrits
+  en WAV par `subguard_testfiles` ou joués dans l'app (« Signaux de test
+  SubGUARD »). Chacun est précédé d'une seconde de silence.
+- **Les valeurs attendues** : `core/Conformance.cpp`, une ligne par signal :
+  verdict (réussi, échoué, rien à juger) et 10e percentile, à ±1 point (100 et
+  98) ou ±2 points (les autres). La tolérance couvre les écarts entre
+  compilateurs et processeurs, pas un changement de méthode.
+- **La vérification** : les tests passent les 22 signaux dans l'analyse de
+  fichiers et comparent ; `subguard_testfiles` écrit dans son README, pour
+  chaque fichier, le verdict lu et s'il respecte son vecteur.
+- **Réglages** : écoute à 85 dB(C), niveau Strong, LFE à +10 dB dans la bande,
+  valeurs Dev par défaut.
+
+Un changement d'algorithme qui déplace un vecteur fait échouer les tests :
+c'est soit une erreur, soit un changement voulu, qui doit être daté, expliqué
+dans ce document et suivi d'une nouvelle table. Le tableau des valeurs est
+dans `docs/FICHIERS_TEST.md` (colonne « Verdict (P10) »).
+
+Ce qui manque pour une certification : des vecteurs tirés de mix réels
+(bobines de référence avec un verdict établi par des écoutes), et la même
+table pour les trois niveaux de tolérance.
 
 ## 6 bis. Contrôles du livrable
 
@@ -1260,6 +1337,12 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
 46. TASA (Trailer Audio Standards Association), *The TASA Standard*, révision
     2015 et annexe Dolby Atmos (2018) : −20 dBFS = 85 dB(C) par canal ; canaux
     additionnés en puissance, comme dans le champ réverbéré d'une salle.
+47. EBU Tech 3341, *Loudness Metering: "EBU Mode" metering to supplement
+    loudness normalisation in accordance with EBU R 128* (sonie court terme
+    sur 3 s, mise à jour à 10 Hz au moins ; signaux de test de conformité).
+48. EBU Tech 3342, *Loudness Range: a measure to supplement EBU R 128
+    loudness normalization* (valeurs court terme, porte absolue à −70 LUFS,
+    porte relative à −20 LU, percentiles 10 et 95 ; signaux de test).
 
 
 ## Niveau du LFE et réglages
@@ -1268,7 +1351,9 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
 de lecture et score. Cochée (défaut), le LFE compte 10 dB plus fort qu'un canal
 d'écran, comme en salle [9]. Décochée, il est pris tel qu'enregistré.
 
-**Panneau « Dev ».** Tout ce qui est un choix et non une mesure y est
-réglable : tolérances des trois niveaux, poids d'un sub en retard ou en avance,
-plafond de la dépendance au LFE, poids et bornes de l'infra-grave, poids de la
-dépendance au niveau dans le score et moyenne à laquelle sa case est rouge.
+**Panneau « Dev ».** Les paramètres du score y restent réglables, pour
+l'étude : tolérances des trois niveaux, poids d'un sub en retard ou en avance
+et du coupe-bas de 25 Hz, plafond de la dépendance au LFE, fréquence et ordre
+du coupe-bas qui pondère l'infra-grave, poids de la dépendance au niveau, et
+pour Room Sim le poids des pires places et la marge des creux. Toutes leurs
+valeurs par défaut sont sourcées (3.8 ter) ; « Valeurs par défaut » les remet.

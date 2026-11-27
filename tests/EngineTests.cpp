@@ -6,6 +6,8 @@
 #include "StageAlignment.h"
 #include "OfflineAnalysis.h"
 #include "Timecode.h"
+#include "Verdict.h"
+#include "Conformance.h"
 #include "../core/AlertTracker.h"
 #include "../core/AnalysisRunner.h"
 #include "../core/Inertia.h"
@@ -1146,8 +1148,8 @@ static void testPlaybackChains()
         check (t.robustness > 99.9, "screen alone: robustness 100", t.robustness);
         check (t.lfeShare < 0.01, "screen alone: LFE carries nothing", t.lfeShare);
 
-        // The on-time weight is twice the late one and twice the early one
-        check (std::abs (cinema (t, 0.0, false).weight / cinema (t, 2.5, false).weight - 2.0) < 1e-9, "0 ms counts double", 0.0);
+        // Every placement a conforming cinema allows counts fully: the score is the worst case
+        check (cinema (t, 2.5, false).weight == 1.0 && cinema (t, -5.0, true).weight == 1.0, "early and late count fully, as on time", 0.0);
         check (std::abs (cinema (t, 2.5, false).weight / cinema (t, -2.5, false).weight - 1.0) < 1e-9, "early and late count alike", 0.0);
     }
     {
@@ -1284,7 +1286,8 @@ static void testPlaybackChains()
             check (t.dependence >= previous - 1e-9, "dependence grows with frequency", t.dependence);
             previous = t.dependence;
 
-            // A 20 Hz tone alone in the LFE: the dependence counts it for 30 %, and a cinema whose
+            // A 20 Hz tone alone in the LFE: the dependence counts it by what the RP 2096-1 high-pass lets
+            // through (29 % for a pure tone, a little more over the analysis bins), and a cinema whose
             // subwoofer has the optional 25 Hz high-pass (RP 2096-1) plays it 4 to 5 dB down (5.4 dB for a pure 20 Hz tone, less over the analysis bins)
             if (hz <= 20.0)
             {
@@ -1294,12 +1297,17 @@ static void testPlaybackChains()
                     if (c.subHighPass && ! c.inverted)
                         highPassed = c.changeDb;
 
-                check (t.dependence > 0.25 && t.dependence < 0.35 && highPassed < -3.5 && highPassed > -6.0 && t.robustness < 70.0,
-                       "20 Hz in the LFE alone: infra-bass counts for 30 %, and a 25 Hz high-pass takes 4 to 5 dB off", highPassed);
+                check (t.dependence > 0.25 && t.dependence < 0.40 && highPassed < -3.5 && highPassed > -6.0 && t.robustness < 70.0,
+                       "20 Hz in the LFE alone: counted through the 25 Hz high-pass (about 30 %), which takes 4 to 5 dB off", highPassed);
             }
 
+            // Above, the dependence follows |H|^2 of the same filter: 98 % at 70 Hz, 99.6 % at 100 Hz
             if (hz >= 70.0)
-                check (std::abs (t.dependence - PlaybackSimulator::dependenceCeiling) < 0.01, "70 Hz and above: full dependence", t.dependence);
+            {
+                const double x = std::pow (hz / PlaybackSimulator::infraHighPassHz, 4.0);
+                check (std::abs (t.dependence - PlaybackSimulator::dependenceCeiling * x / (1.0 + x)) < 0.01,
+                       "70 Hz and above: the dependence is what the RP 2096-1 high-pass lets through", t.dependence);
+            }
 
             std::printf ("  LFE alone, %3.0f Hz tone: dependence %.2f, robustness %.0f\n", hz, t.dependence, t.robustness);
         }
@@ -1935,55 +1943,6 @@ static void testRooms()
         check (tOpp.others.size() == (size_t) PlaybackSimulator::numOtherSystems
                  && tOpp.others[PlaybackSimulator::stereoPaNoLfe].penalty > 0.5 && tIn.others[PlaybackSimulator::stereoPaNoLfe].penalty < 0.2,
                "an other system with subwoofers on L + R catches the opposition of phase", tOpp.others[PlaybackSimulator::stereoPaNoLfe].penalty);
-
-        // Not ticked, the other systems leave the score alone; ticked, they count
-        RoomSimulator roomsHere;
-        const auto withRows = roomsHere.compute (opposed, tOpp, sim.tuning, PlaybackSimulator::Level::strong, 10.0);
-        auto plain = tOpp, ticked = tOpp;
-        std::vector<bool> none ((size_t) RoomSimulator::numRows(), false), other = none;
-        other[15 + PlaybackSimulator::stereoPaNoLfe] = true;
-        RoomSimulator::applyToScore (plain, withRows, none, sim.tuning.levelDependenceWeight);
-        RoomSimulator::applyToScore (ticked, withRows, other, sim.tuning.levelDependenceWeight);
-        std::printf ("  the same mix: score %.0f, %.0f with the stereo PA ticked\n", plain.robustness, ticked.robustness);
-        check (ticked.robustness < plain.robustness - 20.0 && std::abs (plain.robustness - tOpp.robustness) < 1e-9,
-               "the opposition of phase counts in the score when an other system is ticked, not otherwise", ticked.robustness);
-    }
-
-    // Ticked rooms enter the score as further systems: the worst one counts
-    {
-        const auto selection = RoomSimulator::defaultSelection();
-        int ticked = 0;
-
-        for (bool on : selection)
-            ticked += on;
-
-        check (ticked == 5 && ! selection.front() && ! selection.back(), "five middle rooms ticked by default", ticked);
-
-        auto withRooms = sim.compute (sharedAnalysis);
-        const double before = withRooms.robustness;
-        RoomSimulator::applyToScore (withRooms, shared, std::vector<bool> (15, true), sim.tuning.levelDependenceWeight);
-        check (withRooms.robustness <= before + 1e-9, "ticked rooms can only lower the score", withRooms.robustness);
-
-        auto apartScore = sim.compute (apartAnalysis);
-        const double apartBefore = apartScore.robustness;
-        RoomSimulator::applyToScore (apartScore, apart, std::vector<bool> (15, true), sim.tuning.levelDependenceWeight);
-        check (std::abs (apartScore.robustness - apartBefore) < 1e-9 && apartScore.worstRoom.empty(),
-               "decorrelated LFE: the rooms change nothing", apartScore.robustness);
-
-        // A room whose average seat loses more than every electrical system becomes the worst case
-        Translation t;
-        t.hasBass = true;
-        t.interaction = 0.1;
-        RoomSimResult r;
-        r.hasBass = true;
-        RoomResult bad;
-        bad.spec.name = "test room";
-        bad.roomScore = 40.0;
-        r.rooms.push_back (bad);
-        RoomSimulator::applyToScore (t, r, { true }, 0.15);
-        check (std::abs (t.interaction - 0.6) < 1e-9 && t.worstRoom == "test room" && std::abs (t.robustness - 40.0) < 1e-9,
-               "a ticked room scoring 40 sets the interaction to 0.6", t.robustness);
-        RoomSimulator::applyToScore (t, r, { false }, 0.15);
     }
 }
 
@@ -2195,9 +2154,93 @@ void testOfflineReel()
            "the score dips while the LFE works against C; the worst moment is there", r.timeline.size() > 30 ? r.timeline[30] : -1.0);
     check (seconds / took > 5.0, "faster than real time", seconds / took);
 
+    // 20 s of the 58 s judged work against C: more than a tenth of the bass time, the reel fails
+    std::printf ("  verdict: %s, 10th percentile %.0f over %.0f s, %.0f s under 100\n", r.verdict.pass ? "pass" : "fail", r.verdict.score,
+                 r.verdict.gatedSeconds, r.verdict.belowSeconds);
+    check (r.verdict.hasBass && ! r.verdict.pass && r.verdict.belowSeconds > 15.0 && r.verdict.gatedSeconds > 50.0,
+           "verdict: the reel with 20 s of LFE against C fails", r.verdict.score);
+    const auto programme = OfflineAnalyzer::programmeVerdict ({ r, r });
+    check (programme.pass == r.verdict.pass && std::abs (programme.gatedSeconds - 2.0 * r.verdict.gatedSeconds) < 1e-6,
+           "the programme's verdict pools every reel's short-term values", programme.gatedSeconds);
+
     const auto html = OfflineAnalyzer::htmlReport ({ r }, FrameRate::fps25, "Test", true);
     check (html.find ("Reel 1") != std::string::npos && html.find ("<svg") != std::string::npos && html.find ("01:00:00:00") != std::string::npos,
            "the report has the reel, its timeline and its timecode", (double) html.size());
+}
+
+// Conformance vectors: every built-in test signal must give its verdict and its score
+static void testConformance()
+{
+    std::printf ("conformance vectors (the test signals through the offline analysis, default settings)\n");
+    const auto& vectors = Conformance::vectors();
+    check (vectors.size() == TestSignals::all().size(), "one vector for each test signal", (double) vectors.size());
+
+    for (const auto& scene : TestSignals::all())
+    {
+        const auto it = std::find_if (vectors.begin(), vectors.end(), [&] (const ConformanceVector& v) { return v.file == scene.file; });
+
+        if (it == vectors.end())
+        {
+            check (false, ("a vector for " + scene.file).c_str(), 0.0);
+            continue;
+        }
+
+        const auto r = Conformance::run (scene);
+        const bool ok = Conformance::meets (r, *it);
+        std::printf ("  %-36s expected %-16s %5.1f +/- %.0f, found %-16s %5.1f%s\n", scene.file.c_str(), Conformance::name (it->verdict), it->score,
+                     it->tolerance, ! r.verdict.hasBass ? "nothing to judge" : r.verdict.pass ? "pass" : "fail", r.verdict.score, ok ? "" : "  <--");
+        check (ok, ("conformance: " + scene.file).c_str(), r.verdict.score);
+    }
+}
+
+// The verdict, built as the loudness standards build theirs (EBU Tech 3341 / 3342, BS.1770)
+static void testVerdict()
+{
+    std::printf ("verdict (short-term 3 s, absolute and relative gates, 10th percentile)\n");
+
+    // Blocks of 0.1 s: `seconds` of a score at a level, heard or not
+    struct Part { double seconds, score, levelDb, heard; };
+    const auto run = [] (std::initializer_list<Part> parts)
+    {
+        Verdict v (0.1);
+
+        for (const auto& p : parts)
+            for (int i = 0; i < (int) std::lround (p.seconds / 0.1); ++i)
+                v.add (p.score, true, p.heard, p.levelDb);
+
+        return v.result();
+    };
+
+    const auto clean = run ({ { 60.0, 100.0, 80.0, 1.0 } });
+    check (clean.hasBass && clean.pass && clean.score == 100.0 && clean.gatedSeconds > 58.0 && clean.gatedSeconds <= 60.0, "100 throughout: pass, 100 (judged from half a window in)", clean.gatedSeconds);
+
+    // A short fault (2 s in 100 s, about 5 s of short-term values once read over 3 s) does not fail the reel; 20 s does
+    const auto shortFault = run ({ { 50.0, 100.0, 80.0, 1.0 }, { 2.0, 40.0, 80.0, 1.0 }, { 48.0, 100.0, 80.0, 1.0 } });
+    const auto longFault = run ({ { 40.0, 100.0, 80.0, 1.0 }, { 20.0, 40.0, 80.0, 1.0 }, { 40.0, 100.0, 80.0, 1.0 } });
+    std::printf ("  2 s fault: %.0f (%.1f s under 100); 20 s fault: %.0f (%.1f s under 100)\n", shortFault.score, shortFault.belowSeconds,
+                 longFault.score, longFault.belowSeconds);
+    check (shortFault.pass && shortFault.belowSeconds > 3.0 && shortFault.belowSeconds < 6.0, "a 2 s fault in 100 s: under the 10th percentile, pass",
+           shortFault.belowSeconds);
+    check (! longFault.pass && longFault.score < 50.0, "a 20 s fault in 100 s: fail", longFault.score);
+
+    // Relative gate: 30 s of faulty bass 30 dB under the rest is left out; 10 dB under, it counts
+    const auto quiet = run ({ { 35.0, 100.0, 80.0, 1.0 }, { 30.0, 0.0, 50.0, 1.0 }, { 35.0, 100.0, 80.0, 1.0 } });
+    const auto notSoQuiet = run ({ { 35.0, 100.0, 80.0, 1.0 }, { 30.0, 0.0, 70.0, 1.0 }, { 35.0, 100.0, 80.0, 1.0 } });
+    check (quiet.pass && quiet.gatedSeconds < 75.0, "relative gate: a fault 30 dB under the mean bass level is left out", quiet.gatedSeconds);
+    check (! notSoQuiet.pass, "relative gate: 10 dB under, it counts", notSoQuiet.score);
+
+    // Absolute gate: bass that most listeners do not hear does not count
+    const auto unheard = run ({ { 35.0, 100.0, 80.0, 1.0 }, { 30.0, 0.0, 80.0, 0.2 }, { 35.0, 100.0, 80.0, 1.0 } });
+    check (unheard.pass, "absolute gate: bass heard by a fifth of listeners is left out", unheard.score);
+
+    // Nothing heard at all: nothing to judge, and nothing failed
+    Verdict silent (0.1);
+
+    for (int i = 0; i < 100; ++i)
+        silent.add (0.0, false, 0.0, -300.0);
+
+    const auto none = silent.result();
+    check (! none.hasBass && none.pass, "no bass: nothing to judge", none.gatedSeconds);
 }
 
 // The small systems: where the bass sits decides what survives; headphones keep L against R
@@ -2497,6 +2540,8 @@ int main()
     testInertiaAndAutoReset();
     testTimecodeAndLog();
     testOfflineReel();
+    testVerdict();
+    testConformance();
     testZwicker();
     testSmallSystems();
     testDeliverables();

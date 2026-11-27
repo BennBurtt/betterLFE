@@ -118,7 +118,6 @@ struct Translation
     double interaction = 0.0;           // 0..1, worst relevance x penalty among cinema and bass-managed systems
     double dependence = 0.0;            // 0..1, how much the bass rests on the LFE
     int worstChain = -1;                // the system behind `interaction`
-    std::string worstRoom;              // set when a ticked Room Sim room is that worst case instead
 
     // Level dependence: what happens to the bass when the subwoofer is not at
     // its calibrated level. Against an LFE unrelated to the screen, whose
@@ -132,6 +131,11 @@ struct Translation
     // Share of listeners who hear the reference bass of each band, 0..1 (see
     // PlaybackSimulator::audibleShare): 1 when audibility is switched off.
     std::array<double, ChainResult::numBands> bandAudible { { 1.0, 1.0, 1.0, 1.0 } };
+
+    // The bass as a whole, for the verdict's gates (see Verdict): the share of
+    // listeners who hear it (its most audible band) and its level, dB SPL at
+    // the listening level, the four bands summed in power.
+    double bassHeard = 0.0, bassSplDb = -300.0;
 
     // Audibility, point by point: the reference's bass at each grid point of a
     // band (its weight in the band, its frequency, and its level summed over
@@ -185,9 +189,9 @@ public:
     static constexpr double lfeInBandGainDb = 10.0;     // SMPTE RP 200
     static constexpr double changeLimitDb = 24.0;       // larger differences all count the same
     // How strict the rating is: the level difference a band may show before it
-    // starts to count. Strong starts at 1 dB, about the smallest audible
-    // change, so a perfect score is exceptional on real material. Medium
-    // (2 dB) and Soft (3 dB) let moderate changes pass.
+    // starts to count, each from SMPTE ST 202: Soft 3 dB (third-octave tolerance
+    // of a calibrated cinema, 6.3), Medium 2 dB (the same for octave bands, note
+    // to 6.3), Strong 1 dB (level match of the screen channels, A.8).
     enum class Level { soft, medium, strong };
 
     static constexpr double toleranceDb (Level level)
@@ -206,18 +210,16 @@ public:
     static constexpr double antiphaseWarningDb = 3.0;
     static constexpr double balanceWarningDb = 6.0;     // LFE this far above the screen: the bass then follows each room's subwoofer level
 
-    // What losing the LFE costs in a stereo downmix depends on frequency. Below
-    // about 25 Hz a tone is close to the threshold of hearing (78.1 dB SPL at
-    // 20 Hz, 68.7 dB at 25 Hz in ISO 226) and no television, soundbar or small
-    // loudspeaker reproduces it: it is felt in a cinema, and its absence
-    // changes little in the downmix: it counts for 30 %. From 40 Hz up (threshold 51.1 dB at
-    // 40 Hz; a television that reaches 60 Hz is already a good one) it counts
-    // fully. In between, the weight rises linearly in octaves.
-    static constexpr double infraLoHz = 25.0, infraHiHz = 40.0;
-    static constexpr double infraWeight = 0.30;         // what the infra-bass still counts for: felt, and missed, but not heard
+    // What losing the LFE costs in a stereo downmix depends on frequency: the
+    // downmix is judged only on the bass a conforming cinema is sure to play.
+    // SMPTE RP 2096-1 (6, 8.6) allows the LFE channel a high-pass under 25 Hz,
+    // 12 dB/octave: a band counts by |H|^2 of that filter (second-order
+    // Butterworth), 29 % at 20 Hz, 50 % at 25 Hz, 87 % at 40 Hz, 97 % at 60 Hz.
+    static constexpr double infraHighPassHz = 25.0;
+    static constexpr int infraHighPassOrder = 2;
 
-    // The level dependence takes a little off the score: at most this share
-    static constexpr double levelDependenceWeight = 0.20;
+    // The level dependence, rated like a playback system, enters the score with this weight (1: as any risk)
+    static constexpr double levelDependenceWeight = 1.0;
 
     // Rating bands and, for each, the level change that doubles loudness around
     // 80 phon (ISO 226:2023, at 25, 40, 70 and 100 Hz); the score uses
@@ -225,30 +227,25 @@ public:
     static constexpr double bandLimits[ChainResult::numBands + 1] = { 20.0, 30.0, 60.0, 90.0, 120.0 };
     static constexpr double doublingDb[ChainResult::numBands] = { 5.0, 5.5, 6.4, 6.9 };
 
-    // Relevance of each system, following the brief: a cinema subwoofer on time
-    // and bass-managed home systems count fully, a late or early subwoofer
-    // counts half. Both
-    // polarities count alike. How often each fault occurs in practice is not
-    // published, so these are engineering assumptions, kept in one place.
+    // The cinema subwoofer off its place: 2.5 and 5 ms early or late. At the top of
+    // the LFE band (100 Hz, T = 10 ms) 2.5 ms is T/4 and 5 ms T/2, the offset that
+    // Mouterde et al. (AES 2024) found rated worst (maximum loss at the crossover);
+    // T/6 was still rated good. Every plausible system counts fully: the score is
+    // the worst case (relevance 1, no weighting of how often a fault occurs).
     static constexpr double delaySteps[5] = { -5.0, -2.5, 0.0, 2.5, 5.0 };
-    static constexpr double delayRelevance[5] = { 0.5, 0.5, 1.0, 0.5, 0.5 };
     static constexpr double homeRelevance = 1.0;
 
     // Level dependence. Each cinema and bass-managed system is tried with its
-    // subwoofer 1, 2, 3 and 6 dB too loud and too quiet. Too quiet matters as
-    // well: with an LFE louder than the screen and against it, turning the
-    // subwoofer down brings the two closer to cancelling. A difference of
-    // levelRedDb from what an unrelated LFE would give is a full warning; one
-    // that only shows 6 dB off is kept faint.
-    static constexpr int numLevelSteps = 8;
-    static constexpr double levelSteps[numLevelSteps] = { -6.0, -3.0, -2.0, -1.0, 1.0, 2.0, 3.0, 6.0 };
-    static constexpr double levelStepWeight[numLevelSteps] = { 0.3, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.3 };
-    static constexpr double levelRedDb = 3.0;
-    static constexpr double levelBandShare = 0.2;       // bands holding less of the bass than this are not looked at
+    // subwoofer 1, 2 and 3 dB too loud and too quiet: the tolerance of a calibrated
+    // subwoofer channel (SMPTE ST 202 6.3, RP 2096-1 8.6: 3 dB). Too quiet matters as
+    // well: with an LFE louder than the screen and against it, turning the subwoofer
+    // down brings the two closer to cancelling. What is rated is the difference from
+    // what an unrelated LFE would give, band by band, as a playback system is.
+    static constexpr int numLevelSteps = 6;
+    static constexpr double levelSteps[numLevelSteps] = { -3.0, -2.0, -1.0, 1.0, 2.0, 3.0 };
 
-    // With all the bass in the LFE, spread over 20-120 Hz, the score stops at
-    // about 22: bad, since the room alone then decides the bass, but not as bad
-    // as a cancellation. (The infra-bass part of it is not counted.)
+    // The dependence is the downmix's penalty as it is (1: no factor added). With all
+    // the bass in the LFE the score falls to about 3.
     static constexpr double dependenceCeiling = 1.0;
 
     static constexpr double speedOfSound = 343.0;       // m/s: a subwoofer 1.7 m further away is 5 ms late
@@ -257,34 +254,32 @@ public:
     struct Tuning
     {
         std::array<double, 3> toleranceDb { { 3.0, 2.0, 1.0 } };    // Soft, Medium, Strong
-        double lateRelevance = 0.5, earlyRelevance = 0.5;           // cinema subwoofer late / early, against 1 on time
+        double lateRelevance = 1.0, earlyRelevance = 1.0;           // cinema subwoofer late / early, against 1 on time
         double dependenceCeiling = PlaybackSimulator::dependenceCeiling;
-        double infraLoHz = PlaybackSimulator::infraLoHz, infraHiHz = PlaybackSimulator::infraHiHz;
-        double infraWeight = PlaybackSimulator::infraWeight;
+        double infraHighPassHz = PlaybackSimulator::infraHighPassHz;
+        int infraHighPassOrder = PlaybackSimulator::infraHighPassOrder;
         double levelDependenceWeight = PlaybackSimulator::levelDependenceWeight;
-        double levelRedDb = PlaybackSimulator::levelRedDb;
 
-        // Room Sim: a room's score is the mean seat score,
-        // pulled down by its worst seats: (1 - w) x mean + w x mean of the
-        // worst share of seats. A few bad seats in a good room then cost it
-        // 10 to 30 points instead of 1 or 2.
-        double roomWorstWeight = 0.25, roomWorstShare = 0.10;
-
+        // Room Sim: a room's score is the mean seat score (0: the plain mean, as a spatial
+        // average over the listening area, SMPTE ST 202 A.3.5), or pulled down by its worst
+        // seats: (1 - w) x mean + w x mean of the worst share of seats.
+        double roomWorstWeight = 0.0, roomWorstShare = 0.10;
 
         // Cinema subwoofer with the optional high-pass under 25 Hz (12 dB/octave, SMPTE RP
-        // 2096-1 6): allowed, not universal, so it counts like a subwoofer off its place.
-        double highPassRelevance = 0.5;
+        // 2096-1 6): allowed in a conforming cinema, so it counts as any other system.
+        double highPassRelevance = 1.0;
 
         // Loudness model. false: each band rated by the dB that double its loudness (ISO 226:2023
         // and the sone / phon relation of ISO 532-1). true: the whole bass rated by its loudness in
         // sone, Zwicker method for stationary sounds (ISO 532-1:2017), diffuse field.
         bool zwicker = false;
 
-        // Room Sim: a dip is heard less than a peak of the same
-        // size. A dip of a band counts as a change smaller by this share of the
-        // published difference between the two detection thresholds (see
-        // RoomSimulator::dipAllowanceDb). 0: dips count as peaks.
-        double dipAllowance = 1.0;
+        // Room Sim: a dip is heard less than a peak of the same size. A dip of a band
+        // counts as a change smaller by this share of the difference between the two
+        // detection thresholds (see RoomSimulator::dipAllowanceDb). 0 (default): dips
+        // count as peaks, until a peak and a dip threshold measured at the same low
+        // frequencies are read (Olive et al. 1997).
+        double dipAllowance = 0.0;
 
         // Listening level: the sound pressure level, in dB(C), that a screen
         // channel gives with the reference signal at -20 dBFS RMS. 85 is the

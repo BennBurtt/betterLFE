@@ -70,10 +70,6 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
 
     PlaybackSimulator sim;
     sim.tuning = settings.tuning;
-    RoomSimulator rooms;
-    RoomSimResult roomResult;
-    const bool anyRoom = std::find (settings.roomSelection.begin(), settings.roomSelection.end(), true) != settings.roomSelection.end();
-    double sinceRooms = 1e9;
 
     AlertTracker alerts;
     EventLog log;
@@ -88,6 +84,7 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
     long long done = 0, sinceEval = 0, sinceProgress = 0;
     std::vector<double> scores;
     double scoreSum = 0.0, shareSum = 0.0;
+    Verdict verdict (evalSeconds);
 
     const auto evaluate = [&]
     {
@@ -97,24 +94,13 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
         alerts.update (snap.analysis, settings.alert, evalSeconds);
         auto t = sim.compute (snap.analysis, settings.level, settings.lfeGainDb);
 
-        if (anyRoom)
-        {
-            if (sinceRooms >= settings.roomSeconds)
-            {
-                roomResult = rooms.compute (snap.analysis, t, sim.tuning, settings.level, settings.lfeGainDb);
-                sinceRooms = 0.0;
-            }
-
-            sinceRooms += evalSeconds;
-            RoomSimulator::applyToScore (t, roomResult, settings.roomSelection, sim.tuning.levelDependenceWeight);
-        }
-
         const double now = startSeconds + (double) done / sampleRate;
 
         if ((double) done / sampleRate < warmup)
             return;
 
         log.observe (now, evalSeconds, EventLog::observation (alerts, t, snap.events));
+        verdict.add (t.robustness, t.hasBass, t.bassHeard, t.bassSplDb);
 
         const auto second = (size_t) ((double) done / sampleRate);
 
@@ -188,6 +174,10 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
 
     log.flush();
     r.durationSeconds = (double) done / sampleRate;
+    r.verdict = verdict.result();
+    r.shortTerm = verdict.shortTerm();
+    r.verdictBlockSeconds = evalSeconds;
+    r.verdictLevel = settings.level == PlaybackSimulator::Level::soft ? "Soft" : settings.level == PlaybackSimulator::Level::medium ? "Medium" : "Strong";
     r.events = log.events();
 
     for (const auto& e : r.events)
@@ -231,6 +221,20 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
 }
 
 //==============================================================================
+Verdict::Result OfflineAnalyzer::programmeVerdict (const std::vector<ReelReport>& reels)
+{
+    std::vector<Verdict::ShortTerm> all;
+    double block = 0.1;
+
+    for (const auto& r : reels)
+    {
+        all.insert (all.end(), r.shortTerm.begin(), r.shortTerm.end());
+        block = r.verdictBlockSeconds;
+    }
+
+    return Verdict::evaluate (all, block);
+}
+
 std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, FrameRate rate, const std::string& title, bool french)
 {
     const auto T = [french] (const char* en, const char* fr) { return std::string (french ? fr : en); };
@@ -250,8 +254,35 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
                                    "Timecode ", "Robustesse du grave : 100 = le grave tient sur tous les systèmes de lecture ; sous 50, il ne tient pas. "
                                    "Timecode ") + Timecode::name (rate) + ".</p>";
 
+    // The verdict, built as the loudness standards build theirs
+    const auto verdictCell = [&T] (const Verdict::Result& v)
+    {
+        if (! v.hasBass)
+            return "<td>" + T ("no bass to judge", "pas de grave à juger") + "</td>";
+
+        return std::string ("<td class=\"") + (v.pass ? "pass" : "fail") + "\">" + (v.pass ? T ("PASS", "RÉUSSI") : T ("FAIL", "ÉCHOUÉ")) + " ("
+               + number (v.score, 0) + ")</td>";
+    };
+
+    if (! reels.empty())
+    {
+        const auto programme = programmeVerdict (reels);
+        h += "<table><tr><th>" + T ("Programme verdict", "Verdict du programme") + "</th>" + verdictCell (programme) + "<td>"
+             + T ("tolerance ", "tolérance ") + reels.front().verdictLevel + ", " + duration (programme.gatedSeconds) + T (" of bass judged", " de grave jugé")
+             + (programme.belowSeconds > 0.0 ? ", " + duration (programme.belowSeconds) + T (" under 100", " sous 100") : std::string()) + "</td></tr></table>";
+        h += "<p class=\"note\">" + T ("Verdict: the score read over 3 s (short-term, EBU Tech 3341), the bass nobody hears left out (absolute gate, "
+                                        "ISO 226 median listener, as BS.1770 leaves out silence), then what lies more than 20 dB under the mean bass level "
+                                        "(relative gate, EBU Tech 3342). It passes when the 10th percentile of the rest (EBU Tech 3342) is 100: on every "
+                                        "playback system of a conforming 3.1 cinema the bass stays within the tolerance. Each reel, then the programme.",
+                                        "Verdict : le score lu sur 3 s (court terme, EBU Tech 3341), sans le grave que personne n'entend (porte absolue, "
+                                        "auditeur médian ISO 226, comme BS.1770 écarte le silence), puis sans ce qui est à plus de 20 dB sous le niveau moyen "
+                                        "du grave (porte relative, EBU Tech 3342). Réussi quand le 10e percentile du reste (EBU Tech 3342) vaut 100 : sur chaque "
+                                        "système de lecture d'un cinéma 3.1 conforme, le grave reste dans la tolérance. Chaque bobine, puis le programme.")
+             + "</p>";
+    }
+
     // Summary, one row a reel
-    h += "<table><tr><th>" + T ("Reel", "Bobine") + "</th><th>" + T ("Start", "Début") + "</th><th>" + T ("Length", "Durée") + "</th><th>"
+    h += "<table><tr><th>" + T ("Reel", "Bobine") + "</th><th>" + T ("Verdict", "Verdict") + "</th><th>" + T ("Start", "Début") + "</th><th>" + T ("Length", "Durée") + "</th><th>"
          + T ("Bass", "Grave") + "</th><th>" + T ("Robustness mean", "Robustesse moyenne") + "</th><th>" + T ("10 % worst", "10 % pires")
          + "</th><th>" + T ("Min", "Min") + "</th><th>" + T ("Under 50", "Sous 50") + "</th><th>" + T ("Bass in the LFE", "Grave dans le LFE")
          + "</th><th>" + T ("Phase Alert L / C / R", "Phase Alert L / C / R") + "</th><th>" + T ("LFE timing", "Calage LFE") + "</th><th>"
@@ -261,7 +292,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
     {
         const int failed = (int) std::count_if (r.deliverables.begin(), r.deliverables.end(), [] (const DeliverableFinding& d) { return ! d.pass; });
         const bool bass = r.bassSeconds > 0.0;
-        h += "<tr><td>" + escape (r.name) + (r.cancelled ? T (" (stopped)", " (arrêtée)") : "") + "</td><td>" + tc (r.startSeconds) + "</td><td class=\"n\">"
+        h += "<tr><td>" + escape (r.name) + (r.cancelled ? T (" (stopped)", " (arrêtée)") : "") + "</td>" + verdictCell (r.verdict) + "<td>" + tc (r.startSeconds) + "</td><td class=\"n\">"
              + duration (r.durationSeconds) + "</td><td class=\"n\">" + duration (r.bassSeconds) + "</td>";
         h += bass ? "<td class=\"n " + std::string (scoreClass (r.robustnessMean)) + "\">" + number (r.robustnessMean, 0) + "</td><td class=\"n "
                         + scoreClass (r.robustnessP10) + "\">" + number (r.robustnessP10, 0) + "</td><td class=\"n " + scoreClass (r.robustnessMin) + "\">"

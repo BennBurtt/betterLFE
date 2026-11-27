@@ -101,8 +101,8 @@ namespace
             { "02_lfe_copies_centre", { "Le LFE est une copie du centre, aussi fort à l'écoute", "Score 0, enceinte C en alerte, heat-map ambre, courbe C à +1." } },
             { "03_lfe_inverted_copy", { "Le LFE est le centre en polarité inversée", "Score 0, heat-map rouge, courbe C à -1 ; alerte aussi en mode « Out of phase only »." } },
             { "04_lfe_copy_5ms_late", { "Le LFE est une copie du centre, 5 ms en retard", "Score bas ; la courbe C passe de +1 en bas à -1 vers 100 Hz." } },
-            { "05_lfe_only", { "Tout le grave dans le LFE, écran muet", "Score 20 à 25, « LFE dependence » bas, aucune alerte de phase." } },
-            { "06_lfe_6dB_above_screen", { "LFE sans rapport, 6 dB au-dessus de l'écran", "Score 20 à 30, ligne « LFE against the screen » en orange." } },
+            { "05_lfe_only", { "Tout le grave dans le LFE, écran muet", "Score vers 5 à 10 : le grave repose entièrement sur le LFE. « LFE dependence » bas, aucune alerte de phase." } },
+            { "06_lfe_6dB_above_screen", { "LFE sans rapport, 6 dB au-dessus de l'écran", "Score vers 10, ligne « LFE against the screen » en orange." } },
             { "07_lfe_equal_unrelated", { "LFE sans rapport, aussi fort que l'écran", "Score 60 à 70 : pas d'interaction, mais la moitié du grave repose sur le LFE." } },
             { "08_lfe_partly_shared", { "LFE 10 dB sous le centre, copié à 60 % sur lui", "Score vers 60 à 65 ; courbe C vers +0,6." } },
             { "09_per_channel", { "L en phase avec le LFE, R hors phase, C sans rapport", "Enceinte L en ambre, R en rouge, C au repos. Le score reste haut : ce que L ajoute, R le retire." } },
@@ -178,14 +178,14 @@ const std::vector<TestScene>& TestSignals::all()
              });
     
         add ("05_lfe_only", "All the bass in the LFE, screen channels silent",
-             "Score about 20-25: the room alone decides the bass. 'LFE dependence' low, LFE carries 100 %. No phase alert.", 20.0, [bed]
+             "Score about 5-10: the bass rests entirely on the LFE. 'LFE dependence' low, LFE carries 100 %. No phase alert.", 20.0, [bed]
              {
                  auto x = bed (4);
                  return [=] (double) { return Frame { 0, 0, 0, asHeard * x->next() }; };
              });
     
         add ("06_lfe_6dB_above_screen", "Unrelated LFE, 6 dB above the screen channels when heard",
-             "Score about 20-30. LFE-against-screen line in orange (about +6 dB). No phase alert.", 20.0, [bed]
+             "Score about 10. LFE-against-screen line in orange (about +6 dB). No phase alert.", 20.0, [bed]
              {
                  auto c = bed (2), x = bed (4);
                  return [=] (double) { return Frame { 0, 0, c->next(), 2.0 * asHeard * x->next() }; };

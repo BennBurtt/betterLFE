@@ -534,12 +534,12 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
     Translation t;
     const double tolerance = tuning.toleranceDb[(size_t) level];
 
-    // 30 % (by default) at 25 Hz and below, 1 from 40 Hz up, linear in octaves between
+    // What a conforming cinema is sure to play of each frequency: |H|^2 of the LFE high-pass that
+    // SMPTE RP 2096-1 allows (Butterworth, 25 Hz, 12 dB/octave by default)
     const auto stereoRelevance = [this] (double hz)
     {
-        const double lo = tuning.infraLoHz, hi = std::max (tuning.infraHiHz, lo * 1.01);
-        const double rise = std::clamp (std::log (hz / lo) / std::log (hi / lo), 0.0, 1.0);
-        return tuning.infraWeight + (1.0 - tuning.infraWeight) * rise;
+        const double x = std::pow (hz / std::max (tuning.infraHighPassHz, 1.0), 2.0 * std::max (tuning.infraHighPassOrder, 1));
+        return x / (1.0 + x);
     };
 
     const auto& m = a.matrix;
@@ -730,6 +730,17 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         heardAtAll = std::max (heardAtAll, t.bandAudible[(size_t) b]);
     }
 
+    // For the verdict's gates: how many hear the bass at all, and its level, all bands together
+    {
+        double power = 0.0;
+
+        for (int b = 0; b < numBands; ++b)
+            power += std::pow (10.0, t.bandSplDb[(size_t) b] / 10.0);
+
+        t.bassHeard = heardAtAll;
+        t.bassSplDb = 10.0 * std::log10 (power + 1e-30);
+    }
+
     // Zwicker model (ISO 532-1): the reference bass in third-octave bands, its loudness, and how
     // much a change of the tolerance (in dB, the whole bass up or down) moves that loudness
     t.zwicker = tuning.zwicker;
@@ -763,7 +774,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
     // Each system against the reference, band by band
     double worst = -1.0;
-    double levelSum = 0.0, levelWeightSum = 0.0, levelMax = 0.0;
+    double levelSum = 0.0, levelMax = 0.0, levelWorst = 0.0;
 
     for (size_t k = 0; k < t.chains.size(); ++k)
     {
@@ -872,46 +883,51 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             t.worstChain = (int) k;
         }
 
-        // Level dependence of this system: one value per subwoofer level, the
-        // largest difference from the expectation over the bands that carry
-        // a real part of the bass
+        // Level dependence of this system: for each subwoofer level, the difference
+        // from what an unrelated LFE would give, band by band, rated as a playback
+        // system is (tolerance, a doubling of loudness for the full penalty, each band
+        // by its share of the heard bass); the worst case over systems and levels
         for (int v = 0; v < numLevelSteps; ++v)
         {
             const double gain = std::pow (10.0, levelSteps[v] / 20.0);
-            double worstBand = 0.0;
+            double worstBand = 0.0, penalty = 0.0;
 
             for (int b = 0; b < numBands; ++b)
             {
                 const double unrelated = screenPart[b] + lfePart[b];
 
-                if (unrelated < levelBandShare * (screenTotal + lfeTotal) || lfePart[b] <= 0.0)
+                if (lfePart[b] <= 0.0 || reference[b] <= 1e-6 * referenceTotal)
                     continue;
 
                 const double now = std::max (unrelated + crossPart[b], 0.0);
                 const double moved = std::max (screenPart[b] + gain * gain * lfePart[b] + gain * crossPart[b], 0.0);
                 const double heard = audible (b, splOf (b, std::max (now, moved)));
                 const double expected = limited ((screenPart[b] + gain * gain * lfePart[b] + 1e-60) / (unrelated + 1e-60));
-                const double actual = limited ((std::max (screenPart[b] + gain * gain * lfePart[b] + gain * crossPart[b], 0.0) + 1e-60)
-                                                 / (now + 1e-60));
+                const double actual = limited ((moved + 1e-60) / (now + 1e-60));
+                const double difference = actual - expected;
+                const double allowed = std::min (tolerance, doubling[b] - 0.5);
+                const double rated = std::clamp ((std::abs (difference) - allowed) / (doubling[b] - allowed), 0.0, 1.0);
+                penalty += heardReference[b] / (heardTotal + 1e-60) * rated;
 
-                if (heard * std::abs (actual - expected) > std::abs (worstBand))
-                    worstBand = heard * (actual - expected);
+                if (heard * std::abs (difference) > std::abs (worstBand))
+                    worstBand = heard * difference;
             }
 
-            levelSum += levelStepWeight[v] * std::abs (worstBand);
+            penalty = std::min (penalty, 1.0) * heardAtAll;
+            levelWorst = std::max (levelWorst, chain.weight * penalty);
+            levelSum += std::abs (worstBand);
             ++t.levelScenarios;
-            levelWeightSum += levelStepWeight[v];
 
-            if (levelStepWeight[v] * std::abs (worstBand) > std::abs (levelMax))
-                levelMax = levelStepWeight[v] * worstBand;
+            if (std::abs (worstBand) > std::abs (levelMax))
+                levelMax = worstBand;
         }
     }
 
-    // Mean over every system and subwoofer level (a problem that only shows
-    // 6 dB off counts for less), and the largest
-    t.levelMeanDb = levelWeightSum > 0.0 ? levelSum / levelWeightSum : 0.0;
+    // Shown: the mean difference over every system and subwoofer level, and the largest.
+    // Rated: the worst system and level, as for the interaction.
+    t.levelMeanDb = t.levelScenarios > 0 ? levelSum / t.levelScenarios : 0.0;
     t.levelDeviationDb = levelMax;
-    t.levelDependence = std::clamp (t.levelMeanDb / std::max (tuning.levelRedDb, 0.1), 0.0, 1.0);
+    t.levelDependence = std::clamp (levelWorst, 0.0, 1.0);
 
     // Two separate risks. Interaction: the worst that a playback system does
     // to the bass, since a mix is only as safe as its worst plausible outcome.

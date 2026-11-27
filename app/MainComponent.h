@@ -196,10 +196,6 @@ private:
     TransientSettings currentTransientSettings() const;
 
     // Rooms that count in the score: ticked in Playback chains or in Room Sim
-    std::vector<bool> roomSelected = RoomSimulator::defaultSelection();
-    std::vector<std::unique_ptr<juce::ToggleButton>> roomTicks;
-    juce::Label roomTicksLabel;
-    void setRoomSelected (int room, bool on);
 
     // One button per panel; a panel opens over the analyzer, one at a time
     std::array<juce::TextButton, numCards> cardButtons;
@@ -232,15 +228,16 @@ private:
     // (grouped under section titles, so the captions stay short)
     LabelledSlider dTolSoft { tr ("Soft:"), 0.5, 4.5, 0.1, 3 }, dTolMedium { tr ("Medium:"), 0.5, 4.5, 0.1, 2 },
                    dTolStrong { tr ("Strong:"), 0.5, 4.5, 0.1, 1 },
-                   dLate { tr ("Weight when late:"), 0, 1, 0.05, 0.5 }, dEarly { tr ("Weight when early:"), 0, 1, 0.05, 0.5 },
-                   dCeiling { tr ("Ceiling:"), 0, 1, 0.01, 1.0 }, dInfraWeight { tr ("Weight:"), 0, 1, 0.05, 0.30 },
-                   dInfraLo { tr ("Up to:"), 10, 40, 1, 25 }, dInfraHi { tr ("Full weight from:"), 40, 100, 1, 40 },
-                   dLevelWeight { tr ("Level dependence, weight:"), 0, 0.5, 0.01, 0.20 },
-                   dLevelRed { tr ("Level dependence, red at:"), 0.5, 12, 0.1, 3 },
-                   dWorstWeight { tr ("Worst seats, weight:"), 0, 1, 0.01, 0.25 },
+                   dLate { tr ("Weight when late:"), 0, 1, 0.05, 1.0 }, dEarly { tr ("Weight when early:"), 0, 1, 0.05, 1.0 },
+                   dHighPass { tr ("Weight with the 25 Hz high-pass:"), 0, 1, 0.05, 1.0 },
+                   dCeiling { tr ("Ceiling:"), 0, 1, 0.01, 1.0 },
+                   dInfraHz { tr ("High-pass corner:"), 10, 40, 1, 25 }, dInfraOrder { tr ("High-pass order:"), 1, 4, 1, 2 },
+                   dLevelWeight { tr ("Level dependence, weight:"), 0, 1, 0.01, 1.0 },
+                   dWorstWeight { tr ("Worst seats, weight:"), 0, 1, 0.01, 0.0 },
                    dWorstShare { tr ("Worst seats, share:"), 0.02, 0.5, 0.01, 0.10 },
-                   dDips { tr ("Dips against peaks, allowance:"), 0, 1, 0.05, 1.0 };
+                   dDips { tr ("Dips against peaks, allowance:"), 0, 1, 0.05, 0.0 };
     std::array<juce::Label, 5> devSections;
+    static constexpr int devSettingsVersion = 2;     // saved Dev values older than this are ignored
     LoudnessTable devLoudness;          // what the listening level makes of the bass playing now
     juce::TextButton devDefaultsButton { tr ("Defaults") };
     std::vector<LabelledSlider*> devSliders();

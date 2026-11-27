@@ -1257,7 +1257,7 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
            [&] (int r, int c) { return c < 3 ? home (corners[c], r == 1) : stereo(); },
            [] (int r, int c) { return c < 3 || r == 0; });
 
-    // The other systems: not cinema, framed apart; they count only when ticked in Room Sim
+    // The other systems: not cinema, framed apart; shown, not in the score
     {
         const auto other = [&t] (int which) -> const ChainResult*
         {
@@ -1315,9 +1315,7 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
 
     juce::String worst;
 
-    if (t.hasBass && ! t.worstRoom.empty() && t.interaction > 0.02)
-        worst = tr ("; worst: room ") + tr (juce::String (t.worstRoom)) + tr (" (room score ") + juce::String (juce::roundToInt (100.0 * (1.0 - t.interaction))) + ")";
-    else if (t.hasBass && t.worstChain >= 0 && t.interaction > 0.02)
+    if (t.hasBass && t.worstChain >= 0 && t.interaction > 0.02)
     {
         const auto& c = t.chains[(size_t) t.worstChain];
         worst = tr ("; worst system: ") + tr (juce::String (c.name)) + " (" + (c.changeDb >= 0.0 ? "+" : "") + juce::String (c.changeDb, 1) + " dB)";
@@ -1388,14 +1386,13 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
     }
 
     // Opposition of phase on the screen: its own corner. Cinema does not see it (each channel has its
-    // own speaker); any sum does (fold-down, PA, phone, small speakers). It counts in the score only
-    // through the other systems, when one is ticked in Room Sim.
+    // own speaker); any sum does (fold-down, PA, phone, small speakers). Shown, not in the score:
+    // the score is for 3.1 cinema playback.
     {
         area.removeFromTop (8.0f);
         const float top = area.getY();
         auto inside = area.reduced (8.0f, 0.0f);
         inside.removeFromTop (5.0f);
-        const bool counted = info.otherSystemTicked;
         const double worstDb = t.hasBass ? t.antiphaseWorstDb : 0.0;
         const bool warn = t.hasBass && worstDb < -PlaybackSimulator::antiphaseWarningDb;
         const char* pairs[] = { "L / R", "L / C", "C / R" };
@@ -1428,8 +1425,7 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
         }
 
         inside.removeFromTop (4.0f);
-        inside.removeFromTop (paragraph (counted ? tr ("Counted in the score: an other system is ticked in Room Sim. Not seen in cinema, where each channel has its own speaker.")
-                                                 : tr ("Not counted in the score: tick an other system in Room Sim. Not seen in cinema, where each channel has its own speaker."),
+        inside.removeFromTop (paragraph (tr ("Not counted in the score. Not seen in cinema, where each channel has its own speaker."),
                                          uiFont (11.5f), theme::dimText, inside.getWidth(), juce::Justification::topLeft, inside));
         inside.removeFromTop (5.0f);
 
@@ -1441,7 +1437,7 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
 
     // What this table is, and is not
     area.removeFromTop (8.0f);
-    area.removeFromTop (paragraph (tr ("Electrical models: delay, polarity, filters and level, plus the rooms ticked below (modal simulation, Room Sim tab). "
+    area.removeFromTop (paragraph (tr ("Electrical models: delay, polarity, filters and level, as cinema plays back 3.1 (L, C, R, LFE). The Room Sim tab is shown apart, outside the score. "
                                        "Real rooms are not boxes: a score of 100 does not protect against a given room's own faults."),
                                    uiFont (11.5f), theme::dimText.withAlpha (0.85f), area.getWidth(), juce::Justification::topLeft, area));
     return area.getY() + 4.0f;
@@ -1470,21 +1466,11 @@ void RoomSimView::update (const RoomSimResult& r, double robustnessNow, bool sco
     repaint();
 }
 
-void RoomSimView::mouseDown (const juce::MouseEvent& e)
-{
-    for (size_t i = 0; i < rowAreas.size(); ++i)
-        if (rowAreas[i].contains (e.position) && onToggle)
-            onToggle ((int) i);
-}
-
 int RoomSimView::preferredHeight (int width)
 {
     juce::Image scratch (juce::Image::ARGB, 1, 1, true);
     juce::Graphics g (scratch);
-    auto keep = rowAreas;
-    const int height = (int) std::ceil (render (g, (float) width));
-    rowAreas = keep;
-    return height;
+    return (int) std::ceil (render (g, (float) width));
 }
 
 void RoomSimView::paint (juce::Graphics& g)
@@ -1495,7 +1481,6 @@ void RoomSimView::paint (juce::Graphics& g)
 
 float RoomSimView::render (juce::Graphics& g, float totalWidth)
 {
-    rowAreas.clear();
     auto area = juce::Rectangle<float> (16.0f, 10.0f, totalWidth - 32.0f, 100000.0f);
 
     // Header: the bass robustness, and how to read the rooms (the Soft / Medium / Strong selector sits on the right)
@@ -1503,7 +1488,7 @@ float RoomSimView::render (juce::Graphics& g, float totalWidth)
         const auto font = uiFont (12.0f);
         const juce::String text = tr ("Fifteen rooms, twenty seats each (rectangular rooms, modal sum). Each dot is a seat: what the LFE / screen "
                                       "interaction does to its bass, against the mix as approved. The room's own colour is left out: a "
-                                      "decorrelated LFE puts every dot on 0. Ticked rooms count in the score (click a row). "
+                                      "decorrelated LFE puts every dot on 0. Shown apart: the rooms are not in the score. "
                                       "Result = bass robustness x room score.")
                                 + " " + tr ("Below, in purple, the other systems: not cinema, electrical models of venues; their four bands in place of seats, "
                                             "against the same channels with nothing cancelled.");
@@ -1577,9 +1562,8 @@ float RoomSimView::render (juce::Graphics& g, float totalWidth)
         const auto descriptionFont = uiFont (11.5f);
         const float descriptionHeight = room.otherSystem ? (float) linesFor (descriptionFont, description, area.getWidth() - 30.0f) * 15.0f + 4.0f : 0.0f;
         auto whole = area.removeFromTop (rowHeight + descriptionHeight);
-        rowAreas.push_back (whole);
         auto row = whole.removeFromTop (rowHeight);
-        const bool counted = i < selected.size() && selected[i];
+        const bool counted = true;      // every row is shown alike: Room Sim is outside the score
 
         if (room.otherSystem)
         {
@@ -1595,22 +1579,7 @@ float RoomSimView::render (juce::Graphics& g, float totalWidth)
             g.fillRect (row);
         }
 
-        // Tick box: does this room count in the score?
-        {
-            auto box = row.removeFromLeft (24.0f).withSizeKeepingCentre (14.0f, 14.0f);
-            g.setColour (counted ? (room.otherSystem ? otherSystemColour.darker (0.3f) : juce::Colour (0xff3a9be0)) : juce::Colour (0xff3a3a3a));
-            g.fillRoundedRectangle (box, 3.0f);
-
-            if (counted)
-            {
-                juce::Path tick;
-                tick.startNewSubPath (box.getX() + 3.0f, box.getCentreY());
-                tick.lineTo (box.getX() + 5.5f, box.getBottom() - 3.0f);
-                tick.lineTo (box.getRight() - 2.5f, box.getY() + 3.0f);
-                g.setColour (juce::Colours::white);
-                g.strokePath (tick, juce::PathStrokeType (1.8f));
-            }
-        }
+        row.removeFromLeft (24.0f);
 
         // Name and size
         auto name = row.removeFromLeft (nameWidth - 24.0f).withTrimmedRight (8.0f);

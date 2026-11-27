@@ -7,6 +7,7 @@
 // format of the app). The surrounds are silent.
 
 #include "../core/AlertTracker.h"
+#include "../core/Conformance.h"
 #include "../core/LfeEngine.h"
 #include "../core/PlaybackSim.h"
 #include "../core/TestSignals.h"
@@ -236,7 +237,8 @@ int main (int argc, char** argv)
                           "48 kHz, 24-bit, 5.1 in the order L R C LFE Ls Rs: choose the format \"5.1 ITU\" in the app.\n"
                           "Each file starts with one second of silence. Loop a file for a steadier read-out.\n"
                           "Default settings assumed: transient check switched on (Transients panel), level Strong, both polarities, LFE +10 dB box checked.\n"
-                          "\"Measured\" is what the analysis engine itself reads at the end of the file.\n\n");
+                          "\"Measured\" is what the analysis engine itself reads at the end of the file.\n"
+                          "\"Verdict\" is the file analysed as a reel (File > Analyse files): 10th percentile of the gated short-term scores, pass at 100.\n\n");
 
     std::printf ("%-36s %6s %6s %6s %7s   %-17s %s\n", "file", "score", "inter", "depen", "LFE dB", "corr L / C / R", "transients");
 
@@ -258,6 +260,16 @@ int main (int argc, char** argv)
         writeWav (folder + "/" + scene.file + ".wav", audio);
         const auto m = measure (audio);
 
+        // The verdict, through the offline analysis, and the conformance vector it must meet
+        const auto reel = Conformance::run (scene);
+        const auto& vectors = Conformance::vectors();
+        const auto expected = std::find_if (vectors.begin(), vectors.end(), [&] (const ConformanceVector& v) { return v.file == scene.file; });
+        char verdict[200];
+        std::snprintf (verdict, sizeof (verdict), "%s, 10th percentile %.1f%s", ! reel.verdict.hasBass ? "nothing to judge" : reel.verdict.pass ? "PASS" : "FAIL",
+                       reel.verdict.score,
+                       expected == vectors.end() ? " (no conformance vector)"
+                                                 : (Conformance::meets (reel, *expected) ? " (meets its conformance vector)" : " (DOES NOT MEET its conformance vector)"));
+
         char score[16] = "--", detail[160] = "";
 
         if (m.hasBass)
@@ -267,13 +279,13 @@ int main (int argc, char** argv)
                            100.0 * (1.0 - m.interaction), 100.0 * (1.0 - m.dependence), m.balanceDb);
         }
 
-        std::printf ("%-36s %6s %6.0f %6.0f %+7.1f   %+.2f %+.2f %+.2f  %s\n", scene.file.c_str(), score,
+        std::printf ("%-36s %6s %6.0f %6.0f %+7.1f   %+.2f %+.2f %+.2f  %s  [%s]\n", scene.file.c_str(), score,
                      100.0 * (1.0 - m.interaction), 100.0 * (1.0 - m.dependence), m.balanceDb,
-                     m.correlation[0], m.correlation[1], m.correlation[2], m.transients.c_str());
+                     m.correlation[0], m.correlation[1], m.correlation[2], m.transients.c_str(), verdict);
 
-        std::fprintf (readme, "%s.wav\n  %s\n  Look for: %s\n  Measured: score %s%s%s\n            correlation L %+.2f, C %+.2f, R %+.2f; speaker alerts L %.0f %%, C %.0f %%, R %.0f %%\n"
+        std::fprintf (readme, "%s.wav\n  %s\n  Look for: %s\n  Verdict: %s\n  Measured: score %s%s%s\n            correlation L %+.2f, C %+.2f, R %+.2f; speaker alerts L %.0f %%, C %.0f %%, R %.0f %%\n"
                               "            transients: %s\n            peak level %.1f dBFS\n\n",
-                      scene.file.c_str(), scene.title.c_str(), scene.lookFor.c_str(), score, m.hasBass ? "; " : "", detail,
+                      scene.file.c_str(), scene.title.c_str(), scene.lookFor.c_str(), verdict, score, m.hasBass ? "; " : "", detail,
                       m.correlation[0], m.correlation[1], m.correlation[2],
                       100.0 * m.alert[0], 100.0 * m.alert[1], 100.0 * m.alert[2], m.transients.c_str(),
                       20.0 * std::log10 (m.peak + 1e-12));

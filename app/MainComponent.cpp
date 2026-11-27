@@ -492,72 +492,11 @@ void MainComponent::buildCards()
                   transientDefaultsButton.setBounds (r.removeFromTop (26).removeFromRight (juce::roundToInt (textWidth (uiFont (13.5f), transientDefaultsButton.getButtonText()) + 30.0f)));
               });
 
-    // Rooms of the Room Sim that count in the score
-    roomTicksLabel.setText (tr ("Rooms in the score (modal simulation, see the Room Sim tab):"), juce::dontSendNotification);
-    roomTicksLabel.setFont (uiFont (12.0f, true));
-    roomTicksLabel.setColour (juce::Label::textColourId, theme::dimText);
+    populate (chainsCard, 820, 760, { &chainsView },
+              [this] (juce::Rectangle<int> r) { chainsView.setBounds (r.removeFromTop (chainsView.preferredHeight (r.getWidth()))); });
 
-    {
-        const auto specs = RoomSimulator::defaultRooms();
-
-        for (size_t i = 0; i < specs.size(); ++i)
-        {
-            auto tick = std::make_unique<juce::ToggleButton> (tr (juce::String (specs[i].shortName)));
-            tick->setTooltip (tr (juce::String (specs[i].name)) + ": " + juce::String (specs[i].length, 0) + " x " + juce::String (specs[i].width, 0)
-                              + " x " + juce::String (specs[i].height, 1) + " m, RT60 " + juce::String (specs[i].rt60, 2) + " s");
-            tick->setToggleState (roomSelected[i], juce::dontSendNotification);
-            tick->onClick = [this, i] { setRoomSelected ((int) i, roomTicks[i]->getToggleState()); };
-            roomTicks.push_back (std::move (tick));
-        }
-
-        // The other systems, after the rooms: not cinema, in their own colour
-        for (int k = 0; k < PlaybackSimulator::numOtherSystems; ++k)
-        {
-            const size_t i = specs.size() + (size_t) k;
-            auto tick = std::make_unique<juce::ToggleButton> (tr ("Other: ") + tr (PlaybackSimulator::otherSystemShortName (k)));
-            tick->setTooltip (tr (PlaybackSimulator::otherSystemName (k)) + ". " + tr (PlaybackSimulator::otherSystemDescription (k)) + ". "
-                              + tr ("Not cinema: it also counts the screen channels in opposition of phase."));
-            tick->setColour (juce::ToggleButton::textColourId, otherSystemColour);
-            tick->setColour (juce::ToggleButton::tickColourId, otherSystemColour);
-            tick->setToggleState (roomSelected[i], juce::dontSendNotification);
-            tick->onClick = [this, i] { setRoomSelected ((int) i, roomTicks[i]->getToggleState()); };
-            roomTicks.push_back (std::move (tick));
-        }
-    }
-
-    roomView.onToggle = [this] (int room) { setRoomSelected (room, ! roomSelected[(size_t) room]); };
-    roomView.setSelection (roomSelected);
-
-    populate (chainsCard, 820, 760, { &chainsView, &roomTicksLabel },
-              [this] (juce::Rectangle<int> r)
-              {
-                  // The table as tall as it needs, then the fifteen rooms, five a row, then the other systems, four a row
-                  const int rooms = (int) RoomSimulator::defaultRooms().size(), others = (int) roomTicks.size() - rooms;
-                  const int otherRows = (others + 3) / 4;
-                  chainsView.setBounds (r.removeFromTop (chainsView.preferredHeight (r.getWidth())));
-                  r.removeFromTop (10);
-                  roomTicksLabel.setBounds (r.removeFromTop (22));
-                  auto ticks = r.removeFromTop ((3 + otherRows) * 26);
-                  const int width = ticks.getWidth() / 5, otherWidth = ticks.getWidth() / 4;
-
-                  for (int i = 0; i < (int) roomTicks.size(); ++i)
-                  {
-                      if (i < rooms)
-                          roomTicks[(size_t) i]->setBounds (ticks.getX() + width * (i % 5), ticks.getY() + 26 * (i / 5), width, 26);
-                      else
-                          roomTicks[(size_t) i]->setBounds (ticks.getX() + otherWidth * ((i - rooms) % 4), ticks.getY() + 26 * (3 + (i - rooms) / 4), otherWidth, 26);
-                  }
-              });
-
-    for (auto& tick : roomTicks)
-        cards[(size_t) chainsCard].add (*tick);
-
-    // The card is as tall as the table (its text wraps), the label and the ticks
-    cards[(size_t) chainsCard].contentHeightFor = [this] (int width)
-    {
-        const int others = (int) roomTicks.size() - (int) RoomSimulator::defaultRooms().size();
-        return chainsView.preferredHeight (width) + 10 + 22 + (3 + (others + 3) / 4) * 26 + 4;
-    };
+    // The card is as tall as the table (its text wraps)
+    cards[(size_t) chainsCard].contentHeightFor = [this] (int width) { return chainsView.preferredHeight (width) + 4; };
     chainsView.onHeightChanged = [this]
     {
         positionCards();
@@ -569,12 +508,13 @@ void MainComponent::buildCards()
         const auto db = [] (double v) { return juce::String (v, 1) + " dB"; };
         const auto plain = [] (double v) { return juce::String (v, 2); };
         const auto hz = [] (double v) { return juce::String ((int) v) + " Hz"; };
-        dTolSoft.format = dTolMedium.format = dTolStrong.format = dLevelRed.format = db;
-        dLate.format = dEarly.format = dCeiling.format = dInfraWeight.format = dLevelWeight.format = dWorstWeight.format = dDips.format = plain;
+        dTolSoft.format = dTolMedium.format = dTolStrong.format = db;
+        dLate.format = dEarly.format = dHighPass.format = dCeiling.format = dLevelWeight.format = dWorstWeight.format = dDips.format = plain;
         dWorstShare.format = [] (double v) { return juce::String (juce::roundToInt (100.0 * v)) + " %"; };
-        dInfraLo.format = dInfraHi.format = hz;
+        dInfraHz.format = hz;
+        dInfraOrder.format = [] (double v) { return juce::String (juce::roundToInt (v)) + " (" + juce::String (6 * juce::roundToInt (v)) + " dB/oct)"; };
         const juce::String sectionTitles[] = { tr ("Tolerances (Soft, Medium, Strong)"), tr ("Cinema subwoofer off its place"), tr ("LFE dependence"),
-                                               tr ("Infra-bass"),
+                                               tr ("Infra-bass (LFE high-pass)"),
                                                tr ("Rooms (Room Sim)") };
 
         for (size_t i = 0; i < devSections.size(); ++i)
@@ -586,9 +526,10 @@ void MainComponent::buildCards()
 
         dTolSoft.setTooltip (tr ("How many dB a band may change on a playback system before it starts to count, at each level."));
         dCeiling.setTooltip (tr ("How much of the score a bass entirely in the LFE can take away. At 1.00 'LFE alone' scores near 2; about 0.80 puts it near 20."));
-        dInfraWeight.setTooltip (tr ("What bass under the 'infra-bass up to' frequency still counts for in the LFE dependence; it rises to 1 at 'full weight from'."));
-        dLevelWeight.setTooltip (tr ("The most the LFE level dependence can take off the score."));
-        dLevelRed.setTooltip (tr ("Mean difference from the expected bass at which the LFE level dependence box is fully red."));
+        dInfraHz.setTooltip (tr ("The LFE dependence counts each band by what a high-pass of this corner and order lets through: "
+                                 "the bass a conforming cinema is sure to play."));
+        dLevelWeight.setTooltip (tr ("How much the LFE level dependence counts in the score (1: as any playback system)."));
+        dHighPass.setTooltip (tr ("How much the cinema chains with the optional 25 Hz high-pass on the LFE count."));
         dWorstWeight.setTooltip (tr ("Room Sim: room score = (1 - weight) x mean seat score + weight x score of the worst seats. "
                                  "0 is the plain mean."));
         dWorstShare.setTooltip (tr ("Which seats count as the worst ones: this share of the seats, at least one."));
@@ -598,32 +539,28 @@ void MainComponent::buildCards()
 
         // Where each default comes from: sourced only when the value itself is published
         {
-            dTolSoft.setEvidence (true, tr ("Sourced: 3 dB is the tolerance a calibrated cinema is allowed around 25-120 Hz (SMPTE ST 202 6.3, "
+            dTolSoft.setEvidence (true, tr ("Sourced: 3 dB is the tolerance of a calibrated cinema in third octaves around 25-120 Hz (SMPTE ST 202 6.3, "
                                             "RP 2096-1 8.6): a change within it is one a conforming room may already make."));
-            const auto tolerance = tr ("Hypothesis: the mixer's choice for the content (Soft / Medium / Strong). For scale: about 1 dB is the smallest "
-                                       "change of level heard on a steady tone at moderate levels (Zwicker & Fastl, Psychoacoustics).");
-            dTolMedium.setEvidence (false, tolerance);
-            dTolStrong.setEvidence (false, tolerance);
-            const auto place = tr ("Hypothesis: how likely a cinema subwoofer off its place is, against on time. Calibration sets it in polarity and in phase "
-                                   "with the centre (SMPTE RP 200 A.4, RP 2096-1 7.11); no published survey says how often rooms miss it.");
-            dLate.setEvidence (false, place);
-            dEarly.setEvidence (false, place);
-            dCeiling.setEvidence (false, tr ("Hypothesis for the amount. The principle is sourced: the LFE is optional at reception and must not carry "
-                                             "the programme's bass (ITU-R BS.775)."));
-            const auto level = tr ("Hypothesis: how much a subwoofer set off its level counts. Red at 3 dB: half or twice the power. The levels tried, "
-                                   "1 to 3 dB off, are within the 3 dB a calibrated cinema is allowed (SMPTE ST 202, RP 2096-1); 6 dB off is beyond and counts 0.3.");
-            dLevelWeight.setEvidence (false, level);
-            dLevelRed.setEvidence (false, level);
-            const auto infra = tr ("Hypothesis: what bass under 25 to 40 Hz is worth when it lives only in the LFE (many systems stop above it).");
-            dInfraWeight.setEvidence (false, infra);
-            dInfraLo.setEvidence (false, infra);
-            dInfraHi.setEvidence (false, infra);
-            const auto worst = tr ("Hypothesis: how much the worst seats pull a room's score down.");
-            dWorstWeight.setEvidence (false, worst);
-            dWorstShare.setEvidence (false, worst);
-            dDips.setEvidence (false, tr ("Partly sourced: a dip is detected at a larger size than a peak (Bharitkar, Robinson & Poulain 2016, dips "
-                                          "at 63-500 Hz). The peak threshold it is set against (0.8 dB, Toole & Olive 1988) was measured higher "
-                                          "up; Olive et al. 1997, peaks and dips at low frequencies, not read yet."));
+            dTolMedium.setEvidence (true, tr ("Sourced: 2 dB, the ST 202 tolerance for octave bands (the third-octave one less 1 dB, SMPTE ST 202 note to 6.3)."));
+            dTolStrong.setEvidence (true, tr ("Sourced: 1 dB, the level match of the screen channels between themselves (SMPTE ST 202 A.8)."));
+            const auto place = tr ("Sourced: every placement a conforming cinema allows counts fully, the score keeps the worst. Offsets of T/4 and T/2 at "
+                                   "100 Hz (Mouterde et al., AES 2024: T/2 rated worst); calibration aligns the LFE with the centre (SMPTE RP 200 A.4, "
+                                   "RP 2096-1 7.11), without saying how often rooms miss it, so no system is weighted down.");
+            dLate.setEvidence (true, place);
+            dEarly.setEvidence (true, place);
+            dHighPass.setEvidence (true, tr ("Sourced: the high-pass under 25 Hz (12 dB/octave) is allowed in a conforming cinema (SMPTE RP 2096-1 6): it counts as any other system."));
+            dCeiling.setEvidence (true, tr ("Sourced: the dependence is what the downmix without LFE loses, with no factor added (1). The LFE is optional "
+                                            "at reception and must not carry the programme's bass (ITU-R BS.775, Dolby)."));
+            dLevelWeight.setEvidence (true, tr ("Sourced: a subwoofer 1 to 3 dB off its level is within the 3 dB a calibrated cinema allows (SMPTE ST 202 6.3, "
+                                                "RP 2096-1 8.6); each case is rated as a playback system, weight 1."));
+            const auto infra = tr ("Sourced: the optional LFE high-pass of SMPTE RP 2096-1 (6): 25 Hz, 12 dB/octave (second order).");
+            dInfraHz.setEvidence (true, infra);
+            dInfraOrder.setEvidence (true, infra);
+            const auto worst = tr ("Sourced: a room is judged on the spatial average of its listening area (SMPTE ST 202 A.3.5): weight 0. Room Sim is not in the score.");
+            dWorstWeight.setEvidence (true, worst);
+            dWorstShare.setEvidence (true, worst);
+            dDips.setEvidence (true, tr ("Sourced: 0, dips count as peaks, as the ST 202 tolerance is symmetric (+/- 3 dB). A dip is detected at a larger size "
+                                         "than a peak (Bharitkar, Robinson & Poulain 2016), measured above 63 Hz only."));
         }
 
         for (auto* slider : devSliders())
@@ -640,12 +577,11 @@ void MainComponent::buildCards()
             dTolStrong.setValue (d.toleranceDb[2]);
             dLate.setValue (d.lateRelevance);
             dEarly.setValue (d.earlyRelevance);
+            dHighPass.setValue (d.highPassRelevance);
             dCeiling.setValue (d.dependenceCeiling);
-            dInfraWeight.setValue (d.infraWeight);
-            dInfraLo.setValue (d.infraLoHz);
-            dInfraHi.setValue (d.infraHiHz);
+            dInfraHz.setValue (d.infraHighPassHz);
+            dInfraOrder.setValue (d.infraHighPassOrder);
             dLevelWeight.setValue (d.levelDependenceWeight);
-            dLevelRed.setValue (d.levelRedDb);
             dWorstWeight.setValue (d.roomWorstWeight);
             dWorstShare.setValue (d.roomWorstShare);
             dDips.setValue (d.dipAllowance);
@@ -687,9 +623,9 @@ void MainComponent::buildCards()
             };
 
             group (left, 0, { &dTolSoft, &dTolMedium, &dTolStrong });
-            group (left, 1, { &dLate, &dEarly });
-            group (left, 2, { &dCeiling, &dLevelWeight, &dLevelRed });
-            group (right, 3, { &dInfraWeight, &dInfraLo, &dInfraHi });
+            group (left, 1, { &dLate, &dEarly, &dHighPass });
+            group (left, 2, { &dCeiling, &dLevelWeight });
+            group (right, 3, { &dInfraHz, &dInfraOrder });
             group (right, 4, { &dWorstWeight, &dWorstShare, &dDips });
         };
         card.setDesignSize (780, 610);
@@ -1270,7 +1206,6 @@ void MainComponent::analyseFiles()
                               rs.level = self.currentLevel();
                               rs.lfeGainDb = self.lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0;
                               rs.windowSeconds = self.windowSeconds();
-                              rs.roomSelection = self.roomSelected;
                               rs.rules = self.eventLog.rules;
                               rs.rules.minMatch = self.tMatch.value();
                               rs.rules.french = currentLanguage() == Language::french;
@@ -1487,8 +1422,8 @@ void MainComponent::showListeningMenu()
 //==============================================================================
 std::vector<LabelledSlider*> MainComponent::devSliders()
 {
-    return { &dTolSoft, &dTolMedium, &dTolStrong, &dLate, &dEarly, &dCeiling,
-             &dInfraWeight, &dInfraLo, &dInfraHi, &dLevelWeight, &dLevelRed, &dWorstWeight, &dWorstShare, &dDips };
+    return { &dTolSoft, &dTolMedium, &dTolStrong, &dLate, &dEarly, &dHighPass, &dCeiling,
+             &dInfraHz, &dInfraOrder, &dLevelWeight, &dWorstWeight, &dWorstShare, &dDips };
 }
 
 void MainComponent::applyDevSettings()
@@ -1497,27 +1432,16 @@ void MainComponent::applyDevSettings()
     t.toleranceDb = { { dTolSoft.value(), dTolMedium.value(), dTolStrong.value() } };
     t.lateRelevance = dLate.value();
     t.earlyRelevance = dEarly.value();
+    t.highPassRelevance = dHighPass.value();
     t.dependenceCeiling = dCeiling.value();
-    t.infraWeight = dInfraWeight.value();
-    t.infraLoHz = dInfraLo.value();
-    t.infraHiHz = dInfraHi.value();
+    t.infraHighPassHz = dInfraHz.value();
+    t.infraHighPassOrder = juce::roundToInt (dInfraOrder.value());
     t.levelDependenceWeight = dLevelWeight.value();
-    t.levelRedDb = dLevelRed.value();
     t.roomWorstWeight = dWorstWeight.value();
     t.roomWorstShare = dWorstShare.value();
     t.dipAllowance = dDips.value();
     t.listeningLevelDbC = listeningDbC;
     t.zwicker = zwickerToggle.getToggleState();
-}
-
-void MainComponent::setRoomSelected (int room, bool on)
-{
-    if (room < 0 || (size_t) room >= roomSelected.size())
-        return;
-
-    roomSelected[(size_t) room] = on;
-    roomTicks[(size_t) room]->setToggleState (on, juce::dontSendNotification);
-    roomView.setSelection (roomSelected);
 }
 
 void MainComponent::updateSpeakers()
@@ -1741,16 +1665,10 @@ void MainComponent::timerCallback()
         ChainsInfo info;
         info.translation = simulator.compute (measured, currentLevel(), lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0);
 
-        // Room Sim: computed when shown or when ticked rooms count in the score
-        if (roomMode || std::find (roomSelected.begin(), roomSelected.end(), true) != roomSelected.end())
-        {
+        // Room Sim: a window only, outside the score; computed when shown
+        if (roomMode)
             roomResult = roomSim.compute (measured, info.translation, simulator.tuning, currentLevel(),
                                           lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0);
-            RoomSimulator::applyToScore (info.translation, roomResult, roomSelected, simulator.tuning.levelDependenceWeight);
-        }
-
-        for (size_t i = (size_t) (RoomSimulator::numRows() - PlaybackSimulator::numOtherSystems); i < roomSelected.size(); ++i)
-            info.otherSystemTicked = info.otherSystemTicked || roomSelected[i];
 
         info.sessionCorrelation = snapshot.globalCorrelation;
         info.sessionSeconds = snapshot.globalSeconds;
@@ -1854,22 +1772,13 @@ void MainComponent::timerCallback()
 
                     juce::String worst;
 
-                    if (! t.worstRoom.empty())
-                        worst = tr ("room ") + tr (juce::String (t.worstRoom));
-                    else if (t.worstChain >= 0 && (size_t) t.worstChain < t.chains.size())
+                    if (t.worstChain >= 0 && (size_t) t.worstChain < t.chains.size())
                         worst = tr (juce::String (t.chains[(size_t) t.worstChain].name)) + " ("
                                 + (t.chains[(size_t) t.worstChain].changeDb >= 0.0 ? "+" : "") + juce::String (t.chains[(size_t) t.worstChain].changeDb, 1) + " dB)";
 
                     factors.push_back ({ t.interaction, tr ("LFE and screen interfere") + (worst.isNotEmpty() ? tr (": worst on ") + worst : juce::String()) });
                     factors.push_back ({ simulator.tuning.levelDependenceWeight * t.levelDependence,
                                          tr ("A subwoofer set off its level moves the bass (mean ") + juce::String (t.levelMeanDb, 1) + " dB)" });
-
-                    // What the rooms or other systems ticked take off, beyond the playback systems
-                    const double fromSystems = 100.0 * (1.0 - t.interaction) * (1.0 - t.dependence)
-                                               * (1.0 - simulator.tuning.levelDependenceWeight * t.levelDependence);
-
-                    if (fromSystems - t.robustness > 5.0)
-                        factors.push_back ({ (fromSystems - t.robustness) / 100.0, tr ("The rooms or other systems ticked in Room Sim lower it") });
 
                     std::sort (factors.begin(), factors.end(), [] (const Factor& x, const Factor& y) { return x.loss > y.loss; });
 
@@ -1992,16 +1901,16 @@ void MainComponent::loadState()
     zwickerToggle.setToggleState (settings->getBoolValue ("zwickerLoudness", false), juce::dontSendNotification);
 
     {
-        const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devCeiling",
-                               "devInfraWeight", "devInfraLo", "devInfraHi", "devLevelWeight", "devLevelRed",
-                               "devRoomWorstWeight", "devRoomWorstShare", "devDipAllowance" };
+        const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devHighPass", "devCeiling",
+                               "devInfraHz", "devInfraOrder", "devLevelWeight", "devRoomWorstWeight", "devRoomWorstShare", "devDipAllowance" };
         int index = 0;
 
         for (auto* slider : devSliders())
         {
             const auto* key = keys[index++];
 
-            if (settings->containsKey (key))
+            // Values saved before the sourced defaults (version 2) are dropped: they would bring the old guesses back
+            if (settings->getIntValue ("devVersion", 1) >= devSettingsVersion && settings->containsKey (key))
                 slider->setValue (settings->getDoubleValue (key));
         }
 
@@ -2013,14 +1922,6 @@ void MainComponent::loadState()
     decay.setValue (settings->getDoubleValue ("decay", 1.0));
     scoreSpeed.setValue (settings->getDoubleValue ("scoreSpeed", 0.0));
 
-    {
-        // Saved with fewer other systems (or none): those that are new stay off
-        const auto saved = settings->getValue ("roomSelection");
-
-        if (saved.length() >= (int) RoomSimulator::defaultRooms().size() && saved.length() <= (int) roomSelected.size())
-            for (int i = 0; i < saved.length(); ++i)
-                setRoomSelected (i, saved[i] == '1');
-    }
 
     setListeningLevel (settings->getDoubleValue ("listeningLevel", settings->getDoubleValue ("devListening", 85.0)));
     ltcChannel = juce::jlimit (-1, 255, settings->getIntValue ("ltcChannel", -1));
@@ -2062,13 +1963,17 @@ void MainComponent::saveState()
     settings->setValue ("zwickerLoudness", zwickerToggle.getToggleState());
 
     {
-        const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devCeiling",
-                               "devInfraWeight", "devInfraLo", "devInfraHi", "devLevelWeight", "devLevelRed",
-                               "devRoomWorstWeight", "devRoomWorstShare", "devDipAllowance" };
+        const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devHighPass", "devCeiling",
+                               "devInfraHz", "devInfraOrder", "devLevelWeight", "devRoomWorstWeight", "devRoomWorstShare", "devDipAllowance" };
         int index = 0;
 
         for (auto* slider : devSliders())
             settings->setValue (keys[index++], slider->value());
+
+        settings->setValue ("devVersion", devSettingsVersion);
+
+        for (const char* gone : { "devInfraWeight", "devInfraLo", "devInfraHi", "devLevelRed" })
+            settings->removeValue (gone);
     }
     settings->setValue ("inertia", inertia.value());
     settings->setValue ("integration", integration.value());
@@ -2076,14 +1981,7 @@ void MainComponent::saveState()
     settings->setValue ("decay", decay.value());
     settings->setValue ("scoreSpeed", scoreSpeed.value());
 
-    {
-        juce::String rooms;
-
-        for (bool on : roomSelected)
-            rooms << (on ? "1" : "0");
-
-        settings->setValue ("roomSelection", rooms);
-    }
+    settings->removeValue ("roomSelection");
     settings->removeValue ("roomPro");
     settings->setValue ("listeningLevel", listeningDbC);
     settings->setValue ("ltcChannel", ltcChannel);
