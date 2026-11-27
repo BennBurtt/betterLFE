@@ -438,23 +438,29 @@ tel qu'enregistré (case « LFE +10 dB » décochée) :
 | Test | Score | Explication |
 |---|---|---|
 | 15 (le 12, 60 dB plus bas) | 99 à 100 | grave à peine audible |
-| 17 (sinusoïdes de calibrage) | 52 | le 40 Hz n'existe que dans le LFE (dépendance 0,48) |
-| 19 (musique, kick du LFE 12 ms en retard) | environ 40 | interaction 0,57, puis dépendance |
+| 17 (sinusoïdes de calibrage) | 57 | le 40 Hz n'existe que dans le LFE |
+| 19 (musique, kick du LFE 12 ms en retard) | environ 43 | interaction, puis dépendance |
 
-Avec le LFE à +10 dB, comme mesuré dans les fichiers de test : 100, 13 et 2.
+Avec le LFE à +10 dB, comme mesuré dans les fichiers de test : 93, 21 et 3
+(moyennes sur le fichier).
 
 ### 3.5 Note d'un système
 
 Pour chaque système et chaque bande (20–30, 30–60, 60–90, 90–120 Hz) :
 
 1. `écart = niveau du système − niveau de la référence`, en dB, borné à ±24 dB.
-2. `pénalité de bande = borne((|écart| − T) / (D − T), 0, 1)`, avec `D` le
-   nombre de dB qui double la sonie dans cette bande, calculé par ISO 226 au
-   niveau réel de la bande au niveau d'écoute choisi (voir 3.2 ; vers 80 phones
-   il vaut environ 5,0 ; 5,6 ; 6,4 ; 7,0 dans les quatre bandes, moins près du
-   seuil), et
-   `T` la tolérance du niveau choisi (voir 3.6). Zéro jusqu'à `T`, 1 quand la
-   bande est entendue deux fois plus forte ou deux fois plus faible.
+2. `pénalité de bande = borne((|écart| − T) / D, 0, 1)`, avec `T` la
+   tolérance du niveau choisi (voir 3.6) et `D` le nombre de dB qui double la
+   sonie dans cette bande, calculé par ISO 226 au niveau réel de la bande au
+   niveau d'écoute choisi (voir 3.2 ; vers 80 phones il vaut environ 5,0 ;
+   5,6 ; 6,4 ; 7,0 dans les quatre bandes, moins près du seuil). Zéro dans la
+   tolérance : une salle conforme peut faire cet écart (ST 202). Au-delà, ce
+   qui dépasse la tolérance est compté en doublements de sonie : 1 quand la
+   bande est entendue deux fois plus forte, ou deux fois plus faible, que ce
+   que la tolérance permet déjà. La tolérance n'est jamais réduite, même près
+   du seuil où quelques dB doublent déjà la sonie : la pénalité y monte
+   seulement plus vite. (Une version précédente coupait la tolérance à `D − 0,5`
+   dB près du seuil : une valeur sans source, retirée.)
 3. `pénalité du système = Σ part de la bande × pénalité de bande`, la part étant
    celle de la bande dans le grave de la référence. Juger par bande évite
    qu'une annulation à 40 Hz soit masquée par du niveau à 100 Hz.
@@ -478,18 +484,20 @@ méthode de Zwicker pour les sons stationnaires d'ISO 532-1:2017 [33].
 3. `doublements = log2(N système / N référence)`. La tolérance `T` reste en
    dB : on calcule la sonie de la référence montée et baissée de `T` dB, ce qui
    donne la marge en doublements `t`, à la hausse et à la baisse.
-   `pénalité = borne((|doublements| − t) / (1 − t), 0, 1)` : zéro dans la
-   tolérance, 1 quand la sonie double ou est divisée par deux.
+   `pénalité = borne(|doublements| − t, 0, 1)` : zéro dans la tolérance, 1 un
+   doublement (ou une division par deux) au-delà. Même règle que la note par
+   bande, sans plafond sur `t`.
 
 Ce qui change : sous 90 Hz, le modèle de Zwicker range tous les tiers
 d'octave de 25 à 80 Hz dans **une seule bande critique**. Une annulation à
 40 Hz compensée par du niveau à 70 Hz y est en partie masquée, alors que la
 notation par bande la compte entière. Le modèle est donc plus indulgent sur
 les annulations étroites, et plus juste sur ce que l'oreille additionne.
-Mesuré sur les fichiers de test (case LFE +10 dB cochée / décochée) :
-inchangés pour les cas extrêmes (01, 02, 05, 17 : 100, 0, 4, 13) ; plus hauts
-pour les annulations partielles (19 : 1 → 11 et 40 → 84 ; 20 : 3 → 14 et
-57 → 88 ; 12 : 23 → 40).
+Mesuré sur les fichiers de test, score moyen sur le fichier (case LFE +10 dB
+cochée / décochée), par bande puis Zwicker : inchangés pour les cas extrêmes
+(01 : 100 ; 05 : 7 et 6 ; 17 : 21 et 21) ; plus hauts pour les annulations
+partielles (19 : 3 → 27 et 43 → 84 ; 20 : 8 → 36 et 61 → 91 ; 12 : 0 → 23 et
+40 → 69).
 
 **Room Sim aussi.** À chaque place, le grave entendu est comparé, en sonie, au
 grave que les mêmes enceintes donneraient à cette place avec l'interférence du
@@ -545,8 +553,8 @@ où elle perd 4 à 5 dB (interaction).
 
 | Grave présent uniquement dans le LFE | Dépendance | Score |
 |---|---|---|
-| Sinusoïde à 20 Hz | 0,36 | 2 (le coupe-bas de 25 Hz lui retire 4,4 dB) |
-| 30 Hz | 0,68 | 26 |
+| Sinusoïde à 20 Hz | 0,36 | 15 (le coupe-bas de 25 Hz lui retire 4,4 dB) |
+| 30 Hz | 0,68 | 27 |
 | 40 Hz | 0,87 | 13 |
 | 50 Hz | 0,94 | 6 |
 | 70 Hz | 0,98 | 2 |
@@ -558,8 +566,13 @@ de la grille d'analyse. Le seuil d'audition monte très vite vers le bas
 (78,1 dB SPL à 20 Hz, 68,7 dB à 25 Hz, 37,5 dB à 63 Hz [14]) ; sous 20–25 Hz
 la sensation passe de l'écoute au ressenti corporel [25] (voir 3.8 bis).
 
-Les chaînes sont calculées sur une moyenne de 0,2 s : le score réagit en 0,7 à
-0,8 s avec la fenêtre d'analyse de 1 s. Le chiffre affiché ne change que
+Les chaînes sont calculées sur une moyenne exponentielle de constante 1,5 s,
+qui a la variance d'une fenêtre rectangulaire de 3 s : le court terme d'EBU
+Tech 3341. Comparé à une référence temporelle (§ Ce qui est vérifié) : sans
+biais, et 0,5 dB d'écart-type par bande sur du bruit. L'ancienne moyenne de
+0,2 s donnait 1,2 dB d'écart-type et sous-estimait d'environ 1 dB les
+annulations profondes : trop pour une tolérance de 1 dB. Le score suit donc un
+changement du mix en 2 à 3 s. Le chiffre affiché ne change que
 lorsqu'il a bougé d'au moins 1,5 point.
 
 **Niveau de sévérité.** Le sélecteur au-dessus du spectre règle à la fois le
@@ -582,7 +595,7 @@ Les repères ne dépendent pas du niveau de sévérité : LFE identique à la fa
 | Score | Sens |
 |---|---|
 | 100 | Aucun système ne déplace le grave de façon audible, et il ne repose pas sur le LFE |
-| 50 | Dangereux mais passable : le pire système à l'heure déplace le grave à mi-chemin d'un doublement ou d'une division par deux de la sensation (environ 3,5 dB au-dessus de 40 phones, moins près du seuil) |
+| 50 | Dangereux mais passable : sur le pire système, le grave sort de la tolérance d'un demi-doublement de sonie (environ 3 dB de plus au-dessus de 40 phones, moins près du seuil) |
 | 0–5 | Tout le grave est dans le LFE : la salle seule en décide |
 | 0 | Un système plausible annule le grave, ou le rend deux fois plus fort |
 
@@ -592,13 +605,13 @@ Vérifiées par les tests, sur bruit blanc à −20 dBFS, au niveau Strong, éco
 |---|---|
 | Façade seule, LFE muet | 100 |
 | LFE sans rapport avec la façade, 10 dB sous elle à l'écoute | 100 |
-| LFE 10 dB sous la façade, à 30 % copié sur elle | 88 |
-| LFE sans rapport, aussi fort que la façade | 30 |
-| LFE 10 dB sous la façade, à 60 % copié sur elle | 24 |
+| LFE 10 dB sous la façade, à 30 % copié sur elle | 87 |
+| LFE sans rapport, aussi fort que la façade | 50 |
+| LFE 10 dB sous la façade, à 60 % copié sur elle | 36 |
 | LFE seul | 5 |
-| LFE sans rapport, 6 dB au-dessus de la façade | 5 |
-| LFE aussi fort que la façade, à 60 % copié sur elle | 3 |
-| LFE 10 dB sous la façade, entièrement copié sur elle | 1 |
+| LFE sans rapport, 6 dB au-dessus de la façade | 7 |
+| LFE aussi fort que la façade, à 60 % copié sur elle | 2 |
+| LFE 10 dB sous la façade, entièrement copié sur elle | 5 |
 | LFE identique à la façade | 0 |
 | LFE identique mais en retard de 5 ms | 0 |
 
@@ -748,8 +761,8 @@ nombre de dB qui doublent la sonie sont pris au niveau réel du grave à cette
 place, bosses et creux de la salle compris. L'acoustique de la salle ne dépend
 pas du niveau (elle est linéaire) ; ce qui en dépend, c'est ce qu'on en
 entend : plus le niveau d'écoute est élevé, plus ses défauts sont audibles.
-Mesuré, LFE identique à la façade à −50 dBFS : note moyenne des salles 98 à
-70 dB(C), 38 à 90 dB(C).
+Mesuré, LFE identique à la façade à −50 dBFS : note moyenne des salles 97 à
+70 dB(C), 44 à 90 dB(C).
 
 Chaque place est notée comme un système de lecture (tolérance, doublement de
 sonie ISO 226, audibilité) : note de la place = 100 × (1 − pénalité).
@@ -882,7 +895,7 @@ résultat au bit près avec des blocs de 1, 517 ou 4 096 échantillons, et aucun
 analyse perdue si l'affichage cesse de lire pendant 2 s.
 
 **Mesure et affichage.** La mesure garde ses moyennes propres (Welch) : 150 ms
-pour le spectre, 0,2 s pour les systèmes de lecture et le score, « Integration »
+pour le spectre, 1,5 s pour les systèmes de lecture et le score, « Integration »
 pour la corrélation. Tout le reste est de l'affichage et s'applique en aval,
 sans toucher aux valeurs mesurées : le curseur « Inertia » (lissage du spectre
 affiché, 10 à 600 ms), le filtre décrit ci-dessous, « Score speed », la
@@ -1008,8 +1021,9 @@ Vérifié sur une bobine synthétique de 60 s (graves indépendants de 15 à
 plus la moyenne ; le pire moment tombe dans ce passage ; rien n'est noté
 pendant les 2 premières secondes ; analyse environ 25 fois plus rapide que le
 temps réel (une bobine de 20 minutes en moins d'une minute, selon la
-machine). Son verdict : échoué (10e percentile 81), 22 s sous 100 sur 57 s
-jugées.
+machine). Son verdict : échoué (10e percentile 0), 21 s sous 100 sur 57 s
+jugées. Les premières secondes non notées durent le temps de la moyenne de
+corrélation ou deux constantes de la moyenne du score (3 s), la plus longue.
 
 ## 6 ter. Verdict : réussi ou échoué, comme les normes de sonie
 
@@ -1021,8 +1035,8 @@ reprend la construction des normes de sonie que les mixeurs appliquent déjà
 | Étape | SubGUARD | Modèle |
 |---|---|---|
 | Mesure | le score, toutes les 0,1 s | EBU Tech 3341 : mise à jour à 10 Hz au moins |
-| Intégration | moyenne sur 3 s glissantes (« court terme »), des blocs entendus | EBU Tech 3341 : sonie court terme, fenêtre de 3 s |
-| Porte absolue | un bloc compte si la moitié des auditeurs au moins entend son grave (seuil ISO 226, auditeur médian [14][27]) ; une valeur court terme demande la moitié de sa fenêtre entendue | BS.1770 : porte absolue à −70 LUFS, qui écarte le silence |
+| Intégration | spectres moyennés avec une constante de 1,5 s, équivalente à une fenêtre de 3 s (« court terme ») | EBU Tech 3341 : sonie court terme, fenêtre de 3 s |
+| Porte absolue | une valeur compte si la moitié des auditeurs au moins entend son grave (seuil ISO 226, auditeur médian [14][27]) | BS.1770 : porte absolue à −70 LUFS, qui écarte le silence |
 | Porte relative | les valeurs court terme à plus de 20 dB sous le niveau moyen (en puissance) du grave de la bobine sont écartées | EBU Tech 3342 : porte relative à −20 LU |
 | Statistique | le 10e percentile des valeurs retenues | EBU Tech 3342 : percentile bas de la plage de sonie (10 %) |
 | Seuil | réussi si ce percentile vaut 100 une fois arrondi (99,5 ou plus) : le grave reste dans la tolérance choisie (3, 2 ou 1 dB, ST 202) sur chaque système | une tolérance, comme ±1 LU autour de la cible en R 128 |
@@ -1032,8 +1046,8 @@ Conséquences : un défaut bref (une ou deux secondes) ne fait pas échouer une
 bobine ; un défaut qui dure plus d'un dixième du temps de grave la fait
 échouer ; un grave inaudible ou très faible sous une scène calme n'en décide
 pas ; une bobine sans grave audible n'a « rien à juger » et ne compte pas
-contre le programme. Vérifié par les tests : 2 s de défaut sur 100 s, réussi
-(4,9 s sous 100 une fois lues sur 3 s) ; 20 s, échoué ; 30 s de défaut 30 dB
+contre le programme. Vérifié par les tests : 2 s de défaut sur 100 s, réussi ;
+20 s, échoué ; 30 s de défaut 30 dB
 sous le reste, écartées par la porte relative, 10 dB sous, comptées ; un grave
 entendu par 20 % des auditeurs, écarté par la porte absolue.
 
@@ -1156,6 +1170,27 @@ phase d'un retard connu, taux de fausses alertes sur signaux indépendants,
 comportement identique 100 dB plus bas, lecture jusqu'à 5 Hz, modes d'alerte,
 retards de transitoires retrouvés à 0,5 ms près, inversion de polarité, et
 cohérence entre l'erreur réelle et l'incertitude annoncée.
+
+**Systèmes de lecture contre une référence temporelle.** Le calcul du score
+travaille sur des spectres et inter-spectres moyennés, sans refiltrer
+l'audio. Il est vérifié contre l'inverse : le même mix (43,7 s de grave
+15–160 Hz ; C et LFE en partie communs, LFE 2,5 ms en retard, L et R
+indépendants) joué dans chaque système en vrais filtres (biquads : Linkwitz-
+Riley, Butterworth d'ordre 8, coupe-bas de 25 Hz), vrais retards en
+échantillons, polarité et gain de +10 dB, puis la puissance de chaque bande
+lue sur une seule FFT du signal entier. Sur les 18 systèmes cinéma et bass
+management et les trois bandes 30–120 Hz (54 comparaisons), l'écart moyen
+entre les deux est de 0,13 dB au plus : ni biais, ni erreur de convention
+(le sub en avance de 2,5 ms recale bien un LFE en retard de 2,5 ms). Une
+lecture isolée s'écarte de 0,5 dB au plus (1 σ) avec la moyenne de 1,5 s.
+C'est ce test qui a fait passer la moyenne de 0,2 à 1,5 s.
+
+**Notation d'un écart.** Nulle dans la tolérance quel que soit le niveau,
+continue au-delà (pas de saut), 0,5 à un demi-doublement de sonie au-delà de
+la tolérance, 1 à un doublement.
+
+**Vecteurs de conformité** (§ 6 quater) : les 22 signaux de test donnent leur
+verdict et leur score attendus.
 
 Moteur de transitoires, sur une scène de type musique (ligne de basse à 55 Hz
 dans L, R et le LFE, kick au centre sur le temps, charleston à contretemps,

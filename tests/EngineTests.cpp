@@ -17,9 +17,11 @@
 #include "../core/RoomSim.h"
 #include "../core/TestSignals.h"
 #include <chrono>
+#include <complex>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <set>
 #include <functional>
@@ -2168,6 +2170,309 @@ void testOfflineReel()
            "the report has the reel, its timeline and its timecode", (double) html.size());
 }
 
+// Independent check of the playback chains: the same mix played through each
+// system in the time domain (real biquad filters, real sample delays,
+// polarity, gains), its band powers read from one FFT of the whole signal,
+// against what the simulator works out from the averaged spectra and cross
+// spectra. This proves the cross-spectrum convention, the filter models, the
+// LFE gain and the band integration, independently of the formulas used.
+namespace timedomain
+{
+    using cd = std::complex<double>;
+
+    void fft (std::vector<cd>& a)
+    {
+        const size_t n = a.size();
+
+        for (size_t i = 1, j = 0; i < n; ++i)
+        {
+            size_t bit = n >> 1;
+
+            for (; j & bit; bit >>= 1)
+                j ^= bit;
+
+            j ^= bit;
+
+            if (i < j)
+                std::swap (a[i], a[j]);
+        }
+
+        for (size_t len = 2; len <= n; len <<= 1)
+        {
+            const cd w = std::polar (1.0, -2.0 * pi / (double) len);
+
+            for (size_t i = 0; i < n; i += len)
+            {
+                cd wn (1.0);
+
+                for (size_t k = 0; k < len / 2; ++k, wn *= w)
+                {
+                    const cd u = a[i + k], v = a[i + k + len / 2] * wn;
+                    a[i + k] = u + v;
+                    a[i + k + len / 2] = u - v;
+                }
+            }
+        }
+    }
+
+    // RBJ cookbook biquads (bilinear transform, prewarped at the corner)
+    struct Biquad
+    {
+        double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+
+        static Biquad make (bool highPass, double hz, double q)
+        {
+            const double w = 2.0 * pi * hz / sampleRate, cw = std::cos (w), alpha = std::sin (w) / (2.0 * q), a0 = 1.0 + alpha;
+            Biquad f;
+            f.b0 = (highPass ? (1.0 + cw) : (1.0 - cw)) / 2.0 / a0;
+            f.b1 = (highPass ? -(1.0 + cw) : (1.0 - cw)) / a0;
+            f.b2 = f.b0;
+            f.a1 = -2.0 * cw / a0;
+            f.a2 = (1.0 - alpha) / a0;
+            return f;
+        }
+
+        std::vector<double> apply (const std::vector<double>& x) const
+        {
+            std::vector<double> y (x.size());
+            double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+
+            for (size_t i = 0; i < x.size(); ++i)
+            {
+                y[i] = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+                x2 = x1; x1 = x[i]; y2 = y1; y1 = y[i];
+            }
+
+            return y;
+        }
+    };
+
+    std::vector<double> cascade (std::vector<double> x, bool highPass, double hz, std::initializer_list<double> qs)
+    {
+        for (double q : qs)
+            x = Biquad::make (highPass, hz, q).apply (x);
+
+        return x;
+    }
+
+    std::vector<double> lr4 (const std::vector<double>& x, bool highPass, double hz)  { return cascade (x, highPass, hz, { std::sqrt (0.5), std::sqrt (0.5) }); }
+
+    // Band powers (20-30, 30-60, 60-90, 90-120 Hz) of a signal, from one FFT
+    std::array<double, 4> bands (const std::vector<double>& x)
+    {
+        std::vector<cd> a (x.begin(), x.end());
+        fft (a);
+        std::array<double, 4> p {};
+
+        for (size_t k = 1; k < a.size() / 2; ++k)
+        {
+            const double hz = (double) k * sampleRate / (double) a.size();
+
+            for (int b = 0; b < 4; ++b)
+                if (hz >= PlaybackSimulator::bandLimits[b] && hz < PlaybackSimulator::bandLimits[b + 1])
+                    p[(size_t) b] += std::norm (a[k]);
+        }
+
+        return p;
+    }
+}
+
+// The rating of a change: the ST 202 tolerance is never cut, even near threshold
+static void testRateChange()
+{
+    std::printf ("rating of a level change (tolerance kept whole, then doublings of loudness)\n");
+    using P = PlaybackSimulator;
+    check (P::rateChange (-2.99, 3.0, 2.5) == 0.0 && P::rateChange (2.99, 3.0, 6.0) == 0.0,
+           "within the tolerance: 0, even where 2.5 dB double the loudness (near threshold)", P::rateChange (-2.99, 3.0, 2.5));
+    check (std::abs (P::rateChange (4.0, 1.0, 6.0) - 0.5) < 1e-12 && P::rateChange (7.0, 1.0, 6.0) == 1.0 && P::rateChange (-9.0, 1.0, 6.0) == 1.0,
+           "beyond it: half a doubling past the tolerance rates 0.5, a whole one 1, either way", P::rateChange (4.0, 1.0, 6.0));
+    double previous = 0.0, jump = 0.0;
+
+    for (double db = 0.0; db < 12.0; db += 0.01)
+    {
+        const double r = P::rateChange (db, 3.0, 2.5);
+        jump = std::max (jump, r - previous);
+        previous = r;
+    }
+
+    check (jump < 0.01, "continuous: no jump at the tolerance, whatever the level", jump);
+}
+
+static void testTimeDomainReference()
+{
+    using namespace timedomain;
+    std::printf ("playback chains against a time-domain reference (real filters and delays, one FFT)\n");
+
+    // 2^21 samples (43.7 s): bass noise 15-160 Hz. C and the LFE share a part, the LFE 2.5 ms late;
+    // L and R have bass of their own, unrelated.
+    const size_t n = (size_t) 1 << 21;
+    const auto bassNoise = [n] (unsigned seed)
+    {
+        std::mt19937 rng (seed);
+        std::normal_distribution<double> dist (0.0, 0.1);
+        std::vector<double> x (n);
+
+        for (auto& v : x)
+            v = dist (rng);
+
+        x = cascade (x, true, 15.0, { std::sqrt (0.5), std::sqrt (0.5) });
+        return cascade (x, false, 160.0, { std::sqrt (0.5), std::sqrt (0.5) });
+    };
+
+    const auto shared = bassNoise (71), own = bassNoise (72), nl = bassNoise (73), nr = bassNoise (74);
+    const size_t late = (size_t) std::lround (0.0025 * sampleRate);
+    std::vector<double> c (shared), l (n), r (n), lfe (n, 0.0);
+
+    for (size_t i = 0; i < n; ++i)
+    {
+        l[i] = 0.5 * nl[i];
+        r[i] = 0.5 * nr[i];
+        lfe[i] = (i >= late ? 0.3 * shared[i - late] : 0.0) + 0.15 * own[i];
+    }
+
+    Scene s;
+    s.l.resize (n); s.c.resize (n); s.r.resize (n); s.lfe.resize (n);
+
+    for (size_t i = 0; i < n; ++i)
+    {
+        s.l[i] = (float) l[i]; s.c[i] = (float) c[i]; s.r[i] = (float) r[i]; s.lfe[i] = (float) lfe[i];
+    }
+
+    // The simulator on every analysis once the averages are full, its band changes averaged
+    // (the FFT reads the whole signal at once); and how much one reading scatters
+    LfeEngine e (sampleRate, 1.0, 0.0);
+    PlaybackSimulator sim;
+    sim.tuning.audibility = false;
+    const double lfeGainDb = 10.0, lfeGain = std::pow (10.0, lfeGainDb / 20.0);
+    Translation t;
+    std::vector<std::array<double, 4>> sums, squares;
+    int readings = 0;
+
+    run (e, s, {}, [&] (double at)
+    {
+        if (at < 8.0)
+            return;
+
+        t = sim.compute (e.result(), PlaybackSimulator::Level::strong, lfeGainDb);
+        sums.resize (t.chains.size());
+        squares.resize (t.chains.size());
+
+        for (size_t k = 0; k < t.chains.size(); ++k)
+            for (size_t b = 0; b < 4; ++b)
+            {
+                sums[k][b] += t.chains[k].bandChangeDb[b];
+                squares[k][b] += t.chains[k].bandChangeDb[b] * t.chains[k].bandChangeDb[b];
+            }
+
+        ++readings;
+    });
+
+    double scatter = 0.0;
+
+    for (size_t k = 0; k < t.chains.size(); ++k)
+        for (size_t b = 1; b < 4; ++b)
+        {
+            const double mean = sums[k][b] / readings;
+            scatter = std::max (scatter, std::sqrt (std::max (0.0, squares[k][b] / readings - mean * mean)));
+            t.chains[k].bandChangeDb[b] = mean;
+        }
+
+    std::vector<double> screen (n), heardLfe (n), reference (n);
+
+    for (size_t i = 0; i < n; ++i)
+    {
+        screen[i] = l[i] + c[i] + r[i];
+        heardLfe[i] = lfeGain * lfe[i];
+        reference[i] = screen[i] + heardLfe[i];
+    }
+
+    const auto refBands = bands (reference);
+    double worst = 0.0;
+    std::string worstName;
+    int compared = 0;
+
+    for (const auto& chain : t.chains)
+    {
+        std::vector<double> sub, front;
+
+        if (chain.kind == ChainResult::Kind::cinema)
+        {
+            const long shift = std::lround (chain.delayMs * 0.001 * sampleRate);
+            sub.assign (n, 0.0);
+
+            for (size_t i = 0; i < n; ++i)
+            {
+                const long j = (long) i - shift;
+
+                if (j >= 0 && j < (long) n)
+                    sub[i] = (chain.inverted ? -1.0 : 1.0) * heardLfe[(size_t) j];
+            }
+
+            if (chain.subHighPass)
+                sub = cascade (sub, true, PlaybackSimulator::infraHighPassHz, { std::sqrt (0.5) });
+
+            front = screen;
+        }
+        else if (chain.kind == ChainResult::Kind::bassManaged)
+        {
+            sub = lr4 (heardLfe, false, 120.0);
+
+            if (chain.encoderFilter)
+                sub = cascade (sub, false, 120.0, { 0.5098, 0.6013, 0.9000, 2.5629 });
+
+            const auto low = lr4 (screen, false, chain.crossoverHz), high = lr4 (screen, true, chain.crossoverHz);
+            front.resize (n);
+
+            for (size_t i = 0; i < n; ++i)
+                front[i] = low[i] + high[i];
+        }
+        else
+            continue;
+
+        std::vector<double> out (n);
+
+        for (size_t i = 0; i < n; ++i)
+            out[i] = front[i] + sub[i];
+
+        const auto p = bands (out);
+
+        for (int b = 1; b < 4; ++b)     // 20-30 Hz: under the 15 Hz shaping, too little to compare finely
+        {
+            const double timeDomain = 10.0 * std::log10 (p[(size_t) b] / refBands[(size_t) b]);
+            const double diff = chain.bandChangeDb[(size_t) b] - timeDomain;
+            ++compared;
+
+            if (std::getenv ("SUBGUARD_VERBOSE") != nullptr)
+                std::printf ("    %-50s band %d: simulated %+6.2f, time domain %+6.2f dB\n", chain.name.c_str(), b, chain.bandChangeDb[(size_t) b], timeDomain);
+
+            if (std::abs (diff) > std::abs (worst))
+            {
+                worst = diff;
+                worstName = chain.name + ", band " + std::to_string (b);
+            }
+        }
+    }
+
+    std::printf ("  %d band changes compared over %d readings; largest difference of the mean %+.2f dB (%s); one reading scatters %.2f dB at most (1 sigma)\n",
+                 compared, readings, worst, worstName.c_str(), scatter);
+    check (compared == 3 * 18 && std::abs (worst) < 0.25,
+           "every cinema and bass-managed system matches its time-domain reference within 0.25 dB, per band (no bias)", worst);
+    check (scatter < 0.7, "one reading scatters less than 0.7 dB per band (1 sigma) with the 1.5 s averaging", scatter);
+
+    // The asymmetric case decides the cross-spectrum convention: the LFE is 2.5 ms late, so the
+    // system whose subwoofer is 2.5 ms early puts it back in time and gains the most bass
+    double early = -1e9, lateGain = -1e9;
+
+    for (const auto& chain : t.chains)
+        if (chain.kind == ChainResult::Kind::cinema && ! chain.inverted && ! chain.subHighPass)
+        {
+            if (chain.delayMs == -2.5) early = chain.bandChangeDb[3];
+            if (chain.delayMs == 2.5) lateGain = chain.bandChangeDb[3];
+        }
+
+    check (early > lateGain + 1.0, "an LFE recorded 2.5 ms late is realigned by the subwoofer 2.5 ms early, not the late one", early - lateGain);
+}
+
 // Conformance vectors: every built-in test signal must give its verdict and its score
 static void testConformance()
 {
@@ -2212,14 +2517,14 @@ static void testVerdict()
     };
 
     const auto clean = run ({ { 60.0, 100.0, 80.0, 1.0 } });
-    check (clean.hasBass && clean.pass && clean.score == 100.0 && clean.gatedSeconds > 58.0 && clean.gatedSeconds <= 60.0, "100 throughout: pass, 100 (judged from half a window in)", clean.gatedSeconds);
+    check (clean.hasBass && clean.pass && clean.score == 100.0 && std::abs (clean.gatedSeconds - 60.0) < 0.15, "100 throughout: pass, 100", clean.gatedSeconds);
 
-    // A short fault (2 s in 100 s, about 5 s of short-term values once read over 3 s) does not fail the reel; 20 s does
+    // A short fault (2 s in 100 s) does not fail the reel; 20 s does
     const auto shortFault = run ({ { 50.0, 100.0, 80.0, 1.0 }, { 2.0, 40.0, 80.0, 1.0 }, { 48.0, 100.0, 80.0, 1.0 } });
     const auto longFault = run ({ { 40.0, 100.0, 80.0, 1.0 }, { 20.0, 40.0, 80.0, 1.0 }, { 40.0, 100.0, 80.0, 1.0 } });
     std::printf ("  2 s fault: %.0f (%.1f s under 100); 20 s fault: %.0f (%.1f s under 100)\n", shortFault.score, shortFault.belowSeconds,
                  longFault.score, longFault.belowSeconds);
-    check (shortFault.pass && shortFault.belowSeconds > 3.0 && shortFault.belowSeconds < 6.0, "a 2 s fault in 100 s: under the 10th percentile, pass",
+    check (shortFault.pass && std::abs (shortFault.belowSeconds - 2.0) < 0.15, "a 2 s fault in 100 s: under the 10th percentile, pass",
            shortFault.belowSeconds);
     check (! longFault.pass && longFault.score < 50.0, "a 20 s fault in 100 s: fail", longFault.score);
 
@@ -2542,6 +2847,8 @@ int main()
     testOfflineReel();
     testVerdict();
     testConformance();
+    testRateChange();
+    testTimeDomainReference();
     testZwicker();
     testSmallSystems();
     testDeliverables();

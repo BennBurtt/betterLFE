@@ -3,7 +3,8 @@
 // Built as the loudness standards build theirs, so that a reel is judged the
 // way a mixer already knows:
 //
-//   - the score is measured every 0.1 s and read through a 3 s window, the
+//   - the score is measured every 0.1 s on spectra averaged over the
+//     equivalent of 3 s (LfeEngine Settings::tauSimulation): the
 //     "short-term" of EBU Tech 3341 (updates at 10 Hz at least, 3 s window);
 //   - absolute gate: blocks whose bass nobody hears do not count, as the
 //     -70 LUFS gate of ITU-R BS.1770-5 leaves out silence. The bass is heard
@@ -26,7 +27,6 @@
 
 #pragma once
 
-#include <cstddef>
 #include <vector>
 
 namespace subguard
@@ -35,17 +35,15 @@ namespace subguard
 class Verdict
 {
 public:
-    static constexpr double shortTermSeconds = 3.0;     // EBU Tech 3341, short-term window
     static constexpr double heardGate = 0.5;            // absolute gate: share of listeners who hear the bass (ISO 226 / ISO 28961, median listener)
-    static constexpr double minGatedShare = 0.5;        // a short-term value needs half its window above the absolute gate
     static constexpr double relativeGateDb = -20.0;     // EBU Tech 3342, relative gate
     static constexpr double percentile = 0.10;          // EBU Tech 3342, lower percentile
     static constexpr double passScore = 99.5;           // 100 once rounded: within the tolerance everywhere
 
     struct ShortTerm
     {
-        double score = 100.0;       // mean score over the window's heard blocks
-        double levelDb = -300.0;    // power mean of their bass level, dB SPL
+        double score = 100.0;
+        double levelDb = -300.0;    // bass level, dB SPL
     };
 
     struct Result
@@ -58,10 +56,14 @@ public:
         double belowSeconds = 0.0;  // of which under the pass score
     };
 
-    explicit Verdict (double blockSeconds = 0.1);
+    explicit Verdict (double blockSeconds = 0.1) : blockSeconds (blockSeconds) {}
 
-    /** One measurement block (every blockSeconds): the score, and whether and how loud the bass is heard. */
-    void add (double score, bool hasBass, double heard, double splDb);
+    /** One short-term value (every blockSeconds): the score, and whether and how loud the bass is heard. */
+    void add (double score, bool hasBass, double heard, double splDb)
+    {
+        if (hasBass && heard >= heardGate)
+            values.push_back ({ score, splDb });
+    }
 
     /** The short-term values that pass the absolute gate, in time order. */
     const std::vector<ShortTerm>& shortTerm() const     { return values; }
@@ -73,12 +75,7 @@ public:
     double block() const                                { return blockSeconds; }
 
 private:
-    struct Block { bool heard; double score, power; };
-
     double blockSeconds;
-    size_t window;
-    std::vector<Block> recent;      // the last `window` blocks, ring
-    size_t next = 0, filled = 0;
     std::vector<ShortTerm> values;
 };
 

@@ -76,7 +76,9 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
     log.rules = settings.rules;
     Snapshot snap;
 
-    const double warmup = settings.warmupSeconds >= 0.0 ? settings.warmupSeconds : settings.engine.tauCorrelation;
+    // Until the averages hold enough of the signal: the correlation's time constant, and twice the score's
+    const double warmup = settings.warmupSeconds >= 0.0 ? settings.warmupSeconds
+                                                        : std::max (settings.engine.tauCorrelation, 2.0 * settings.engine.tauSimulation);
     const long long evalFrames = std::max (1LL, (long long) std::llround (settings.evaluateSeconds * sampleRate));
     const double evalSeconds = (double) evalFrames / sampleRate;
     constexpr int block = 8192;

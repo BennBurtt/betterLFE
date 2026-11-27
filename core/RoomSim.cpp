@@ -509,13 +509,12 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
             const double spl = splAt (b, std::max (approvedHere, actual[b]));
             const double heard = audible (b, spl);
             const double doubling = doublingAt (b, spl);
-            const double allowed = std::min (toleranceDb, doubling - 0.5);
 
             // A dip is heard less than a peak of the same size: it counts as a change smaller by the
             // published difference between their detection thresholds at this frequency
             const double dipShift = std::clamp (tuning.dipAllowance, 0.0, 1.0) * dipAllowanceDb (PlaybackSimulator::bandCentreHz[b]);
             const double size = change < 0.0 ? std::max (0.0, -change - dipShift) : change;
-            const double rated = std::clamp ((size - allowed) / (doubling - allowed), 0.0, 1.0);
+            const double rated = PlaybackSimulator::rateChange (size, toleranceDb, doubling);
 
             const double weight = approvedHere * heard;
             penalty += weight * rated;

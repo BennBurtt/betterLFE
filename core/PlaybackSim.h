@@ -16,7 +16,8 @@
 //     P = |Gf|^2 Sff + |Gl|^2 Sll + 2 Re (Gf . conj(Gl) . Sfl)
 //
 //   Cinema         subwoofer arriving -5 .. +5 ms from the screen, in either
-//                  polarity (10 cases).
+//                  polarity (10 cases), and on time with the optional 25 Hz
+//                  high-pass of SMPTE RP 2096-1 (2 cases).
 //   Bass managed   home system: screen channels crossed over to the subwoofer
 //                  (4th-order Linkwitz-Riley at 60, 80 or 100 Hz), LFE low-passed
 //                  at 120 Hz; with and without a steep 120 Hz low-pass standing
@@ -25,48 +26,49 @@
 //                  BS.775 two-channel downmixes. Only the LFE is removed: the
 //                  screen channels stay summed as in the reference.
 //
+//   Checked against a time-domain reference (tests: the same mix through real
+//   filters and delays, band powers from one FFT): within 0.13 dB per band.
+//
 // FROM dB TO PERCEPTION
 //   The difference between a system and the reference is taken per band, in dB.
 //   ISO 226:2023 (phon to dB) and ISO 532-1:2017 (sone to phon) give how many
 //   dB double the loudness of a low tone: around 80 phon 5.0 dB at 25 Hz, 5.6 dB
 //   at 40 Hz, 6.4 dB at 70 Hz, 7.0 dB at 100 Hz (10 dB at 1 kHz); fewer near the
-//   threshold, where loudness grows faster (3.2 dB at 25 Hz, 20 phon). Each
-//   band is then rated
+//   threshold, where loudness grows faster. Each band is then rated
+//   (rateChange)
 //
-//     penalty = clamp ((|difference| - T) / (doubling - T), 0, 1)
+//     penalty = clamp ((|difference| - T) / doubling, 0, 1)
 //
-//   0 up to the tolerance T, 1 when the band is heard twice as loud or half as
-//   loud. T follows the chosen level: 3 dB (Soft), 2 dB (Medium), 1 dB (Strong,
-//   about the smallest audible level difference). Bands are combined by their share
-//   of the bass.
+//   0 within the tolerance T (a conforming room may make that change), 1 when
+//   the band is heard twice as loud or half as loud as the tolerance allows.
+//   T follows the chosen level, from SMPTE ST 202: 3 dB (Soft), 2 dB (Medium),
+//   1 dB (Strong). Bands are combined by their share of the bass heard.
 //
 // SCORE
-//   Two risks, multiplied:
+//   Three risks, multiplied:
 //
 //     interaction = the highest (relevance x penalty) among the cinema and
-//                   bass-managed systems. The worst case, not an average: a
-//                   mix that cancels on one plausible system is not made safe
-//                   by the systems where it survives.
-//     dependence  = 1.0 x the penalty of the stereo downmix without LFE, i.e.
-//                   of what the bass loses wherever the LFE is missing or
-//                   wrongly set. Infra-bass is left out of it: below 25 Hz
-//                   it counts for 30 %, from 40 Hz up it counts fully.
+//                   bass-managed systems, every relevance 1. The worst case,
+//                   not an average: a mix that cancels on one conforming
+//                   system is not made safe by the systems where it survives.
+//     dependence  = the penalty of the stereo downmix without LFE, i.e. of
+//                   what the bass loses wherever the LFE is missing, each
+//                   frequency weighted by what the RP 2096-1 LFE high-pass
+//                   (25 Hz, 12 dB/octave) lets through.
+//     level dependence = the worst of the same systems with the subwoofer
+//                   1, 2 and 3 dB too loud or too quiet (the tolerance of a
+//                   calibrated subwoofer channel), rated as a system on its
+//                   difference from what an unrelated LFE would give.
 //
-//     robustness = 100 . (1 - interaction) . (1 - dependence) . (1 - 0.20 level dependence)
+//     robustness = 100 . (1 - interaction) . (1 - dependence) . (1 - level dependence)
 //     (the weights are the Tuning defaults below, adjustable in the Dev panel)
 //
 //   Anchors: screen alone 100; LFE identical to the screen 0 (an inverted
-//   subwoofer cancels it); LFE alone about 3 (the room alone decides the
-//   bass); 50 when the worst on-time system moves the bass half-way to a
-//   doubling or halving of loudness.
+//   subwoofer cancels it); LFE alone about 5; 50 when on the worst system the
+//   bass leaves the tolerance by half a doubling of loudness.
 //
-// LEVEL DEPENDENCE (a warning, and up to 20 % off the score)
-//   The same systems with the subwoofer 1, 2, 3 and 6 dB too loud or too
-//   quiet. With an LFE unrelated to the screen the bass follows the power
-//   sum: that is expected, and so is a bass 1 dB up when all of it is in an
-//   LFE played 1 dB up. What is reported is the difference from that
-//   expectation, band by band: a cancellation that sets in, or a boost out
-//   of one.
+//   The spectra behind it are averaged with a 1.5 s time constant: the
+//   variance of a 3 s window, the short-term of EBU Tech 3341.
 //
 // Cross terms that chance alone could produce are removed first, so unrelated
 // signals are never reported as interacting.
@@ -319,6 +321,13 @@ public:
                                                    double listeningLevelDbC, double shiftDb = 0.0);
 
     /** 0 within the loudness change the tolerance gives (toleranceUp / Down, in doublings), 1 at a doubling or halving. */
+    /** A change of level in a band, rated: 0 within the tolerance (SMPTE ST 202: a conforming room
+        may make it), then what goes beyond, in doublings of loudness at that level (ISO 226 / ISO
+        532-1): 1 when the loudness is a doubling (or a halving) past what the tolerance gives.
+        Continuous at any level: near threshold, where a few dB already double the loudness, the
+        tolerance is kept whole and the penalty rises faster beyond it. */
+    static double rateChange (double changeDb, double toleranceDb, double doublingDb);
+
     static double zwickerRating (double sone, double referenceSone, double toleranceUp, double toleranceDown, double& ratio);
 
     /** Loudness (sone, diffuse field) of the reference bass, and the tolerance in doublings of loudness up and down. */

@@ -198,6 +198,11 @@ std::array<double, 28> PlaybackSimulator::bassThirdLevels (const double* powers,
     return levels;
 }
 
+double PlaybackSimulator::rateChange (double changeDb, double toleranceDb, double doublingDb)
+{
+    return std::clamp ((std::abs (changeDb) - toleranceDb) / std::max (doublingDb, 0.1), 0.0, 1.0);
+}
+
 double PlaybackSimulator::zwickerRating (double sone, double referenceSone, double toleranceUp, double toleranceDown, double& ratio)
 {
     ratio = (sone + 1e-9) / (referenceSone + 1e-9);
@@ -205,9 +210,10 @@ double PlaybackSimulator::zwickerRating (double sone, double referenceSone, doub
     if (referenceSone < 1e-4 && sone < 1e-4)
         return 0.0;
 
+    // What goes beyond the tolerance, in doublings of loudness: 0 within it, 1 a doubling past it
     const double doublings = std::log2 (ratio);
-    const double allowed = std::min (doublings >= 0.0 ? toleranceUp : toleranceDown, 0.9);
-    return std::clamp ((std::abs (doublings) - allowed) / (1.0 - allowed), 0.0, 1.0);
+    const double allowed = doublings >= 0.0 ? toleranceUp : toleranceDown;
+    return std::clamp (std::abs (doublings) - allowed, 0.0, 1.0);
 }
 
 double PlaybackSimulator::zwickerReference (const double* powers, const double* weights, double windowSeconds, double listeningLevelDbC,
@@ -501,8 +507,7 @@ void PlaybackSimulator::computeOthers (const Analysis& a, Translation& t, Level 
             anyBand = true;
             chain.minChangeDb = first ? chain.bandChangeDb[(size_t) b] : std::min (chain.minChangeDb, chain.bandChangeDb[(size_t) b]);
             chain.maxChangeDb = first ? chain.bandChangeDb[(size_t) b] : std::max (chain.maxChangeDb, chain.bandChangeDb[(size_t) b]);
-            const double allowed = std::min (tolerance, doubling[b] - 0.5);
-            const double rated = std::clamp ((std::abs (chain.bandChangeDb[(size_t) b]) - allowed) / (doubling[b] - allowed), 0.0, 1.0);
+            const double rated = rateChange (chain.bandChangeDb[(size_t) b], tolerance, doubling[b]);
             chain.bandRated[(size_t) b] = rated;
             chain.penalty += heardBand[b] / (heardTotal + 1e-60) * rated;
         }
@@ -849,10 +854,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             const double heardBand = band[b] * audible (b, splOf (b, band[b]));
             const double share = std::max (heardReference[b] / (heardTotal + 1e-60),
                                            heardBand / (std::max (heardTotal, heardBand) + 1e-60));
-            // 0 up to the tolerance, 1 at a doubling of loudness (the tolerance stays under it)
-            const double allowed = std::min (tolerance, doubling[b] - 0.5);
-            const double rated = std::clamp ((std::abs (chain.bandChangeDb[(size_t) b]) - allowed)
-                                               / (doubling[b] - allowed), 0.0, 1.0);
+            const double rated = rateChange (chain.bandChangeDb[(size_t) b], tolerance, doubling[b]);
 
             // In a stereo downmix, the very bottom of the spectrum does not
             // count: it is felt in a cinema, not heard on the systems a
@@ -905,8 +907,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
                 const double expected = limited ((screenPart[b] + gain * gain * lfePart[b] + 1e-60) / (unrelated + 1e-60));
                 const double actual = limited ((moved + 1e-60) / (now + 1e-60));
                 const double difference = actual - expected;
-                const double allowed = std::min (tolerance, doubling[b] - 0.5);
-                const double rated = std::clamp ((std::abs (difference) - allowed) / (doubling[b] - allowed), 0.0, 1.0);
+                const double rated = rateChange (difference, tolerance, doubling[b]);
                 penalty += heardReference[b] / (heardTotal + 1e-60) * rated;
 
                 if (heard * std::abs (difference) > std::abs (worstBand))

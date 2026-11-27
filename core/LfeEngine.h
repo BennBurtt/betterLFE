@@ -75,7 +75,13 @@ struct Settings
     double lfeGainDb = 0.0;      // e.g. +10 for the cinema in-band gain
     double tauSpectrum = 0.15;   // averaging of the displayed spectra (s)
     double tauCorrelation = 2.0; // averaging of the correlation statistics (s)
-    double tauSimulation = 0.2;  // averaging behind the playback chains and the robustness score (s)
+    // Averaging behind the playback chains and the robustness score (s). An
+    // exponential average of time constant tau has the variance of a
+    // rectangular window of 2 tau: 1.5 s matches the 3 s short-term window of
+    // EBU Tech 3341. Checked against a time-domain reference: unbiased, about
+    // 0.5 dB standard deviation per band on noise; 0.2 s gave 1.2 dB and
+    // underestimated deep cancellations by 1 dB.
+    double tauSimulation = 1.5;
 };
 
 struct Analysis
