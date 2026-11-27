@@ -310,7 +310,7 @@ void MainComponent::buildCards()
     lfeGainToggle.setToggleState (true, juce::dontSendNotification);
     zwickerToggle.setTooltip (tr ("Off: each band rated by the dB that double its loudness (ISO 226:2023, ISO 532-1 sone / phon). "
                                   "On: the whole bass rated by its loudness in sone, Zwicker method of ISO 532-1 (diffuse field): "
-                                  "one more loudness calculation per playback system. The stereo downmix keeps the band rating."));
+                                  "one more loudness calculation per playback system and per Room Sim seat. The stereo downmix keeps the band rating."));
     zwickerToggle.onClick = [this] { applyDevSettings(); };
     header.setAnimationEnabled (false);       // a still picture: nothing moves in the corner of the eye
 

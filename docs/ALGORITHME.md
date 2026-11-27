@@ -456,8 +456,8 @@ Pour chaque système et chaque bande (20–30, 30–60, 60–90, 90–120 Hz) :
 ### 3.5 bis Au choix : la sonie de Zwicker (ISO 532-1)
 
 Case « Sonie de Zwicker, ISO 532-1 » de la carte Source, décochée par défaut.
-Cochée, les systèmes cinéma, bass management et other systems ne sont plus
-notés bande par bande : **tout le grave est noté par sa sonie**, calculée par la
+Cochée, les systèmes cinéma, bass management et other systems, et chaque place
+de Room Sim, ne sont plus notés bande par bande : **tout le grave est noté par sa sonie**, calculée par la
 méthode de Zwicker pour les sons stationnaires d'ISO 532-1:2017 [38].
 
 1. Le grave de la référence et celui du système sont rangés en tiers d'octave
@@ -485,10 +485,21 @@ inchangés pour les cas extrêmes (01, 02, 05, 17 : 100, 0, 4, 13) ; plus hauts
 pour les annulations partielles (19 : 1 → 11 et 40 → 84 ; 20 : 3 → 14 et
 57 → 88 ; 12 : 23 → 40).
 
+**Room Sim aussi.** À chaque place, le grave entendu est comparé, en sonie, au
+grave que les mêmes enceintes donneraient à cette place avec l'interférence du
+mix validé : c'est la même question que la note par bande (ce que le mix
+ajoute à la salle), posée sur la sonie de tout le grave. La tolérance devient
+de même une marge en doublements, calculée place par place. Mesuré, moyenne
+des quinze salles : LFE sans rapport, 10 dB sous l'écran, 100 dans les deux
+modèles ; le même LFE copié sur l'écran, 82 bande par bande et 55 avec
+Zwicker (à une place, les annulations de plusieurs bandes s'additionnent dans
+la même sonie au lieu d'être pesées chacune par sa part). Coût : 5 ms par
+mise à jour des quinze salles.
+
 Ce que le modèle ne change pas : la dépendance au LFE (le repli stéréo garde
-sa notation par bande, car son poids de l'infra-grave est défini par bande),
-la dépendance au niveau du sub, et Room Sim (toujours noté bande par bande).
-Coût : un calcul de sonie par système, soit une vingtaine par analyse.
+sa notation par bande, car son poids de l'infra-grave est défini par bande)
+et la dépendance au niveau du sub. Coût dans Playback Sim : un calcul de sonie
+par système, soit une vingtaine par analyse.
 Limite : ISO 532-1 garde les corrections d'isosonie d'ISO 226:1987 (la norme
 le dit, pour la continuité), pas celles de 2023.
 
@@ -1701,8 +1712,6 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
 - Tout en bas (5–15 Hz), la résolution est limitée par la durée de la fenêtre :
   utiliser le mode « Ultra (2 s) » pour cette zone.
 - Les surrounds et hauteurs ne sont pas analysés (§ 3.4 bis).
-- Le modèle de Zwicker (3.5 bis) ne note que les systèmes de lecture ; Room
-  Sim reste noté bande par bande.
 - Le niveau de référence est pris à −20 dBFS RMS ; RP 200 le mesure avec un
   appareil à réponse moyenne, ce qui donne environ 0,6 dB d'écart [9] (A.6).
 - Les systèmes de lecture sont des modèles électriques ; l'acoustique d'une
