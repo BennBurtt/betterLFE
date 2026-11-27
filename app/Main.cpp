@@ -105,18 +105,15 @@ public:
        #endif
     }
 
-    // File: save and load the Room Sim Pro rooms, export the event log. Edit: undo and redo the rooms' changes.
+    // File: export the event log, analyse files
     juce::StringArray getMenuBarNames() override
     {
-        // Edit only undoes and redoes the Room Sim Pro rooms: not shown while Room Sim Pro is set aside
-        return MainComponent::roomProEnabled ? juce::StringArray { tr ("File"), tr ("Edit") } : juce::StringArray { tr ("File") };
+        return { tr ("File") };
     }
 
     juce::PopupMenu getMenuForIndex (int index, const juce::String&) override
     {
         juce::PopupMenu menu;
-        const juce::String command = juce::String::fromUTF8 ("\xe2\x8c\x98"), option = juce::String::fromUTF8 ("\xe2\x8c\xa5"),
-                           shift = juce::String::fromUTF8 ("\xe2\x87\xa7");
 
         const auto item = [&menu] (int id, const juce::String& text, const juce::String& keys)
         {
@@ -128,22 +125,10 @@ public:
 
         if (index == 0)
         {
-            if (MainComponent::roomProEnabled)
-            {
-                item (1, tr ("Save the rooms..."), command + "S");
-                item (2, tr ("Load rooms..."), command + "O");
-                menu.addSeparator();
-            }
-
             item (5, tr ("Export the event log (CSV)..."), {});
             item (6, tr ("Export markers (EDL)..."), {});
             menu.addSeparator();
             item (7, tr ("Analyse files..."), {});
-        }
-        else
-        {
-            item (3, tr ("Undo"), option + "Z");
-            item (4, tr ("Redo"), option + shift + "Z");
         }
 
         return menu;
@@ -156,14 +141,8 @@ public:
         if (content == nullptr)
             return;
 
-        auto& pro = content->roomPro();
-
         switch (id)
         {
-            case 1:     pro.exportConfig(); break;
-            case 2:     pro.importConfig(); break;
-            case 3:     pro.undo(); break;
-            case 4:     pro.redo(); break;
             case 5:     content->exportLogCsv(); break;
             case 6:     content->exportLogEdl(); break;
             case 7:     content->analyseFiles(); break;

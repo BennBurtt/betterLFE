@@ -28,7 +28,7 @@ namespace
     // ...then, for the stereo downmix, the real parts of L.conj(C) and R.conj(C).
     constexpr int statLC = 13, statRC = 14;
 
-    // ...and, for Room Sim Pro, the imaginary parts of L.conj(C) and R.conj(C), then L.conj(R).
+    // ...and, for Room Sim, the imaginary parts of L.conj(C) and R.conj(C), then L.conj(R).
     constexpr int statLCi = 15, statRCi = 16, statLR = 17, statLRi = 18;
 
     constexpr double globalLoHz = 20.0, globalHiHz = 120.0;

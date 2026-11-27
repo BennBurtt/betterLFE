@@ -236,19 +236,19 @@ s'écarte-t-il de ce qui a été validé, selon la façon dont il est diffusé ?
 | Fait | Source | Conséquence dans l'algorithme |
 |---|---|---|
 | En salle, le canal sub est réglé 10 dB au-dessus d'un canal d'écran, dans sa bande | SMPTE RP 200 [9] | Le LFE est toujours compté à +10 dB |
-| Le calibrage met le sub en polarité avec le centre (bruit rose sur les deux, on garde la meilleure somme) et, au besoin, retarde le LFE pour l'aligner en phase sur le centre, afin qu'un son doublé du centre dans le LFE donne une réponse lisse | SMPTE RP 200:2012 annexe A.4 [9], RP 2096-1:2017 § 7.11 [53] | La référence est ce mix aligné ; les systèmes cinéma simulent une salle qui rate ce réglage |
-| Après réglage, le canal sub est plat à ±3 dB de 25 à 120 Hz, coupé raide au-dessus (au moins 24 dB/octave) | SMPTE ST 202:2010 § 6.3 [54], RP 2096-1 § 6 et 8.6 [53] | Écarts de niveau du sub essayés de ±1 à ±3 dB (dans la tolérance) et ±6 dB (au-delà) ; tolérance Soft de 3 dB ; filtres du LFE à 24 et 48 dB/octave |
-| Les interactions entre le LFE et l'écran dans leur bande commune ne font l'objet d'aucune pratique normalisée ; leur effet dépend des places | Toole 2015 [55], d'après le rapport SMPTE [10] | Raison d'être de Room Sim |
+| Le calibrage met le sub en polarité avec le centre (bruit rose sur les deux, on garde la meilleure somme) et, au besoin, retarde le LFE pour l'aligner en phase sur le centre, afin qu'un son doublé du centre dans le LFE donne une réponse lisse | SMPTE RP 200:2012 annexe A.4 [9], RP 2096-1:2017 § 7.11 [42] | La référence est ce mix aligné ; les systèmes cinéma simulent une salle qui rate ce réglage |
+| Après réglage, le canal sub est plat à ±3 dB de 25 à 120 Hz, coupé raide au-dessus (au moins 24 dB/octave) | SMPTE ST 202:2010 § 6.3 [43], RP 2096-1 § 6 et 8.6 [42] | Écarts de niveau du sub essayés de ±1 à ±3 dB (dans la tolérance) et ±6 dB (au-delà) ; tolérance Soft de 3 dB ; filtres du LFE à 24 et 48 dB/octave |
+| Les interactions entre le LFE et l'écran dans leur bande commune ne font l'objet d'aucune pratique normalisée ; leur effet dépend des places | Toole 2015 [44], d'après le rapport SMPTE [10] | Raison d'être de Room Sim |
 | La restitution varie largement d'une salle à l'autre, et surtout entre l'auditorium et la salle ; l'écart est sévère dans le grave | Rapport SMPTE TC-25CSS 2014 [10], Hill et al. [11] | Le retard et la polarité du sub sont simulés. Le niveau du sub ne l'est pas : il varie d'une salle à l'autre, et c'est précisément pourquoi le grave ne doit pas reposer sur le LFE |
 | Le LFE est optionnel à la réception, ne doit porter que de l'information d'appoint, et ne doit pas porter tout le grave du programme | UIT-R BS.775 [12] | Un LFE qui porte l'essentiel du grave est un défaut du mix |
 | Les downmix deux canaux omettent le LFE | Dolby [13], UIT-R BS.775 [12] | La stéréo sans LFE est un système de lecture à part entière |
 | Dans le grave, les courbes d'isosonie sont resserrées : de petits écarts de niveau s'entendent beaucoup | ISO 226:2023 [14], Leembruggen & Newell [15] | Les dB sont convertis en sensation, bande par bande |
 | Un écart de niveau commence à s'entendre vers 1 dB | psychoacoustique classique [16] | En dessous de 1 dB, aucune pénalité |
-| Au-dessus de 40 phones, la sonie double tous les 10 phones ; en dessous, elle croît plus vite | ISO 532-1:2017 [38] | Près du seuil, moins de dB suffisent à doubler la sensation |
+| Au-dessus de 40 phones, la sonie double tous les 10 phones ; en dessous, elle croît plus vite | ISO 532-1:2017 [33] | Près du seuil, moins de dB suffisent à doubler la sensation |
 
 ### 3.2 Des dB à la sensation (ISO 226:2023)
 
-Au-dessus de 40 phones, la sonie double tous les 10 phones (ISO 532-1 [38]).
+Au-dessus de 40 phones, la sonie double tous les 10 phones (ISO 532-1 [33]).
 À 1 kHz cela fait 10 dB ; dans le grave, bien moins. Calcul à partir de la
 formule et des paramètres d'ISO 226, autour de 80 phones :
 
@@ -291,7 +291,7 @@ la norme s'arrête à 90 phones).
    seuil, un son pur est à 2,4 phones à toutes les fréquences, et la formule
    (2) est bien l'inverse de la (1).
 4. Doubler la sensation, c'est doubler la sonie `N` (en sones). ISO 532-1:2017
-   [38] relie la sonie au niveau d'isosonie : `N = 2^((LN − 40)/10)` à partir
+   [33] relie la sonie au niveau d'isosonie : `N = 2^((LN − 40)/10)` à partir
    de 40 phones (10 phones par doublement), `LN = 40·(N + 0,0005)^0,35` en
    dessous, où la sonie croît plus vite. Le nombre de dB par doublement est
    `Lp(LN') − Lp(LN)`, avec `LN'` le niveau d'isosonie de la sonie double,
@@ -373,7 +373,7 @@ en interaction.
 | Famille | Cas | Nombre |
 |---|---|---|
 | Cinéma | sub trop près ou trop loin de 0,9 m et 1,7 m (soit ±2,5 et ±5 ms à 343 m/s), ou en place × polarité normale ou inversée | 10 |
-| Cinéma, sub coupé sous 25 Hz | sub en place, dans les deux polarités, avec le coupe-bas optionnel de 12 dB/octave sous 25 Hz que permet la SMPTE RP 2096-1 [53] (Butterworth 2ᵉ ordre à 25 Hz sur le LFE). Un infra-grave qui n'existe que dans le LFE y perd 4 à 5 dB à 20 Hz | 2 |
+| Cinéma, sub coupé sous 25 Hz | sub en place, dans les deux polarités, avec le coupe-bas optionnel de 12 dB/octave sous 25 Hz que permet la SMPTE RP 2096-1 [42] (Butterworth 2ᵉ ordre à 25 Hz sur le LFE). Un infra-grave qui n'existe que dans le LFE y perd 4 à 5 dB à 20 Hz | 2 |
 | Bass management | canaux d'écran croisés vers le sub (Linkwitz-Riley 4ᵉ ordre) à 60, 80, 100 Hz, LFE passe-bas 120 Hz ; avec et sans passe-bas raide à 120 Hz tenant lieu de filtre d'encodeur. Le grave d'écran redirigé vers le sub garde son niveau (gain 1, recombiné en passe-tout) ; seul le canal LFE reçoit le +10 dB, comme le distingue la SMPTE RP 200 [9] | 6 |
 | Stéréo | le mix sans son LFE, comme dans tout downmix deux canaux. Seul le LFE est retiré : la façade reste sommée comme dans la référence, pour que la façon dont L, C et R se replient (qui ne dépend pas du LFE) ne compte pas comme une perte | 1 |
 
@@ -458,13 +458,13 @@ Pour chaque système et chaque bande (20–30, 30–60, 60–90, 90–120 Hz) :
 Case « Sonie de Zwicker, ISO 532-1 » de la carte Source, décochée par défaut.
 Cochée, les systèmes cinéma, bass management et other systems, et chaque place
 de Room Sim, ne sont plus notés bande par bande : **tout le grave est noté par sa sonie**, calculée par la
-méthode de Zwicker pour les sons stationnaires d'ISO 532-1:2017 [38].
+méthode de Zwicker pour les sons stationnaires d'ISO 532-1:2017 [33].
 
 1. Le grave de la référence et celui du système sont rangés en tiers d'octave
    de 25 à 125 Hz (niveaux en dB SPL au niveau d'écoute choisi, comme en 3.2).
    Les tiers d'octave plus hauts sont laissés vides : seul le grave est jugé.
 2. Sonie `N` en sones, champ **diffus** (une salle de cinéma dans le grave ;
-   la TASA [57] additionne d'ailleurs les canaux en puissance, comme le champ
+   la TASA [46] additionne d'ailleurs les canaux en puissance, comme le champ
    réverbéré d'une salle). Code porté de l'annexe A.4 de la norme (programme
    normatif, publié gratuitement par l'ISO) ; vérifié sur son annexe B.2 :
    83,2957 sone et 103,80 phones pour le signal de test 1, sonie spécifique
@@ -604,17 +604,17 @@ de cinéma plus fort, les mêmes mix remontent.
 | Élément | Statut |
 |---|---|
 | LFE à +10 dB, omission du LFE en downmix, rôle d'appoint du LFE | Normes [9][12][13] |
-| Conversion dB → sensation (5,0 à 7,0 dB par doublement vers 80 phones, moins près du seuil) | Calculé depuis ISO 226:2023 [14] et ISO 532-1:2017 [38] (relation sone / phone) |
+| Conversion dB → sensation (5,0 à 7,0 dB par doublement vers 80 phones, moins près du seuil) | Calculé depuis ISO 226:2023 [14] et ISO 532-1:2017 [33] (relation sone / phone) |
 | Seuil d'audition | ISO 226:2023 [14] / ISO 389-7:2019 [28], point par point sur la grille, niveau pris sur un filtre auditif [29] |
-| Dispersion des seuils (écart-type 5 dB) | Ordre de grandeur publié [25][30] ; les niveaux d'isosonie mesurés qui fondent ISO 226:2023 ont eux-mêmes un écart-type d'environ 5 à 6 dB [37]. ISO 28961 [27] donne la distribution exacte des seuils, fréquence par fréquence : non consultée (payante), la valeur uniforme de 5 dB reste une approximation |
-| Tolérances des trois niveaux (3 ; 2 ; 1 dB) | Soft : la tolérance de ±3 dB permise à une salle calibrée [53][54]. Medium et Strong : choix ; 1 dB est l'ordre de grandeur admis du plus petit écart audible [16] |
-| Filtres de bass management (Linkwitz-Riley 24 dB/oct) | Pente : au moins 24 dB/octave au-dessus de 120 Hz pour le LFE [53]. Le filtre exact varie selon les appareils |
-| Filtre d'encodeur (Butterworth 8ᵉ ordre à 120 Hz) | Coupure « extrêmement raide » à 120 Hz [54] ; le filtre LFE de Dolby Digital Plus n'est pas public |
-| Écarts de niveau du sub (±1, ±2, ±3 dB ; ±6 dB) | ±3 dB : tolérance du canal sub [53][54] ; ±6 dB au-delà, compté 0,3 : hypothèse |
-| Étendue des défauts de salle (±5 ms, polarité) | **Hypothèse** pour l'étendue. Le calibrage vise un sub en polarité et en phase avec le centre [9][53] ; ni ST 202 ni RP 2096-1 ne donnent de tolérance de délai. Mouterde et coll. 2024 [56] (écoute de 23 experts, façade et subs L-Acoustics) : un décalage de T/6 (T : période à la coupure) reste jugé bon, la qualité est au plus bas vers T/2 ; la perte spectrale ne dépend presque pas du sens (sub en avance ou en retard), seule la perception de deux sources, au-delà de T (19 à 24 ms), apparaît surtout quand le sub est en avance. Vers 80 Hz (T = 12,5 ms), ±2,5 ms vaut T/5 et ±5 ms 0,4 T : du bon au médiocre. Cela appuie des poids égaux en avance et en retard ; leur valeur reste un choix |
-| Coupe-bas du sub sous 25 Hz | Filtre : RP 2096-1 [53] (optionnel, 12 dB/octave). Pertinence 0,5 : hypothèse (permis, pas universel) |
+| Dispersion des seuils (écart-type 5 dB) | Ordre de grandeur publié [25][30] ; les niveaux d'isosonie mesurés qui fondent ISO 226:2023 ont eux-mêmes un écart-type d'environ 5 à 6 dB [32]. ISO 28961 [27] donne la distribution exacte des seuils, fréquence par fréquence : non consultée (payante), la valeur uniforme de 5 dB reste une approximation |
+| Tolérances des trois niveaux (3 ; 2 ; 1 dB) | Soft : la tolérance de ±3 dB permise à une salle calibrée [42][43]. Medium et Strong : choix ; 1 dB est l'ordre de grandeur admis du plus petit écart audible [16] |
+| Filtres de bass management (Linkwitz-Riley 24 dB/oct) | Pente : au moins 24 dB/octave au-dessus de 120 Hz pour le LFE [42]. Le filtre exact varie selon les appareils |
+| Filtre d'encodeur (Butterworth 8ᵉ ordre à 120 Hz) | Coupure « extrêmement raide » à 120 Hz [43] ; le filtre LFE de Dolby Digital Plus n'est pas public |
+| Écarts de niveau du sub (±1, ±2, ±3 dB ; ±6 dB) | ±3 dB : tolérance du canal sub [42][43] ; ±6 dB au-delà, compté 0,3 : hypothèse |
+| Étendue des défauts de salle (±5 ms, polarité) | **Hypothèse** pour l'étendue. Le calibrage vise un sub en polarité et en phase avec le centre [9][42] ; ni ST 202 ni RP 2096-1 ne donnent de tolérance de délai. Mouterde et coll. 2024 [45] (écoute de 23 experts, façade et subs L-Acoustics) : un décalage de T/6 (T : période à la coupure) reste jugé bon, la qualité est au plus bas vers T/2 ; la perte spectrale ne dépend presque pas du sens (sub en avance ou en retard), seule la perception de deux sources, au-delà de T (19 à 24 ms), apparaît surtout quand le sub est en avance. Vers 80 Hz (T = 12,5 ms), ±2,5 ms vaut T/5 et ±5 ms 0,4 T : du bon au médiocre. Cela appuie des poids égaux en avance et en retard ; leur valeur reste un choix |
+| Coupe-bas du sub sous 25 Hz | Filtre : RP 2096-1 [42] (optionnel, 12 dB/octave). Pertinence 0,5 : hypothèse (permis, pas universel) |
 | Pertinences des systèmes, plafond de dépendance (1,00), bornes et poids de l'infra-grave (25 et 40 Hz, 30 %), poids de la dépendance au niveau (20 %) | **Hypothèse** d'ingénierie (0 ms : 1 ; en avance, en retard, coupe-bas : 0,5). Aucune statistique publiée sur la fréquence de ces défauts |
-| Acoustique de la salle (modes, places) | Hors des systèmes électriques ; simulée à part par Room Sim et Room Sim Pro (modèle modal) |
+| Acoustique de la salle (modes, places) | Hors des systèmes électriques ; simulée à part par Room Sim (modèle modal) |
 | ISO 226 pour des bandes de bruit et de la musique | **Approximation** : ISO 226 décrit des sons purs continus. Le modèle de Zwicker d'ISO 532-1, conçu pour les sons complexes, est proposé au choix (3.5 bis) |
 | Le score sur 100 | **Indice de risque propre à SubGUARD**, construit à partir de mesures et de normes mais avec des pondérations choisies ; ce n'est pas une mesure normalisée de la qualité d'un mix |
 
@@ -627,19 +627,18 @@ voisine d'un chiffre publié reste une hypothèse.
 
 | Réglage | Défaut | Statut | Appui |
 |---|---|---|---|
-| Tolérance Soft | 3 dB | **sourcé** | la tolérance de ±3 dB permise à un cinéma calibré de 25 à 120 Hz (ST 202 § 6.3, RP 2096-1 § 8.6) [53][54] |
+| Tolérance Soft | 3 dB | **sourcé** | la tolérance de ±3 dB permise à un cinéma calibré de 25 à 120 Hz (ST 202 § 6.3, RP 2096-1 § 8.6) [42][43] |
 | Tolérances Medium, Strong | 2 ; 1 dB | hypothèse | choix du mixeur selon le contenu ; 1 dB ≈ plus petit écart de niveau audible [16] |
-| Poids en retard, en avance | 0,5 ; 0,5 | hypothèse | le calibrage vise l'alignement [9][53] ; l'égalité des deux est appuyée par Mouterde et coll. [56] (la perte spectrale ne dépend presque pas du sens), leur valeur non : aucune enquête publiée sur les caissons des salles installées |
+| Poids en retard, en avance | 0,5 ; 0,5 | hypothèse | le calibrage vise l'alignement [9][42] ; l'égalité des deux est appuyée par Mouterde et coll. [45] (la perte spectrale ne dépend presque pas du sens), leur valeur non : aucune enquête publiée sur les caissons des salles installées |
 | Plafond de dépendance au LFE | 1,00 | hypothèse | le principe est sourcé (le LFE ne porte pas le grave du programme [12]), la quantité non |
-| Dépendance au niveau : poids, rouge à | 0,20 ; 3 dB | hypothèse | 3 dB = la moitié ou le double de la puissance ; les écarts essayés jusqu'à ±3 dB sont la tolérance du canal sub [53][54] |
+| Dépendance au niveau : poids, rouge à | 0,20 ; 3 dB | hypothèse | 3 dB = la moitié ou le double de la puissance ; les écarts essayés jusqu'à ±3 dB sont la tolérance du canal sub [42][43] |
 | Infra-grave : poids, jusqu'à, plein poids dès | 0,30 ; 25 Hz ; 40 Hz | hypothèse | beaucoup de systèmes s'arrêtent au-dessus de 40 Hz |
 | Pires places : poids, part | 0,25 ; 10 % | hypothèse | — |
-| Couverture (Pro) : poids | 0,5 | hypothèse | — |
-| Creux contre pics : marge | 1,0 | partiellement sourcé | un creux n'est détecté qu'à une taille plus grande qu'un pic [44][45] ; mais le seuil des creux (63–500 Hz [44]) est comparé à un seuil de pic mesuré plus haut en fréquence [45]. Olive et coll. 1997 [45], qui mesure pics et creux dans le grave, n'a pas pu être lu |
+| Creux contre pics : marge | 1,0 | partiellement sourcé | un creux n'est détecté qu'à une taille plus grande qu'un pic [35][36] ; mais le seuil des creux (63–500 Hz [35]) est comparé à un seuil de pic mesuré plus haut en fréquence [36]. Olive et coll. 1997 [36], qui mesure pics et creux dans le grave, n'a pas pu être lu |
 
-Lues depuis : SMPTE RP 200:2012 [9], ST 202:2010 [54], RP 2096-1:2017 [53],
-Toole 2015 [55], Mouterde et coll. 2024 [56], le standard TASA [57] et ISO
-532-1:2017 [38] (son programme normatif, téléchargé chez l'ISO). Elles sourcent
+Lues depuis : SMPTE RP 200:2012 [9], ST 202:2010 [43], RP 2096-1:2017 [42],
+Toole 2015 [44], Mouterde et coll. 2024 [45], le standard TASA [46] et ISO
+532-1:2017 [33] (son programme normatif, téléchargé chez l'ISO). Elles sourcent
 la tolérance Soft, les écarts de niveau du sub, les pentes de filtre, le
 coupe-bas sous 25 Hz, la symétrie avance / retard et le modèle de Zwicker ;
 aucune ne donne de tolérance de délai. Sans effet sur le score : RP 2054:2010
@@ -767,6 +766,24 @@ au profit de cette simulation.
 évasés, absorption variable avec la fréquence, caissons multiples réglés en
 délai par l'installateur).
 
+**Creux contre pics.** Un creux s'entend moins qu'un pic de même taille
+(Bücklein 1981 [34]). Dans une salle de cinéma à 85 dBC, avec un bruit rose,
+il faut un creux large (Q = 1) de 3,4 dB à 63 Hz, 3,0 dB à 125 Hz, 2,4 dB à
+250 Hz et 1,8 dB à 500 Hz pour qu'on l'entende ; un creux étroit doit être
+bien plus profond (Q = 10 : 12,8 / 9,3 / 6,5 / 4,8 dB ; Q = 30 : 21 / 15,7 /
+13 / 10,6 dB) (Bharitkar, Robinson et Poulain, Dolby, 2016, fig. 7, lue à
+±0,5 dB [35]). Un pic large s'entend dès moins de 0,8 dB (Toole et Olive,
+repris par Mateljan et coll. 2007 [36]). Dans la note des places de Room
+Sim, un creux compte donc comme un écart plus petit de la différence entre
+ces deux seuils : 2,6 dB jusqu'à 63 Hz (la valeur de 63 Hz est gardée plus
+bas, ce qui compte les creux plutôt trop que pas assez), 2,2 dB à 125 Hz,
+entre les deux sur une échelle logarithmique. On prend le seuil d'un creux
+large (Q = 1) : nos bandes, de 10 à 30 Hz de large, sont des creux larges,
+les trous étroits y sont déjà moyennés. Limite : ces seuils sont mesurés sur
+un son tenu ; sur des attaques, un creux étroit redevient aussi audible
+qu'un pic (Olive et coll. 1997). Réglage Dev « Creux face aux pics, marge » :
+1 = l'écart publié, 0 = un creux compte comme un pic.
+
 ### Other systems : ce qui n'est pas du cinéma
 
 Sous les quinze salles, six lignes en violet : des **systèmes qui ne sont
@@ -785,7 +802,7 @@ Ro = R + 0,707 C. Le LFE est omis par tout repli à deux voies.
 |---|---|---|---|
 | Façade stéréo, subs sur L + R, sans LFE | Lo + Ro, sommés | aucun | repli : sourcé, UIT-R BS.775 [12] ; subs sur Lo + Ro : hypothèse (pratique courante) |
 | 5.1 sur une façade, subs + LFE | Lo + Ro + LFE (+10 dB), sommés | aucun | +10 dB : sourcé [9] ; câblage : hypothèse |
-| Petites enceintes, sans sub | Lo + Ro, sommés | 2ᵉ ordre, 60 Hz | 2ᵉ ordre : sourcé, l'enceinte close [48] ; 60 Hz : hypothèse |
+| Petites enceintes, sans sub | Lo + Ro, sommés | 2ᵉ ordre, 60 Hz | 2ᵉ ordre : sourcé, l'enceinte close [37] ; 60 Hz : hypothèse |
 | Casque | Lo et Ro, chaque oreille à part | aucun | rien de L contre R ne s'annule ; sans LFE : hypothèse (selon le repli) |
 | Haut-parleurs de télé | Lo + Ro, sommés | 2ᵉ ordre, 100 Hz | hypothèse |
 | Ordinateur portable, tablette | Lo + Ro, sommés | 4ᵉ ordre, 150 Hz | hypothèse |
@@ -835,602 +852,6 @@ en opposition (grave de 12 à 180 Hz, C 8 dB plus bas, sans rapport) perdent
 12,3 dB à 40 Hz une fois sommés, L / R désigné ; en phase, 0 dB. La façade
 stéréo perd 8,4 dB et note 0 (contre 0,0 dB et 100 en phase) ; cochée, elle
 fait passer le score du même mix de 100 à 0.
-
-## 3 ter. Room Sim Pro : trois salles à soi
-
-> **Mis de côté pour l'instant.** L'onglet, ses menus (Fichier > salles,
-> Édition), ses signaux de test et son réglage Dev sont masqués. Le code est
-> gardé tel quel et testé ; il reviendra plus tard.
-
-Onglet « Room Sim Pro » (exclusif avec Room Sim). Le but : sortir de
-l'implantation cinéma standard et tester le mix dans des salles construites à
-la main (exposition, défilé, galerie, tente, église, salon, régie de studio), enceintes
-et rappels placés où l'on veut. **Son score n'entre pas dans le score global** ;
-il a le sien.
-
-**Chaque canal joue depuis ses propres enceintes.** L'analyse fournit la
-matrice interspectrale complète de L, C, R et du LFE (puissances et
-interspectres complexes de chaque paire). À chaque place, la salle est une
-matrice 4 × 4 de produits de chemins `H_a · conj(H_b)` (a, b ∈ {L, C, R, LFE}),
-moyennée sur la bande de chaque point ; la puissance entendue est
-`Σ_ab P_ab · S_ab`, où S est la matrice du mix. Ainsi, du grave seulement dans L
-n'est entendu que là où porte l'enceinte L : avec un LFE identique à L et un
-caisson à droite, l'interférence change en moyenne de 3,4 dB sur les places
-de gauche et de 2,5 dB sur celles de droite (vérifié). Room Sim joue aussi
-chaque canal d'écran par sa propre enceinte. En Pro, la puissance entendue
-est coupée en trois termes exacts (LCR, LFE, croisement : voir « Deux
-lentilles » plus bas). Étalonnage : chaque groupe d'enceintes (L, C, R, caissons) est réglé
-séparément au niveau du mix validé ; les rappels LFE sont réglés avec les
-caissons (voir plus bas). C'est l'équivalent d'un réglage au bruit
-rose et au sonomètre : la même **énergie totale** de 20 à 120 Hz sur les
-places d'étalonnage, son direct et réverbéré ensemble (sous la fréquence de
-Schroeder, ils ne se séparent pas : ce sont les mêmes modes). Une salle vive
-reçoit donc des gains plus bas qu'une salle mate ; c'est voulu, c'est ce que
-ferait un installateur, mais il faut s'en souvenir en comparant deux salles
-aux TR60 très différents.
-
-**Divergence (comme le panner de Pro Tools).** Une matrice de routage répartit
-les canaux sur les groupes d'enceintes, en puissance : *Centre %* (part de C
-jouée par l'enceinte centrale, le reste en centre fantôme dans L et R, −3 dB
-chacun à 0 %) ; *Front* (100 : chaque canal sur son enceinte ; 0 : chaque canal
-réparti également sur L, C et R). Les rappels ne jouent que le LFE : des
-rappels LCR, en Atmos, relèvent du métier de l'installateur, pas du mix.
-Vérifié : routage unitaire à 100, −3 dB en L et R à Centre 0 %, 1/√3 partout
-à Front 0, aucun canal d'écran vers les rappels.
-
-**Même note que Room Sim, une référence plus exigeante.** Même modèle modal
-(modes jusqu'à 160 Hz), même note place par place et même score de salle
-(`RoomSimulator::rate`), mêmes réglages Dev, même niveau d'écoute, même
-Soft / Medium / Strong, même LFE +10 dB. Une différence voulue :
-
-- Room Sim ne compte que l'interaction entre l'écran et le LFE ; la couleur
-  que chaque chemin prend dans la salle est retirée.
-- **Room Sim Pro prend le chemin de l'écran (L C R) comme référence** :
-  `référence = Σ_ab∈{L,C,R} H_a·conj(H_b)·S_ab + Q·S_LFE` à chaque place, où
-  `Q` est la réponse moyenne des enceintes d'écran pondérée par les
-  puissances L / C / R du mix : comme si le grave du LFE passait par L C R.
-  L'écart est ensuite rapporté au mix validé comme ci-dessus,
-  `(P place / référence) / (P approuvé / P approuvé en puissance)`, ce qui
-  revient à `P place / (référence × P approuvé / P approuvé en puissance)` :
-  le terme croisé LFE / écran du mix validé est dans la comparaison. La couleur propre du chemin d'écran est
-  retirée, mais le chemin LFE entendu autrement que lui compte : caissons
-  placés ailleurs, réglés hors niveau, dans un autre mode, en proportion du
-  grave que le mix confie au LFE. Un mix sans LFE ne change à aucune place
-  (vérifié) ; un LFE décorrélé et aussi fort que l'écran passe de 74,6 (caissons
-  sous l'écran, 4,8 dB d'écart entre places) à 32,6 avec un seul caisson dans
-  un coin du fond (19 dB d'écart) (vérifié). C'est la philosophie de SubGUARD :
-  le grave ne doit pas reposer sur le LFE.
-
-Vérifié : avec la référence de Room Sim, une salle Pro construite comme le
-multiplex 200 places donne la même note que Room Sim (55,5 contre 55,4).
-
-**Échantillonnage fin.** Chaque point de la grille d'analyse représente une
-bande d'environ 2,3 %. Quand les modes sont plus étroits que cette bande
-(décroissance longue : largeur ≈ δ/π, 0,2 Hz à 10 s), la réponse est moyennée
-sur 2 à 8 fréquences dans la bande au lieu d'être lue en son centre ; les
-puissances et le produit croisé des deux chemins sont moyennés, pas les
-réponses complexes.
-
-**Ce qu'on règle, par salle** (panneaux de potentiomètres, à la manière du
-panner de Pro Tools ; la molette fait défiler la colonne, un clic sur la
-valeur permet de la taper) :
-
-- **Room** : nom ; point de départ (les quinze salles de Room Sim, ou sept
-  lieux hors cinéma) ; forme rectangulaire ou ronde ; longueur, largeur
-  (ou diamètre), hauteur.
-- **Acoustics** : décroissance réglée à la main (TR60 de 0,1 à 10 s) ou
-  calculée d'après les matériaux des six surfaces (voir plus bas). Affichés :
-  TR60 d'Eyring à 63 et 125 Hz, fréquence de Schroeder.
-- **L C R** : un jeu, ou deux jeux dos à dos (le second est le premier
-  tourné de 180° autour du centre de la salle : on place le premier, le
-  second suit). L et R liés par défaut (« Link ») : R est le miroir de L par
-  rapport à l'axe de la salle ; délié, chacun a son panneau. Puis Centre. Pour
-  chaque enceinte : distance au mur avant (front wall, celui de l'écran),
-  distance au mur gauche, hauteur, délai, niveau, polarité (Ø), marche / arrêt
-  (On). L, C et R ont en plus un **modèle** (leur directivité dans le grave)
-  et une **orientation** (horizontale : 0 vers le mur du fond, positive vers le
-  mur droit ; inclinaison : positive vers le haut) ; voir « Directivité des
-  LCR » plus bas.
-- **Subwoofers** : 1 à 4, mêmes réglages.
-- **Rappels LFE** : On, Link (les rappels 2 et 4 sont les miroirs de 1 et 3 :
-  on règle des paires), 1 ou 2 paires (ou 1 à 4 déliés), mêmes réglages. Ils
-  jouent le LFE, omnidirectionnels comme les caissons. Délai par défaut :
-  aligné sur l'écran à leur propre distance (x / c). Un ancien fichier dont
-  les rappels jouaient Lc / Rc les relit en rappels LFE.
-- **Point de regard** : une croix jaune au sol, là où le public regarde (un
-  écran, un podium, un objet exposé). Par défaut, le milieu du mur avant pour
-  des rangs, le milieu de la salle pour un podium ou des anneaux. L'assistant
-  placement s'en servira pour placer C et le centre fantôme de L et R.
-- **Audience** : trois dispositions. En rangs (premier et dernier rang, part
-  de la largeur, rangs, places par rang) ; en deux blocs avec une allée libre
-  au milieu (podium de défilé, scène : part de la largeur laissée libre) ; en
-  anneaux autour du centre (rayon intérieur et extérieur, nombre d'anneaux,
-  places sur l'anneau extérieur, les anneaux intérieurs en ont moins). Hauteur
-  d'oreille, gradins. 96 places au plus.
-- **Calibration** : moyenne de toutes les places, ou place de référence (aux
-  deux tiers, au centre).
-
-**Salle ronde.** Un cylindre à parois rigides, modes exacts (Morse & Ingard
-[35]) : `ψ = Jm(kr·r) · cos ou sin(mθ) · cos(nz·π·z/H)`, `kr = j'mn / a`, où
-j'mn est le n-ième zéro de la dérivée de la fonction de Bessel Jm et a le
-rayon. Jm est calculée par la règle des trapèzes sur sa représentation
-intégrale (convergence exponentielle sur un intégrande périodique [36]) et
-les zéros par encadrement. Vérifié : J0 s'annule à 2,4048, les zéros de J'm
-valent 1,8412 (m = 1), 3,0542 (m = 2), 3,8317 (m = 0), et le premier mode d'une
-salle ronde de 10 m de diamètre tombe à c × 1,8412 / (2π × 5) = 20,10 Hz.
-Décroissance de chaque mode par les surfaces qu'il touche, comme pour la
-boîte, la paroi pesée par la part du mode qui la longe :
-`δ = c / (16 V) · Σ (moyenne de ψ² sur la surface / moyenne dans le volume) · S · α'`
-(rapport 1 / (1 − m²/j'²) pour la paroi, plafonné à 4 ; 2 ou 1 pour le sol et
-le plafond).
-
-**Sols ovale, à coins arrondis, en L : calcul numérique.** La hauteur reste
-séparable (sol et plafond plats) ; les modes du plan du sol sont trouvés par
-Rayleigh-Ritz : les modes de Neumann (parois rigides) rendent stationnaire
-`∫ ∇u·∇v = k² ∫ u v` sur le sol, sans condition à imposer à la paroi
-(naturelle). Fonctions d'essai : les modes en cosinus du rectangle englobant
-(jusqu'à 1,5 fois le nombre d'onde gardé, 700 au plus) ; intégrales exactes
-en travers (chaque colonne du sol est un intervalle), règle du point milieu
-en long ; puis `K c = k² M c`, résolu par Cholesky et réduction de Householder
-+ QL implicite (EISPACK tred2 / tql2). Chaque mode trouvé est normalisé sur
-le sol lui-même (∫ u² = 1 avec la matrice M régularisée) ; sa norme réelle,
-calculée avec M sans régularisation, vaut alors environ 1 pour un mode
-physique et environ 0 pour un mode parasite porté par la régularisation (une
-combinaison de fonctions presque nulles sur le sol) : ceux dont elle est sous
-0,5 sont écartés. Ce seuil ne dépend pas du rapport des surfaces du sol et
-du rectangle englobant. Vérifié : le nombre de modes trouvés suit la loi de
-Weyl pour un problème de Neumann, `N(k) = A·k²/4π + P·k/4π`, à 3,8 % près
-pour les trois formes et trois proportions (1, 1,6 et 3) ; aucun mode ne
-manque. Vérifié : un « ovale »
-de 10 × 10 m (un cercle) donne son premier mode à 20,10 Hz, la valeur exacte
-de Bessel. Formes : ovale inscrit, coins arrondis (rayon = 1/4 du petit côté),
-L (le quart arrière droit retiré). Temps : 0,6 à 0,8 s pour 20 × 13 m. La
-décroissance de chaque mode suit la part du mode le long de la paroi, comme
-pour la salle ronde.
-
-**On règle d'abord la salle, puis on place les enceintes.** Les positions sont
-gardées en proportion de la salle (le rang de sièges aussi) et affichées en
-mètres. Agrandir la salle déplace les enceintes avec elle : une enceinte à 1 m
-du mur gauche d'une salle de 10 m de large est à 2 m dans une salle de 20 m,
-toujours au même endroit relatif (vérifié).
-
-**Absorption par les matériaux.** Chaque surface (mur avant, mur arrière, murs
-gauche et droit, sol, plafond) reçoit un matériau réel, avec son coefficient
-d'absorption α à 63 et 125 Hz (interpolé en log de fréquence entre les deux,
-constant au-delà). Chaque mode décroît alors selon les surfaces qu'il frappe
-(Kuttruff [31], faible admittance de paroi, α = 8·Re β) :
-
-`δn = c / (8 V) · Σ surfaces  w · S · α(fn)`
-
-avec `w = 1` si le mode a un ordre non nul perpendiculaire à cette surface (il
-la frappe) et `w = 1/2` s'il court le long. Un mode oblique retrouve la
-décroissance d'Eyring ; un mode axial ne perd son énergie que sur ses deux murs
-et sonne plus longtemps (vérifié : salle de 20 × 13 × 7 m tout en plaque de
-plâtre, TR60 d'Eyring 0,87 s, mode oblique 0,87 s, mode axial 1,47 s). Pour une
-forte absorption, α est remplacé par −ln(1 − α) (Eyring [32]), plafonné à
-α = 0,95 : le modèle reste approché pour les surfaces très absorbantes et les
-côtés ouverts. TR60 affiché : Eyring, `T = 24 ln10 · V / (c · S · (−ln(1 − ᾱ)))`.
-Fréquence de Schroeder `2000 · √(T / V)` [31] : en dessous, la salle se résume
-à quelques modes isolés, c'est là que le modèle est le plus juste ; au-dessus,
-les modes se recouvrent et le résultat est une moyenne.
-
-| Matériau | α 63 Hz | α 125 Hz | Source |
-|---|---|---|---|
-| Béton brut ou peint | 0,01 | 0,01 | [33] |
-| Brique non vernie | 0,03 | 0,03 | [33] |
-| Enduit sur brique ou béton | 0,013 | 0,013 | [33] |
-| Marbre, pierre, carrelage | 0,01 | 0,01 | [33] |
-| Parpaing peint | 0,10 | 0,10 | [33] |
-| Parpaing brut | 0,18 | 0,36 | [33], 63 Hz divisé par 2 |
-| Plaque de plâtre sur ossature | 0,29 | 0,29 | [33], 63 Hz gardé |
-| Lambris bois sur tasseaux | 0,28 | 0,28 | [33], 63 Hz gardé |
-| Vitrage épais, grandes baies | 0,18 | 0,18 | [33], 63 Hz gardé |
-| Vitrage ordinaire | 0,35 | 0,35 | [33], 63 Hz gardé |
-| Parquet sur solives | 0,15 | 0,15 | [33], 63 Hz gardé |
-| Lino, vinyle, caoutchouc sur béton | 0,02 | 0,02 | [33] |
-| Moquette sur béton | 0,02 | 0,02 | [33] |
-| Moquette sur sous-couche mousse | 0,04 | 0,08 | [33], 63 Hz divisé par 2 |
-| Rideau de velours lourd, drapé | 0,07 | 0,14 | [33], 63 Hz divisé par 2 |
-| Dalles de plafond acoustique suspendues | 0,25 | 0,50 | estimation (0,3 à 0,7 à 125 Hz) |
-| Laine minérale 100 mm au mur | 0,15 | 0,35 | estimation (données types) |
-| Pièges à basses (membranes accordées) | 0,60 | 0,70 | estimation (données types) |
-| Bardage ou toit en tôle d'acier | 0,20 | 0,15 | estimation (loi de masse) |
-| Toile de tente (membrane PVC) | 0,80 | 0,70 | estimation (loi de masse) |
-| Côté ouvert (pas de mur) | 1,00 | 1,00 | approximation : rien ne revient, mais le modèle garde des modes de boîte rigide et plafonne α à 0,95 ; une ouverture rayonne en réalité avec une impédance qui dépend de la fréquence |
-
-Ce qui est établi et ce qui est supposé : les valeurs à 125 Hz viennent des
-tables publiées [33, 34] ; à 63 Hz elles sont rarement publiées, d'où une règle
-explicite (surfaces rigides et panneaux : valeur de 125 Hz gardée ; matériaux
-poreux : divisée par 2, car leur absorption chute avec la fréquence). Les
-lignes marquées « estimation » n'ont pas de table derrière elles : ce sont des
-ordres de grandeur. Les membranes légères (toile, tôle) laissent passer le
-grave : vu de l'intérieur, ce qui traverse est perdu, d'où un α élevé tiré de
-la loi de masse. L'idée : avec une photo et les dimensions au mètre près, on
-choisit les matériaux et on obtient une salle plausible ; si l'on connaît le
-TR60 mesuré, le régler à la main reste plus juste.
-
-**Matériaux par famille et par surface.** La liste est rangée par famille
-(maçonnerie et pierre, plaques et panneaux, verre, revêtements de sol,
-tissus, traitement acoustique, structures légères, ouvertures), par ordre
-alphabétique dans la langue affichée, et chaque surface ne propose que ce qui
-peut y aller : pas de côté ouvert au sol ni au plafond, pas de moquette au
-mur. **Le public n'est plus un matériau** : on choisit des personnes assises
-(0,30 / 0,60 par m², Beranek [34], 63 Hz divisé par 2) ou debout (0,10 / 0,20,
-estimation) ; leur absorption s'ajoute à celle du sol sur la surface qu'occupe
-le public (vérifié : petite galerie 0,70 s vide, 0,53 s avec un public assis).
-
-**Presets propres à Room Sim Pro** (matériaux aux bons endroits) :
-expositions (petite galerie, white cube, salle de musée en pierre, hall
-d'exposition, hall de centre des congrès, rotonde ovale, galerie en L),
-défilés (showroom, halle industrielle, hangar, tente, salle de bal de palace :
-public de part et d'autre du podium), boutiques (petite boutique, magasin de
-mode, flagship store, concept store à coins arrondis, atrium de centre
-commercial), autres lieux (tente, église, salon, régie de studio, salle ronde avec deux
-L C R dos à dos). TR60 d'Eyring à 63 Hz de 0,3 s (tentes) à 6 s (rotonde en
-plâtre et pierre).
-
-**Sept lieux hors cinéma** (point de départ, matériaux compris ; TR60
-d'Eyring à 63 Hz) : galerie « white cube » 20 × 12 × 5 m (1,13 s), halle
-industrielle pour défilé 40 × 20 × 10 m, public de part et d'autre du podium
-(2,56 s), tente 30 × 15 × 6 m (0,33 s), église en pierre 40 × 14 × 15 m
-(3,42 s), salon 6 × 4,5 × 2,6 m (0,49 s), régie traitée 7 × 5,5 × 3 m
-(0,51 s), salle ronde de 24 m avec deux L C R dos à dos au centre et le public
-en anneaux (1,68 s).
-
-**Ce que change la position d'une enceinte, et ce que change un matériau.**
-La position d'une source fixe sa part dans chaque mode (ψ à la source) : dans
-un coin, elle excite tous les modes au maximum ; au milieu d'un mur, elle
-n'excite pas les modes qui y ont un nœud. Les matériaux fixent la
-décroissance de chaque mode, d'après toutes les surfaces que ce mode touche :
-une enceinte dans le coin d'un mur en béton et d'un mur peint excite les mêmes
-modes que dans le coin opposé, mais chaque mode décroît selon l'ensemble des
-parois, pas selon celle qui est derrière l'enceinte. Dans ce modèle (faible
-absorption), les matériaux ne déforment pas les modes ; avec des parois très
-absorbantes, ils le feraient, ce qui n'est pas modélisé.
-
-**Points de sonde, percentile 10, pire point.** Vingt ou 96 places peuvent
-passer à côté d'un creux étroit entre deux sièges. Après le calcul des places,
-on repère les quatre places où la salle joue le chemin LFE le plus
-différemment du chemin d'écran (écart moyen de niveau entre les deux chemins,
-indépendant du mix : trouvé une fois), et on calcule huit points à 0,6 m
-autour de chacune, 32 points de plus. Ils sont notés comme les places mais
-n'entrent pas dans le score de la salle ; chaque carte affiche le percentile
-10 des places (la note sous laquelle tombent 10 % des places) et le pire point
-trouvé, sièges et points de sonde compris, pour la note qui va avec ce qui est
-montré. Quand ce pire point est entre les
-sièges, la vue 3D le marque en magenta (vérifié : 32 points de plus pour une
-salle de 20 places, pire point ≤ pire place ≤ P10). Aux fréquences du grave,
-un creux fait de 1 à 4 m de large : 0,6 m d'écart suffit à le voir.
-
-**Vue en couches.** À droite de la vue 3D, même taille, avec sa propre caméra
-(on la tourne et la zoome indépendamment), trois couches du grave empilées, chacune un maillage sur une grille régulière du sol à hauteur
-d'oreille (20 points sur le grand côté, chaque maille subdivisée en 3 × 3
-facettes à l'affichage) : un boost soulève la couche, un creux l'abaisse (12 dB
-la déplacent de 11 % de la hauteur de la salle, à l'amplitude 1). Elle montre
-la lentille choisie (voir « Deux lentilles ») : en lentille 1, la couleur est
-la sonie et la hauteur l'écart à celle du mix ; en lentille 2, l'écart dû à la
-cause choisie. Couleur d'un écart en dB, sur chaque facette : gris à ±0,5 dB, puis directement des couleurs saturées pour
-que le gris ne les dilue pas : bleu vif, bleu profond puis violet pour un
-creux, jaune, orange puis rouge pour un boost, pleine à 6 dB (à peu près là où
-la sonie du grave double, la pénalité pleine d'une place). Les facettes sont
-opaques : une couche n'est pas délavée par celles qui sont derrière. Un liseré
-gris marque, à la hauteur de chaque couche, le plan neutre (0 dB) : la
-référence pour lire les écarts. Chaque couche reste attachée aux murs : du
-bord du maillage, une jupe descend (ou monte) jusqu'au mur le plus proche, à
-la hauteur neutre de la couche. La hauteur suit une limite douce,
-`12 dB × tanh(écart / 12 dB)` : un très gros boost ne fait plus « voler » la
-couche hors de la salle, et le cadre s'ajuste du point le plus bas au plus
-haut, si bien que rien ne sort de la vue. La place survolée dans la vue 3D est marquée
-par un trait vertical et ses trois valeurs. Le fader « Écart des calques »
-règle leur écartement : 1 = 30 % de la hauteur de la salle entre deux
-couches, 3 par défaut, de 0,5 à 6. Le
-fader « Amplitude » règle de combien un dB déplace une couche (1 = 12 dB pour
-11 % de la hauteur de la salle, 3 par défaut, de 0,5 à 10). La colonne des
-réglages de la salle et des enceintes se replie (bouton « Réglages ») pour
-laisser la place aux deux vues. Les
-couches :
-
-| Couche | Bande | Pourquoi ces limites |
-|---|---|---|
-| Infra | sous 20 Hz (calculée dès 10 Hz) | 20 Hz : limite de l'infrason (ISO 7196) et limite basse des courbes d'isosonie d'ISO 226 ; ressenti plus qu'entendu |
-| Très grave | 20–60 Hz | 60 Hz : pas de norme ; convention courante entre « sub-bass » et « bass », et limite de nos bandes de notation |
-| Grave | 60–120 Hz | 120 Hz : limite haute du canal LFE (Dolby, ATSC A/52) |
-
-**L'infra dans le score de Room Sim Pro.** Sous 20 Hz, la bande 10–20 Hz
-est notée comme les autres, sur la base de Møller & Pedersen (2004) [25],
-la revue de référence sur l'audition aux basses fréquences et aux
-infrasons :
-
-- **seuil** : leur seuil normal proposé sous 20 Hz, une droite de 97 dB à
-  10 Hz montant de 11,9 dB par octave vers le bas (régression sur les études
-  publiées, leur figure 10), qui correspond à peu près à 97 dB(G) au sens
-  d'ISO 7196 ; il est pris à la fréquence où se trouve l'infra du mix. Il ne
-  se raccorde pas exactement à ISO 226 à 20 Hz (environ 85 dB contre 78) :
-  les auteurs le signalent, aucune solution définitive n'existe autour de
-  20 Hz ;
-- **dispersion** : 5 dB d'écart-type entre personnes, comme au-dessus de
-  20 Hz (même article) ;
-- **sensation** : au-dessus du seuil, l'infra devient fort très vite, les
-  courbes d'isosonie y sont très resserrées ; mais leurs courbes proposées
-  sous 20 Hz sont « à prendre avec une grande réserve ». Les dB qui doublent
-  la sonie sont donc pris à 20 Hz dans ISO 226:2023, la plus basse fréquence
-  normalisée : l'infra étant plus resserré encore, un écart d'infra compte au
-  moins autant qu'à 20 Hz, jamais moins. Selon l'article, on sent des
-  vibrations dans le corps dès 20 à 25 dB au-dessus du seuil.
-
-Le reste de la notation est le même (tolérance, poids selon le grave entendu).
-Room Sim, lui, reste sur 20–120 Hz.
-
-**Deux lentilles : qui a du grave, et pourquoi.** Room Sim Pro répond à deux
-questions. Le calcul raisonne par **canal du mix**, pas par endroit : « LCR »
-veut dire les canaux L, C, R joués par toutes les enceintes qui les jouent
-(un ou deux jeux LCR, divergences), où qu'elles soient ; « LFE »
-le canal LFE joué par les caissons et les rappels LFE. Il n'y a pas d'écran
-dans le calcul.
-
-*Lentille 1 : qui a du grave, et combien.* La sonie du grave à chaque tête et
-en chaque point de la grille, en **phones** (ISO 226:2023 [37], 0 sous le
-seuil d'audition), sur la même échelle que le mix validé, joué au niveau
-d'écoute choisi : on prend la bande la plus forte. Si le mix a un grave à
-62 phones, une tête qui le reçoit tel quel est à 62 ; une tête au fond qui en
-perd est à 45, une tête qui en prend trop à 70. Un mix avec peu de grave en
-montre peu partout : rien ne s'allume pour un grave que personne n'entend.
-Couleur : une échelle de chaleur de 0 à 100 phones (gris foncé pour rien,
-bleu vers 30, vert vers 60, orange vers 80, rouge puis magenta au-delà de 90),
-la valeur du mix marquée en blanc sur l'échelle. Dans la vue en couches, la
-couleur est la sonie de la couche, et la hauteur l'écart à la sonie du mix dans
-cette couche (le plan neutre est le mix). L'infra, sous 20 Hz, n'a pas de
-phones : il est donné en dB au-dessus du seuil de Møller & Pedersen [25].
-Filtre « Tout | LCR | LFE » : un trou en « LCR » vient des LCR, un trou en
-« LFE » des caissons ou des rappels LFE. Près du seuil, les
-courbes d'isosonie se resserrent : quelques dB de moins font beaucoup de
-phones (vérifié : un mix à 37 phones, des places qui s'en écartent d'environ
-10 phones pour ±3 dB).
-
-*Lentille 2 : pourquoi.* En chaque point et à chaque fréquence, la puissance
-entendue est `T = Σ_ab P_ab S_ab` (P : chemins de la salle, S : inter-spectres
-du mix). Elle se coupe en trois termes : LCR (`Σ_{a,b ∈ L,C,R} P_ab S_ab`),
-LFE (`P_EE S_EE`) et le croisement LFE × LCR (`2 Re Σ_c P_cE S_cE`, nul quand le
-LFE du mix ne partage rien avec les LCR). On calcule aussi `A`, chaque enceinte
-jouée seule et les enceintes additionnées en puissance : chacune joue ses
-canaux, mais deux enceintes n'interfèrent pas
-(`A_ab = Σ_g R_ag R_bg Σ_{s ∈ g} |H_s|²`, R : routage étalonné, g : groupe
-d'enceintes). Dans le mix validé, une enceinte par canal et des chemins unité :
-`A0 = Σ_a S_aa`, `T0 = Σ_ab S_ab`. L'écart au mix validé `T / T0` se coupe
-alors exactement en trois causes, dont les dB s'additionnent :
-
-| Cause | Formule | Ce que c'est | Qui corrige |
-|---|---|---|---|
-| Salle | `A / A0` | ce que chaque enceinte donne seule à cet endroit : modes, distance, matériaux | le placement des enceintes ou du public |
-| Enceintes | `[(LCR + LFE) / A] / [(LCR0 + LFE0) / A0]` | les interférences entre enceintes : caisson contre caisson, rappel contre l'enceinte qu'il répète, L contre R, deux jeux LCR ; face à ce que faisaient les mêmes canaux dans le mix validé | le placement, le délai, la polarité dans le lieu |
-| Mix | `[T / (LCR + LFE)] / [T0 / (LCR0 + LFE0)]` | l'interférence entre le LFE et les LCR, face au mix validé | le mix : délai, polarité, niveau, coupure du LFE |
-
-Le produit des trois vaut `T / T0` (vérifié : la somme des trois écarts égale
-l'écart total à chaque place à 2·10⁻¹⁵ dB près). Au survol d'une tête :
-« grave −5,8 dB = salle −2,0 · enceintes −3,4 · mix −0,4 » : ici, c'est le
-placement des enceintes qui coince. Les couleurs de cette lentille vont du
-bleu (la cause retire du grave) au rouge (elle en ajoute), et passent au gris,
-la vue en couches s'aplatissant, à mesure que le grave du mix a moins de
-chances d'être entendu (même audibilité que la notation). Vérifications :
-
-- un LFE sans rapport avec les LCR : cause « mix » nulle partout, couches
-  plates, que le caisson soit sous l'écran ou dans un coin du fond ;
-- le deuxième caisson inversé : la cause « enceintes » bouge de 1,2 dB par
-  place en moyenne, la note de placement passe de 97 à 89 ; la cause « salle »
-  ne bouge que par le nouvel étalonnage (chaque caisson seul ne dépend pas de
-  sa polarité) ;
-- déplacer un caisson laisse la partie LCR de chaque place identique ;
-  déplacer des rappels LFE change la partie LFE (jusqu'à 3,4 dB à une place)
-  et pas la partie LCR.
-
-Chaque enceinte seule coûte une somme sur les modes de plus par point pour les
-groupes de deux enceintes ou plus ; la préparation se répartit sur les cœurs
-du processeur (IMAX, 96 places, 11 enceintes : 1,8 s sur 4 cœurs).
-
-*Notes.* Trois notes par salle, notées place par place de la même façon (bande
-par bande, même tolérance, mêmes dB de doublement, même audibilité, infra
-compris), puis en note de salle avec la même règle (moyenne et pire part) :
-**répartition** (l'écart total au mix validé), **placement** (la cause
-« enceintes », pour l'assistant placement) et **mix** (la cause « mix », pour
-l'assistant mixage). La note qui va avec ce qui est montré est en couleur,
-avec son P10 et son pire point. La note combinée,
-`1 − (1 − mix) × (1 − w × répartition)` par place, avec `w` = 0,5 par défaut
-(réglage Dev « Couverture (Pro), poids »), ne sert qu'au score Room Sim Pro
-qui joint les salles cochées.
-
-**Directivité des LCR.** Le LFE est omnidirectionnel ; le grave des LCR ne
-l'est pas toujours. Le critère classique : une face de largeur D devient
-directive au-dessus de ka = 1 (k = 2π f / c, a = D / 2), soit
-`f ≈ c / (π D)`. Directivité d'un piston dans un mur, au-dessus d'une
-source omnidirectionnelle dans le demi-espace (`D = (ka)² / (1 − J1(2ka)/(ka))`,
-Kinsler et coll., Beranek & Mellow) : +0,1 dB à ka = 0,5, +0,7 dB à ka = 1,
-+1,6 dB à 1,5, +2,9 dB à 2, +6,2 dB à 3. La règle de diffraction des caissons
-(passage de 4π à 2π, `f ≈ 115 / largeur en m`, J. Murphy, dans la lignée
-d'Olson) donne le même ordre. Vérifié sur une mesure : la JBL 3730
-(762 mm, ka = 1 à 143 Hz) est à 360° à 125 Hz et à environ 180° de 160 à
-250 Hz (fiche JBL). Sur 20–120 Hz, une enceinte d'écran ordinaire est donc
-omnidirectionnelle à moins de 1 dB près ; la directivité ne compte que pour
-les enceintes cardioïdes, les lignes sources (dans le plan vertical) et les
-très grandes faces.
-
-*Modèle.* Une directivité du premier ordre autour de l'axe de l'enceinte,
-`p(θ) = a + (1 − a) cos θ`, `a` réglé par fréquence (1 : omni ; 0,5 :
-cardioïde, faisceau de 180° à −6 dB ; 0,25 : hypercardioïde). Facteur de
-directivité `Q = 3 / (3a² + (1 − a)²)`. Dans le modèle modal, c'est exact :
-une source cardioïde est un monopôle plus un dipôle le long de l'axe `u`, et
-chaque mode est excité par `a ψ(x_s) + (1 − a) / (jk) · u·∇ψ(x_s)` (le champ
-lointain d'un dipôle vaut `jk cos θ` fois celui du monopôle). Le gradient est
-pris par différences centrées à 1 cm, bien plus fin que tout mode sous
-160 Hz. Une enceinte cardioïde dos à un mur excite donc vraiment moins
-certains modes ; ce n'est pas une atténuation. Vérifié : un C au milieu d'une
-grande salle sèche (40 × 30 × 12 m), 60–120 Hz, à 4 m devant et 4 m
-derrière : omnidirectionnel +0,0 dB, cardioïde +14,4 dB.
-
-*Modèles d'enceintes* (fiches et manuels des fabricants) :
-
-| Modèle | a selon la fréquence | D'où ça vient |
-|---|---|---|
-| Omnidirectionnelle | 1 | source ponctuelle |
-| JBL 3730 ScreenArray | 0,84 à 125 Hz, 0,5 de 160 à 250 Hz | fiche JBL : 360° à 125 Hz, 180° de 160 à 250 Hz, indice de directivité 4–5 dB (demi-espace) |
-| EAW KF730 | 0,75 à 100 Hz, 0,5 à 125 Hz, 0,25 à 160 Hz | fiche EAW, plan horizontal, au 1/3 d'octave |
-| Genelec 1238A, 8361A, S360, 8351B, 8341A | modèle de largeur (ci-dessous) | manuels Genelec : de 125 Hz à 300–400 Hz, dans les −3 dB jusqu'à ±90° |
-| Cardioïde | 0,5 | premier ordre ; K&F PIA M en mode cardioïde : plus de 10 dB à l'arrière jusqu'à 107 Hz ; d&b CCL8 : 80° annoncés dès 60 Hz |
-| Hypercardioïde | 0,25 | premier ordre |
-
-Sous le premier point d'un modèle, `1 − a` décroît en proportion de la
-fréquence, comme la part dipolaire d'une petite source (k d) ; entre deux
-points, interpolation linéaire en log de la fréquence. *Modèle de largeur*
-(Genelec, largeurs 480, 357, 360, 287 et 237 mm) : `1 − a = 0,3 f / f1`,
-`f1 = c / (π D)`, jusqu'à une cardioïde au plus ; il donne −3 dB à 90° près de
-ka = 1, ce que montrent les diagrammes Genelec, et il colle à la JBL 3730.
-Meyer ne publie rien sous la coupure de ses Acheron (couverture du pavillon
-seulement ; prévisions dans MAPP). Le premier ordre ne descend pas sous
-environ 130° de faisceau : au-dessus de 200 Hz, les pavillons sont plus
-étroits, mais c'est hors de notre bande.
-
-**Taille des têtes.** Chaque tête est dessinée à l'échelle, 181 mm de
-diamètre : le tour de tête moyen d'ANSUR II (armée américaine, 2012 ;
-574 mm chez les hommes, 4082 personnes ; 561 mm chez les femmes, 1986
-personnes), hommes et femmes à parts égales, divisé par π. C'est un repère
-visuel, sans effet sur le calcul.
-
-**Creux contre pics.** Un creux s'entend moins qu'un pic de même taille
-(Bücklein 1981 [43]). Dans une salle de cinéma à 85 dBC, avec un bruit rose,
-il faut un creux large (Q = 1) de 3,4 dB à 63 Hz, 3,0 dB à 125 Hz, 2,4 dB à
-250 Hz et 1,8 dB à 500 Hz pour qu'on l'entende ; un creux étroit doit être
-bien plus profond (Q = 10 : 12,8 / 9,3 / 6,5 / 4,8 dB ; Q = 30 : 21 / 15,7 /
-13 / 10,6 dB) (Bharitkar, Robinson et Poulain, Dolby, 2016, fig. 7, lue à
-±0,5 dB [44]). Un pic large s'entend dès moins de 0,8 dB (Toole et Olive,
-repris par Mateljan et coll. 2007 [45]). Dans la note des salles (Room Sim
-et Room Sim Pro), un creux compte donc comme un écart plus petit de la
-différence entre ces deux seuils : 2,6 dB jusqu'à 63 Hz (la valeur de 63 Hz
-est gardée plus bas, ce qui compte les creux plutôt trop que pas assez),
-2,2 dB à 125 Hz, entre les deux sur une échelle logarithmique. Cela vaut pour
-la répartition (le niveau face au mix validé) comme pour les causes
-« enceintes » et « mix ». On prend le seuil d'un creux large (Q = 1) : nos
-bandes, de 10 à 30 Hz de large, sont des creux larges, les trous étroits y
-sont déjà moyennés. Limite : ces seuils sont mesurés sur un son tenu ; sur
-des attaques, un creux étroit redevient aussi audible qu'un pic (Olive et
-coll. 1997). Réglage Dev « Creux face aux pics, marge » : 1 = l'écart publié,
-0 = un creux compte comme un pic. Vérifié : multiplexe, LFE identique à
-l'écran, des places qui perdent du grave : répartition 35 sans la marge, 60
-avec ; P09 (des bosses) inchangé.
-
-**Résonance par place.** Un mode s'entend aussi par sa durée : sa
-décroissance de 60 dB, `T = 6,91 / δ = 2,2 Q / f` (δ : amortissement du mode).
-À chaque place et dans chaque bande, la durée entendue est la moyenne des T
-des modes, pondérée par leur énergie à cet endroit,
-`w = |excitation|² ψ(x)² / (δ ω²)` (l'énergie de la réponse d'un mode,
-sommée sur les fréquences), pour les enceintes LCR et pour celles du LFE,
-dans les proportions du mix dans la bande. Seuils de Fazenda, Stephenson et
-Goldberg (JASA 2015 [46]) : sous le seuil des sons isolés (0,9 s à 32 Hz,
-0,3 s à 63 Hz, 0,27 s à 100 Hz, 0,18 s à 150 Hz, 0,17 s à 200 Hz), le mode
-ne s'entend pas ; au-dessus du seuil sur de la musique (0,51 s à 63 Hz,
-0,30 s à 125 Hz, 0,12 s à 250 Hz), il s'entend. Sous 63 Hz, le seuil sur
-musique n'a pas été mesuré : on prend au moins celui des sons isolés et au
-moins la valeur de 63 Hz. Avec de la musique, un mode de Q inférieur à 16
-n'est pas détecté (Fazenda, Avis et Davies 2003 [47], Avis et coll. 2007).
-Chaque place reçoit sa pire bande (durée, fréquence, rapport au seuil). La
-lentille « Pourquoi » a un quatrième filtre, **Résonance** : têtes grises
-(inaudible), jaunes (acceptable pour la musique), orange à rouges (audible,
-rouge à deux fois le seuil) ; couches à plat, colorées de même ; la carte
-donne le nombre de places où la résonance s'entend. C'est un indicateur : il
-n'entre pas dans les notes. Vérifié : un seul RT60 pour tous les modes donne
-cette durée à chaque place ; RT60 2 s : 20 places sur 20 au-dessus du seuil
-sur musique ; 0,2 s : aucune.
-
-**Rien dans le mix.** Une bande où le mix a moins d'un millionième de son
-grave, infra compris, ne compte pas : un mix d'infra seul n'a entre 20 et
-120 Hz que la fuite de la fenêtre d'analyse, et ses causes sont alors
-« -- » plutôt qu'un calcul sur du bruit (vérifié sur le fichier de test P14).
-
-**Lecture au survol.** Quatre lignes, chaque nombre dit ce qu'il est et
-face à quoi : la place et la note montrée ; la sonie de son grave en phones,
-face à celle du mix validé, pour le tout, les LCR seuls et le LFE seul ; son
-niveau de grave face au mix validé en dB, et ses trois causes (salle +
-enceintes + mix) ; ce qui se ressent sous 40 Hz, en dB SPL.
-
-**Étalonnage du système LFE.** Caissons et rappels LFE sont réglés ensemble,
-comme le ferait un installateur : joués ensemble, ils atteignent le niveau du
-mix validé sur les places d'étalonnage. Un rappel déplace donc le grave vers
-l'endroit où il est, il ne l'ajoute pas partout. Vérifié sur le podium du
-showroom (20 × 10 × 4 m) : sans rappel, grave +0,8 dB devant et −2,7 dB au
-fond face au mix validé ; avec deux rappels LFE à mi-salle sur les côtés,
-+0,4 / −1,7 dB, et la note de la salle passe de 76 à 80.
-
-**Ce que reçoit chaque tête.** Pour chaque place : le niveau du grave de 20 à
-120 Hz (dB SPL), sa sonie (phones de la bande la plus forte, ISO 226), pour le
-tout, les LCR seuls et le LFE seul, et le niveau sous 40 Hz, infra compris,
-ressenti plus qu'entendu. La couleur de chaque tête suit la lentille choisie :
-sa sonie (lentille 1) ou l'écart dû à la cause choisie (lentille 2). Au
-survol, sur deux lignes : la note, la sonie (tout, LCR, LFE) face à celle du
-mix, puis l'écart en dB coupé en ses trois causes et ce que la tête ressent.
-
-**Couleurs des notes.** Sur la ligne des places de chaque carte, une échelle
-à dix paliers (violet 0, magenta 40, rouge 55, orange 65 à 75, jaune 82,
-vert-jaune 88, vert 93 à 97, vert franc 100) : des places à quelques points
-d'écart se distinguent.
-
-**Étalonnage.** Comme en vrai : on étalonne la salle installée normalement
-(chaque enceinte à son niveau), puis les décalages de niveau réglés sur une
-enceinte restent des décalages. Ainsi, des caissons montés de +6 dB comptent
-bien au lieu d'être effacés par l'étalonnage : ils vont dans la répartition
-(vérifié : partie LFE +6,00 dB à chaque place en moyenne, partie LCR
-inchangée), pas dans les interférences.
-
-**Score Room Sim Pro.** Chaque salle a une case « Counts ». Les salles cochées
-(1, 2 ou 3) comptent comme des systèmes de lecture de plus, exactement comme
-les salles cochées de Room Sim : la robustesse électrique (avant tout ajout de
-Room Sim) est recalculée en gardant le pire cas. Chaque carte affiche la note
-de répartition et la note d'interférences de la salle.
-
-**Vue 3D.** Boîte grise translucide, mur avant au fond, ouverte vers
-l'observateur ; un écran y est dessiné en clair si l'option « Écran » est
-cochée (un simple repère, sans effet sur le calcul ; décochée pour les lieux
-hors cinéma). L, C, R en blanc (une flèche de 1,5 m montre où pointe une
-enceinte directive), caissons en orange, rappels en bleu, point de regard en
-croix jaune, têtes
-colorées selon la lentille. Glisser pour
-tourner, molette pour zoomer, double-clic pour revenir à la vue de départ.
-
-**Confort.** Un double-clic sur un potentiomètre le remet à sa valeur par
-défaut, prise en proportion de la salle pour les positions (une enceinte au
-milieu revient au milieu de la largeur réglée). Option-Z annule,
-Option-Maj-Z rétablit, jusqu'à 30 pas (un geste continu compte pour un pas).
-Changer un lien ou une disposition ne fait plus remonter la colonne des
-réglages. Le drapeau en haut à gauche passe l'interface en français ou en
-anglais ; la fenêtre se reconstruit dans la langue choisie, qui est gardée.
-
-**Mémoire, export, import.** Les trois salles sont gardées entre deux
-lancements (réglage `roomPro`). Le menu **Fichier** de la barre des menus
-(« Enregistrer les salles… », ⌘S ; « Charger des salles… », ⌘O) écrit et lit
-un fichier `.subguardrooms` ; le menu **Édition** annule et rétablit (⌥Z,
-⌥⇧Z). Format texte, une ligne `roomN.champ = valeur` par réglage sous
-l'en-tête `SubGUARD Room Sim Pro`, version 6 (5 : l'écran ; 6 : modèle et
-orientation des LCR, point de regard, rappels LFE seuls ; un fichier de
-version 3 qui avait le public en matériau de sol est converti) : positions en proportion de la salle (`roomN.L.x = 0.03`), liens
-(`linkLR`, `linkFills`), mode de décroissance (`acoustics`), matériaux par leur
-nom stable (`roomN.material.floor = concrete`), forme (`shape`), second jeu
-L C R (`dualLCR`), disposition du public (`audienceLayout`, `aisle`,
-`ringInner`, `ringOuter`). Un fichier de version 1
-(positions en mètres) est converti à la lecture, liens coupés pour garder la
-disposition telle quelle (vérifié). Un champ absent garde sa valeur par
-défaut ; un fichier qui n'est pas un fichier Room Sim Pro est refusé. **Règle de
-développement : tout nouveau réglage doit être écrit par `toText` et lu par
-`fromText`.** Un test modifie chaque champ et vérifie l'aller-retour : un
-réglage oublié dans l'export fait échouer les tests.
-
-**Temps de calcul.** La préparation d'une salle (modes × sources × places) se
-fait en arrière-plan, 0,25 s après le dernier changement de réglage ; une IMAX
-de 96 places et 11 enceintes prend environ 0,4 s, les lieux hors cinéma 0,6 s
-au plus. Les sources d'un même chemin sont additionnées mode par mode avant
-la boucle des places, si bien qu'une place coûte quatre sommes sur les modes
-quel que soit le nombre d'enceintes. Cas extrêmes : hangar de 60 × 40 × 25 m à
-10 s de TR60 (27 000 modes, 96 places) 9 s, salle ronde de 40 m à 10 s 5 s ;
-la carte affiche « computing... » pendant ce temps. La note se met ensuite à
-jour à chaque image. Avec un TR60 long (jusqu'à 10 s), les modes deviennent très
-étroits (largeur ≈ δ/π, 0,2 Hz à 10 s) : la grille d'analyse les échantillonne,
-le résultat est une moyenne réaliste mais pas une courbe point par point.
 
 ## 4. Cadence d'analyse et inertie d'affichage
 
@@ -1482,7 +903,7 @@ pour un score de 100, orange à 50, rouge à 0, en dégradé continu.
 
 **Timecode.** Deux sources :
 
-- **LTC lu sur une entrée** (SMPTE ST 12-1 [49]). C'est l'entrée sur laquelle
+- **LTC lu sur une entrée** (SMPTE ST 12-1 [38]). C'est l'entrée sur laquelle
   la station envoie son timecode. Le LTC est lu échantillon par échantillon
   dans le flux audio. Codage biphase : une transition à chaque bord de bit,
   une de plus au milieu d'un 1. La période du bit se suit d'elle-même. Les
@@ -1583,7 +1004,7 @@ livrable ») et dans le journal de la bobine, à l'endroit du pire moment.
 
 | Contrôle | Mesure | Limite | Statut |
 |---|---|---|---|
-| True peak | suréchantillonnage 4×, comme UIT-R BS.1770-4 annexe 2 [50] (filtre : sinus cardinal fenêtré de 48 coefficients, pas la table de la norme) | −1 dBTP | limite sourcée, EBU R 128 [51] ; certaines plateformes demandent −2 dBTP |
+| True peak | suréchantillonnage 4×, comme UIT-R BS.1770-4 annexe 2 [39] (filtre : sinus cardinal fenêtré de 48 coefficients, pas la table de la norme) | −1 dBTP | limite sourcée, EBU R 128 [40] ; certaines plateformes demandent −2 dBTP |
 | Crête du LFE | la même, sur le LFE seul | −1 dBTP | idem |
 | Écrêtage | 3 échantillons de suite ou plus à pleine échelle | aucun | hypothèse (pratique courante) |
 | Composante continue | moyenne de chaque voie sur le fichier | 0,1 % de la pleine échelle | hypothèse |
@@ -1609,7 +1030,7 @@ mixage.
 le chemin du LFE, tels qu'ils sont réglés, processeur compris. On choisit
 aussi l'entrée d'un micro de mesure posé à la place de mixage. Chaque sortie
 joue un **balayage sinusoïdal exponentiel** de 15 à 600 Hz, 6 s, au niveau
-choisi (Farina [52]). Le micro est enregistré dans le même callback audio que
+choisi (Farina [41]). Le micro est enregistré dans le même callback audio que
 la lecture : les deux sont calés à l'échantillon près, et la latence du
 système est la même pour les deux mesures. Le périphérique est ouvert avec
 ses sorties le temps de la mesure, puis rendu tel qu'il était.
@@ -1789,87 +1210,53 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
 31. H. Kuttruff, *Room Acoustics*, CRC Press (fréquence de Schroeder,
     statistique du champ réverbéré, somme des modes, amortissement des modes
     d'une salle rectangulaire en fonction de l'admittance des parois).
-32. C. F. Eyring, « Reverberation time in "dead" rooms », *J. Acoust. Soc.
-    Am.* 1, 217–241 (1930).
-33. F. A. Everest, K. C. Pohlmann, *Master Handbook of Acoustics*,
-    McGraw-Hill, table des coefficients d'absorption des matériaux courants
-    (125 Hz à 4 kHz).
-34. L. L. Beranek, *Concert Halls and Opera Houses*, Springer (absorption du
-    public assis).
-35. P. M. Morse, K. U. Ingard, *Theoretical Acoustics*, McGraw-Hill, 1968,
-    §9.2 (modes d'une cavité cylindrique).
-36. L. N. Trefethen, J. A. C. Weideman, « The exponentially convergent
-    trapezoidal rule », *SIAM Review* 56(3), 385–458 (2014).
-37. Y. Suzuki, H. Takeshima, K. Kurakata, « Revision of ISO 226 "Normal
+32. Y. Suzuki, H. Takeshima, K. Kurakata, « Revision of ISO 226 "Normal
     Equal-Loudness-Level Contours" from 2003 to 2023 edition: the background
     and results », *Acoust. Sci. & Tech.* 45(1), 2024.
-38. ISO 532-1:2017, *Acoustics — Methods for calculating loudness — Part 1:
+33. ISO 532-1:2017, *Acoustics — Methods for calculating loudness — Part 1:
     Zwicker method*, et son programme normatif (annexe A.4) et ses signaux de
     validation (annexe B), publiés à standards.iso.org/iso/532/-1/ed-1/en
     (relation entre sonie et niveau d'isosonie : 10 phones par doublement à
     partir de 40 phones, `LN = 40·(N + 0,0005)^0,35` en dessous, fonction
     `f_sone_to_phon`).
-39. L. E. Kinsler, A. R. Frey, A. B. Coppens, J. V. Sanders, *Fundamentals of
-    Acoustics*, 4e éd., Wiley, 2000 (piston bafflé, directivité) ; L. L.
-    Beranek, T. J. Mellow, *Acoustics: Sound Fields and Transducers*,
-    Academic Press, 2012.
-40. H. F. Olson, « Direct radiator loudspeaker enclosures », *Audio
-    Engineering*, 1951 (repris dans *JAES* 17(1), 1969) ; J. Vanderkooy,
-    M. Rousseau, transition de diffraction 4π → 2π, AES Convention, 2009.
-41. JBL Professional, *3730 ScreenArray*, fiche technique (2011) ; EAW,
-    *KF730 Specifications* (2015), *KF853* et *Testing and Measurement* ;
-    Genelec, manuels des 1237A/1238A, 8361A, S360, 8351B et 8341A ; d&b
-    audiotechnik, *CCL8* ; Kling & Freitag, *PIA M* ; Meyer Sound,
-    *Acheron 80 / 100 / LF*.
-42. C. C. Gordon et coll., *2012 Anthropometric Survey of U.S. Army
-    Personnel (ANSUR II)*, Natick, 2014 ; données publiques (Penn State
-    OpenLab).
-43. R. Bücklein, « The audibility of frequency response irregularities »,
+34. R. Bücklein, « The audibility of frequency response irregularities »,
     *JAES* 29(3), 126–131 (1981).
-44. S. Bharitkar, C. Robinson, A. Poulain, « Equalization of spectral dips
+35. S. Bharitkar, C. Robinson, A. Poulain, « Equalization of spectral dips
     using detection thresholds », AES 140th Convention, Paris, 2016,
     paper 9493.
-45. I. Mateljan, H. Weber, A. Doric, « Detection of audible resonances »,
+36. I. Mateljan, H. Weber, A. Doric, « Detection of audible resonances »,
     3rd Congress of the Alps Adria Acoustics Association, Graz, 2007 (d'après
     F. E. Toole, S. E. Olive, « The modification of timbre by resonances »,
     *JAES* 36(3), 1988) ; S. E. Olive et coll., « The detection thresholds of
     resonances at low frequencies », *JAES* 45(3), 1997.
-46. B. M. Fazenda, M. Stephenson, A. Goldberg, « Perceptual thresholds for
-    the effects of room modes as a function of modal decay », *JASA* 137(3),
-    1088–1098 (2015).
-47. B. M. Fazenda, M. R. Avis, W. J. Davies, « Difference limen for the
-    Q-factor of room modes », AES 115th Convention, 2003, paper 5905 ;
-    M. R. Avis, B. M. Fazenda, W. J. Davies, « Thresholds of detection for
-    changes to the Q factor of low-frequency modes in listening
-    environments », *JAES* 55(7/8), 2007.
-48. R. H. Small, « Closed-box loudspeaker systems, Part I: Analysis », *JAES*
+37. R. H. Small, « Closed-box loudspeaker systems, Part I: Analysis », *JAES*
     20(10), 798–808 (1972).
-49. SMPTE ST 12-1, *Time and Control Code* (code temporel longitudinal :
+38. SMPTE ST 12-1, *Time and Control Code* (code temporel longitudinal :
     80 bits, codage biphase, mot de synchro, drop frame).
-50. UIT-R BS.1770-4, *Algorithms to measure audio programme loudness and
+39. UIT-R BS.1770-4, *Algorithms to measure audio programme loudness and
     true-peak audio level*, annexe 2 (true peak par suréchantillonnage 4×).
-51. EBU R 128, *Loudness normalisation and permitted maximum level of audio
+40. EBU R 128, *Loudness normalisation and permitted maximum level of audio
     signals* (crête vraie maximale −1 dBTP).
-52. A. Farina, « Simultaneous measurement of impulse response and distortion
+41. A. Farina, « Simultaneous measurement of impulse response and distortion
     with a swept-sine technique », AES 108th Convention, Paris, 2000,
     paper 5093.
-53. SMPTE RP 2096-1:2017, *Cinema Sound System Baseline Setup and
+42. SMPTE RP 2096-1:2017, *Cinema Sound System Baseline Setup and
     Calibration* (§ 6 et 8.6 : LFE ±3 dB de 25 à 120 Hz, au moins 24 dB/octave
     au-dessus, coupe-bas optionnel de 12 dB/octave sous 25 Hz ; § 7.11 : LFE
     aligné en polarité et en phase sur le centre ; § 8.1 : les creux dus à une
     annulation ne s'égalisent pas).
-54. SMPTE ST 202:2010, *Dubbing Stages (Mixing Rooms), Screening Rooms and
+43. SMPTE ST 202:2010, *Dubbing Stages (Mixing Rooms), Screening Rooms and
     Indoor Theaters — B-Chain Electroacoustic Response* (§ 6.3 : canal sub plat
     à ±3 dB de 25 à 120 Hz, coupure à 120 Hz extrêmement raide ; annexe A.2 :
     la bonne polarité donne le plus de grave en somme ; A.6 : les écarts larges,
     à faible Q, comptent plus que les étroits).
-55. F. E. Toole, « The Measurement and Calibration of Sound Reproducing
+44. F. E. Toole, « The Measurement and Calibration of Sound Reproducing
     Systems », *J. Audio Eng. Soc.* 63(7/8), 512–541 (2015).
-56. T. Mouterde, S. Moulin, N. Epain, E. Corteel, « On the perception of
+45. T. Mouterde, S. Moulin, N. Epain, E. Corteel, « On the perception of
     time-alignment between full-range speakers and subwoofers for sound
     reinforcement », AES International Conference on Acoustics & Sound
     Reinforcement, Le Mans, 2024, paper 8.
-57. TASA (Trailer Audio Standards Association), *The TASA Standard*, révision
+46. TASA (Trailer Audio Standards Association), *The TASA Standard*, révision
     2015 et annexe Dolby Atmos (2018) : −20 dBFS = 85 dB(C) par canal ; canaux
     additionnés en puissance, comme dans le champ réverbéré d'une salle.
 

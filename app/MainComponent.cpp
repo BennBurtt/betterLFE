@@ -115,15 +115,6 @@ MainComponent::MainComponent (const LaunchOptions& launchOptions)
     roomButton.onClick = [this] { showMode (roomButton.getToggleState() ? 1 : 0); };
     addAndMakeVisible (roomButton);
 
-    addChildComponent (proView);
-    proView.onConfigChanged = [this] { saveState(); };
-    proButton.setClickingTogglesState (true);
-    proButton.setTooltip (tr ("Room Sim Pro: three rooms of your own, every speaker placed freely, with fill speakers. Its own score, not part of the global one."));
-    proButton.onClick = [this] { showMode (proButton.getToggleState() ? 2 : 0); };
-
-    if (roomProEnabled)
-        addAndMakeVisible (proButton);
-
     // Test: the built-in test signals, played as an input
     addChildComponent (testView);
     testButton.setClickingTogglesState (true);
@@ -132,8 +123,6 @@ MainComponent::MainComponent (const LaunchOptions& launchOptions)
     addAndMakeVisible (testButton);
     testView.onPlay = [this] (int index) { analysis.playTest (index); };
     testView.onUseTestSource = [this] { useTestSource (true); };
-    testView.onLoadRooms = [this] { proView.loadRooms (ProRooms::defaults()); };
-    testView.setRoomProShown (roomProEnabled);
 
     // Stage: the room's subwoofer / screen alignment, with a microphone
     addChildComponent (stageView);
@@ -211,9 +200,6 @@ MainComponent::MainComponent (const LaunchOptions& launchOptions)
 
     if (options.openCard == "rooms")
         roomButton.setToggleState (true, juce::sendNotificationSync);
-
-    if (roomProEnabled && options.openCard == "roompro")
-        proButton.setToggleState (true, juce::sendNotificationSync);
 
     lastTick = juce::Time::getMillisecondCounterHiRes() * 0.001;
     startTimerHz (fpsBox.getSelectedId());
@@ -413,7 +399,6 @@ void MainComponent::buildCards()
 
         chainInertia.clear();
         slowScore = -1.0;
-        proView.resetScores();
         displayedScore = -1;
 
         analysis.requestReset();
@@ -585,12 +570,12 @@ void MainComponent::buildCards()
         const auto plain = [] (double v) { return juce::String (v, 2); };
         const auto hz = [] (double v) { return juce::String ((int) v) + " Hz"; };
         dTolSoft.format = dTolMedium.format = dTolStrong.format = dLevelRed.format = db;
-        dLate.format = dEarly.format = dCeiling.format = dInfraWeight.format = dLevelWeight.format = dWorstWeight.format = dCoverage.format = dDips.format = plain;
+        dLate.format = dEarly.format = dCeiling.format = dInfraWeight.format = dLevelWeight.format = dWorstWeight.format = dDips.format = plain;
         dWorstShare.format = [] (double v) { return juce::String (juce::roundToInt (100.0 * v)) + " %"; };
         dInfraLo.format = dInfraHi.format = hz;
         const juce::String sectionTitles[] = { tr ("Tolerances (Soft, Medium, Strong)"), tr ("Cinema subwoofer off its place"), tr ("LFE dependence"),
                                                tr ("Infra-bass"),
-                                               roomProEnabled ? tr ("Rooms (Room Sim and Room Sim Pro)") : tr ("Rooms (Room Sim)") };
+                                               tr ("Rooms (Room Sim)") };
 
         for (size_t i = 0; i < devSections.size(); ++i)
         {
@@ -604,12 +589,10 @@ void MainComponent::buildCards()
         dInfraWeight.setTooltip (tr ("What bass under the 'infra-bass up to' frequency still counts for in the LFE dependence; it rises to 1 at 'full weight from'."));
         dLevelWeight.setTooltip (tr ("The most the LFE level dependence can take off the score."));
         dLevelRed.setTooltip (tr ("Mean difference from the expected bass at which the LFE level dependence box is fully red."));
-        dWorstWeight.setTooltip (tr ("Room Sim and Room Sim Pro: room score = (1 - weight) x mean seat score + weight x score of the worst seats. "
+        dWorstWeight.setTooltip (tr ("Room Sim: room score = (1 - weight) x mean seat score + weight x score of the worst seats. "
                                  "0 is the plain mean."));
         dWorstShare.setTooltip (tr ("Which seats count as the worst ones: this share of the seats, at least one."));
-        dCoverage.setTooltip (tr ("Room Sim Pro: how much the bass level at each seat against the approved mix counts (back rows losing the bass, holes, boosts). "
-                                  "0: only the interaction, as Room Sim."));
-        dDips.setTooltip (tr ("Room Sim and Room Sim Pro: a dip is heard less than a peak of the same size. 1: dips get the published "
+        dDips.setTooltip (tr ("Room Sim: a dip is heard less than a peak of the same size. 1: dips get the published "
                               "difference (Bharitkar, Robinson & Poulain 2016; Toole & Olive), about 2.6 dB more below 63 Hz, "
                               "2.2 dB at 125 Hz; 0: dips count as peaks."));
 
@@ -638,7 +621,6 @@ void MainComponent::buildCards()
             const auto worst = tr ("Hypothesis: how much the worst seats pull a room's score down.");
             dWorstWeight.setEvidence (false, worst);
             dWorstShare.setEvidence (false, worst);
-            dCoverage.setEvidence (false, tr ("Hypothesis: how much the bass level at each seat counts next to the interaction."));
             dDips.setEvidence (false, tr ("Partly sourced: a dip is detected at a larger size than a peak (Bharitkar, Robinson & Poulain 2016, dips "
                                           "at 63-500 Hz). The peak threshold it is set against (0.8 dB, Toole & Olive 1988) was measured higher "
                                           "up; Olive et al. 1997, peaks and dips at low frequencies, not read yet."));
@@ -666,7 +648,6 @@ void MainComponent::buildCards()
             dLevelRed.setValue (d.levelRedDb);
             dWorstWeight.setValue (d.roomWorstWeight);
             dWorstShare.setValue (d.roomWorstShare);
-            dCoverage.setValue (d.coverageWeight);
             dDips.setValue (d.dipAllowance);
         };
 
@@ -709,13 +690,7 @@ void MainComponent::buildCards()
             group (left, 1, { &dLate, &dEarly });
             group (left, 2, { &dCeiling, &dLevelWeight, &dLevelRed });
             group (right, 3, { &dInfraWeight, &dInfraLo, &dInfraHi });
-            // Coverage is Room Sim Pro's: not shown while it is set aside
-            dCoverage.setVisible (roomProEnabled);
-
-            if (roomProEnabled)
-                group (right, 4, { &dWorstWeight, &dWorstShare, &dCoverage, &dDips });
-            else
-                group (right, 4, { &dWorstWeight, &dWorstShare, &dDips });
+            group (right, 4, { &dWorstWeight, &dWorstShare, &dDips });
         };
         card.setDesignSize (780, 610);
         addChildComponent (card);
@@ -760,20 +735,6 @@ void MainComponent::positionCards()
         card.setBounds (x, top, width, height);
         card.toFront (false);
     }
-}
-
-bool MainComponent::keyPressed (const juce::KeyPress& key)
-{
-    // Option-Z / Option-Shift-Z: undo and redo in Room Sim Pro; Cmd-S / Cmd-O: save and load the rooms, from any view
-    const auto c = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) key.getKeyCode());
-
-    if (! roomProEnabled)
-        return false;
-
-    if (proMode || (key.getModifiers().isCommandDown() && (c == 's' || c == 'o')))
-        return proView.keyPressed (key);
-
-    return false;
 }
 
 void LoudnessTable::set (const Translation& t)
@@ -910,9 +871,6 @@ void MainComponent::resized()
 
         left.push_back ({ &roomButton, roomButton.getButtonText(), 14.0f });
 
-        if (roomProEnabled)
-            left.push_back ({ &proButton, proButton.getButtonText(), 6.0f });
-
         for (auto* b : { &testButton, &logButton, &stageButton })
             left.push_back ({ b, b->getButtonText(), 6.0f });
 
@@ -952,15 +910,13 @@ void MainComponent::resized()
     roomViewport.setBounds (area);
     roomViewport.setVisible (roomMode);
     layoutRoomView();
-    proView.setBounds (area);
-    proView.setVisible (proMode);
     testView.setBounds (area);
     testView.setVisible (testMode);
     logView.setBounds (area);
     logView.setVisible (logMode);
     stageView.setBounds (area);
     stageView.setVisible (stageMode);
-    const bool analyzer = ! roomMode && ! proMode && ! testMode && ! logMode && ! stageMode;
+    const bool analyzer = ! roomMode && ! testMode && ! logMode && ! stageMode;
     spectrum.setVisible (analyzer);
     transientStrip.setVisible (analyzer);
     correlation.setVisible (analyzer);
@@ -1064,7 +1020,6 @@ void MainComponent::useTestSource (bool on)
 void MainComponent::showMode (int mode)
 {
     roomMode = mode == 1;
-    proMode = roomProEnabled && mode == 2;
     testMode = mode == 3;
     logMode = mode == 4;
     stageMode = mode == 5;
@@ -1074,11 +1029,7 @@ void MainComponent::showMode (int mode)
     if (stageMode)
         refreshStageDevices();
     roomButton.setToggleState (roomMode, juce::dontSendNotification);
-    proButton.setToggleState (proMode, juce::dontSendNotification);
     testButton.setToggleState (testMode, juce::dontSendNotification);
-
-    if (proMode)
-        proView.grabKeyboardFocus();
 
     resized();
 }
@@ -1537,7 +1488,7 @@ void MainComponent::showListeningMenu()
 std::vector<LabelledSlider*> MainComponent::devSliders()
 {
     return { &dTolSoft, &dTolMedium, &dTolStrong, &dLate, &dEarly, &dCeiling,
-             &dInfraWeight, &dInfraLo, &dInfraHi, &dLevelWeight, &dLevelRed, &dWorstWeight, &dWorstShare, &dCoverage, &dDips };
+             &dInfraWeight, &dInfraLo, &dInfraHi, &dLevelWeight, &dLevelRed, &dWorstWeight, &dWorstShare, &dDips };
 }
 
 void MainComponent::applyDevSettings()
@@ -1554,7 +1505,6 @@ void MainComponent::applyDevSettings()
     t.levelRedDb = dLevelRed.value();
     t.roomWorstWeight = dWorstWeight.value();
     t.roomWorstShare = dWorstShare.value();
-    t.coverageWeight = dCoverage.value();
     t.dipAllowance = dDips.value();
     t.listeningLevelDbC = listeningDbC;
     t.zwicker = zwickerToggle.getToggleState();
@@ -1790,11 +1740,6 @@ void MainComponent::timerCallback()
         // Playback chains, robustness, LFE dependence, overlap
         ChainsInfo info;
         info.translation = simulator.compute (measured, currentLevel(), lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0);
-
-        // Room Sim Pro: its own score, from the electrical translation (before any Room Sim folding)
-        if (proMode)
-            proView.update (measured, info.translation, simulator.tuning, currentLevel(),
-                            lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0, dt, scoreSpeed.value());
 
         // Room Sim: computed when shown or when ticked rooms count in the score
         if (roomMode || std::find (roomSelected.begin(), roomSelected.end(), true) != roomSelected.end())
@@ -2049,7 +1994,7 @@ void MainComponent::loadState()
     {
         const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devCeiling",
                                "devInfraWeight", "devInfraLo", "devInfraHi", "devLevelWeight", "devLevelRed",
-                               "devRoomWorstWeight", "devRoomWorstShare", "devCoverageWeight", "devDipAllowance" };
+                               "devRoomWorstWeight", "devRoomWorstShare", "devDipAllowance" };
         int index = 0;
 
         for (auto* slider : devSliders())
@@ -2077,12 +2022,6 @@ void MainComponent::loadState()
                 setRoomSelected (i, saved[i] == '1');
     }
 
-    {
-        ProRooms pro;
-
-        if (ProRooms::fromText (settings->getValue ("roomPro").toStdString(), pro))
-            proView.setRooms (pro);
-    }
     setListeningLevel (settings->getDoubleValue ("listeningLevel", settings->getDoubleValue ("devListening", 85.0)));
     ltcChannel = juce::jlimit (-1, 255, settings->getIntValue ("ltcChannel", -1));
     logRateChoice = juce::jlimit (-1, (int) FrameRate::numRates - 1, settings->getIntValue ("logRate", -1));
@@ -2125,7 +2064,7 @@ void MainComponent::saveState()
     {
         const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devCeiling",
                                "devInfraWeight", "devInfraLo", "devInfraHi", "devLevelWeight", "devLevelRed",
-                               "devRoomWorstWeight", "devRoomWorstShare", "devCoverageWeight", "devDipAllowance" };
+                               "devRoomWorstWeight", "devRoomWorstShare", "devDipAllowance" };
         int index = 0;
 
         for (auto* slider : devSliders())
@@ -2145,7 +2084,7 @@ void MainComponent::saveState()
 
         settings->setValue ("roomSelection", rooms);
     }
-    settings->setValue ("roomPro", juce::String (proView.getRooms().toText()));
+    settings->removeValue ("roomPro");
     settings->setValue ("listeningLevel", listeningDbC);
     settings->setValue ("ltcChannel", ltcChannel);
     settings->setValue ("logRate", logRateChoice);

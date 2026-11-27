@@ -5,23 +5,16 @@
 //
 // Files are 48 kHz, 24-bit WAV, channel order L R C LFE Ls Rs (the "5.1 ITU"
 // format of the app). The surrounds are silent.
-//
-// A second set, in <output folder>/room-sim-pro, isolates one thing at a time
-// for Room Sim Pro (bass in one channel, the LFE related or not to C, a quiet
-// mix, one layer only), each rated in the three default Room Sim Pro rooms so
-// that what the two lenses show is known.
 
 #include "../core/AlertTracker.h"
 #include "../core/LfeEngine.h"
 #include "../core/PlaybackSim.h"
-#include "../core/RoomPro.h"
 #include "../core/TestSignals.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <filesystem>
 #include <functional>
 #include <memory>
 #include <random>
@@ -218,111 +211,6 @@ namespace
         return r;
     }
 
-    //==========================================================================
-    // Room Sim Pro: the final analysis of a file, rated in the default rooms
-    Analysis finalAnalysis (const std::vector<float>& interleaved6)
-    {
-        LfeEngine engine (sampleRate);
-        Settings settings;
-        const size_t frames = interleaved6.size() / 6, block = 800;
-        std::vector<float> four (block * 4);
-
-        for (size_t pos = 0; pos + block <= frames; pos += block)
-        {
-            for (size_t i = 0; i < block; ++i)
-            {
-                const float* in = &interleaved6[(pos + i) * 6];
-                four[i * 4 + chL] = in[0];
-                four[i * 4 + chR] = in[1];
-                four[i * 4 + chC] = in[2];
-                four[i * 4 + chLFE] = in[3];
-            }
-
-            engine.push (four.data(), (int) block);
-            engine.analyze (settings);
-        }
-
-        return engine.result();
-    }
-
-    std::string signedDb (double v)
-    {
-        char text[32];
-        std::snprintf (text, sizeof (text), std::isnan (v) ? "--" : "%+.1f dB", v);
-        return text;
-    }
-
-    /** What Room Sim Pro shows for a room: the loudness lens and the three causes, in words and numbers. */
-    std::string describe (const RoomResult& r)
-    {
-        const auto range = [] (const std::vector<double>& v, double& lo, double& hi, double& mean)
-        {
-            lo = 1e9; hi = -1e9; mean = 0.0;
-            int n = 0;
-
-            for (double x : v)
-                if (! std::isnan (x))
-                {
-                    lo = std::min (lo, x);
-                    hi = std::max (hi, x);
-                    mean += x;
-                    ++n;
-                }
-
-            mean = n > 0 ? mean / n : std::nan ("");
-            return n > 0;
-        };
-
-        std::string out;
-        char line[400];
-        double lo, hi, mean;
-
-        // Lens 1: loudness, all / L C R / LFE
-        const char* parts[] = { "All", "L C R alone", "LFE alone" };
-
-        for (int p = 0; p < RoomResult::numParts; ++p)
-        {
-            if (r.approvedPhon[(size_t) p] <= 0.0 || ! range (r.seatPhon[(size_t) p], lo, hi, mean))
-            {
-                std::snprintf (line, sizeof (line), "      lens 1, %-12s nothing in the mix (mix 0 phon): heads dark grey\n", parts[p]);
-            }
-            else
-            {
-                std::snprintf (line, sizeof (line), "      lens 1, %-12s mix %.0f phon; heads %.0f to %.0f phon (mean %.0f)\n", parts[p],
-                               r.approvedPhon[(size_t) p], lo, hi, mean);
-            }
-
-            out += line;
-        }
-
-        // Lens 2: the three causes, mean and extremes over the seats
-        const char* causes[] = { "Room", "Speakers", "Mix" };
-
-        for (int c = 0; c < RoomResult::numCauses; ++c)
-        {
-            if (! range (r.seatCauseDb[(size_t) c], lo, hi, mean))
-                std::snprintf (line, sizeof (line), "      lens 2, %-9s --\n", causes[c]);
-            else
-                std::snprintf (line, sizeof (line), "      lens 2, %-9s seats %s to %s (mean %s)%s\n", causes[c], signedDb (lo).c_str(),
-                               signedDb (hi).c_str(), signedDb (mean).c_str(),
-                               std::max (std::abs (lo), std::abs (hi)) < 0.5 ? ": all grey" : "");
-
-            out += line;
-        }
-
-        // The layered view, lens 1: the mix's own loudness in each layer
-        std::snprintf (line, sizeof (line), "      layers (mix): infra %.0f dB above the threshold, very low %.0f phon, low %.0f phon\n",
-                       r.approvedLayerPhon[RoomResult::allParts][0], r.approvedLayerPhon[RoomResult::allParts][1],
-                       r.approvedLayerPhon[RoomResult::allParts][2]);
-        out += line;
-
-        std::snprintf (line, sizeof (line), "      scores: coverage %.0f, placement %.0f, mix %.0f; bass heard: %.0f %% likely\n",
-                       std::max (0.0, r.ratingScore[RoomResult::coverageRating]) + 0.0, std::max (0.0, r.ratingScore[RoomResult::speakersRating]) + 0.0,
-                       std::max (0.0, r.ratingScore[RoomResult::mixRating]) + 0.0,
-                       100.0 * (r.seatHeard.empty() ? 0.0 : *std::max_element (r.seatHeard.begin(), r.seatHeard.end())));
-        out += line;
-        return out;
-    }
 
 }
 
@@ -332,10 +220,7 @@ int main (int argc, char** argv)
     const std::string folder = argc > 1 ? argv[1] : ".";
 
     // The signals, shared with the app (core/TestSignals.cpp)
-    std::vector<Scene> scenes, pro;
-
-    for (const auto& scene : TestSignals::all())
-        (scene.roomSimPro ? pro : scenes).push_back (scene);
+    std::vector<Scene> scenes (TestSignals::all().begin(), TestSignals::all().end());
 
     //==========================================================================
     const std::string notes = folder + "/README.txt";
@@ -397,81 +282,5 @@ int main (int argc, char** argv)
     std::fclose (readme);
     std::printf ("\n%zu files and README.txt written to %s\n", scenes.size(), folder.c_str());
 
-    //==========================================================================
-    const std::string proFolder = folder + "/room-sim-pro";
-    std::filesystem::create_directories (proFolder);
-    FILE* proReadme = std::fopen ((proFolder + "/README.txt").c_str(), "w");
-
-    if (proReadme == nullptr)
-    {
-        std::fprintf (stderr, "cannot write into %s\n", proFolder.c_str());
-        return 1;
-    }
-
-    std::fprintf (proReadme, "SubGUARD - Room Sim Pro test files\n==================================\n\n"
-                             "48 kHz, 24-bit, 5.1 (L R C LFE Ls Rs): format \"5.1 ITU\" in the app. Loop each file.\n"
-                             "Each file isolates one thing. Load default_rooms.subguardrooms (File > Load rooms) to get the three rooms measured below.\n"
-                             "Lens 1 = \"Who gets bass, how much\" (filter All / L C R / LFE). Lens 2 = \"Why\" (filter Room / Speakers / Mix).\n"
-                             "\"Measured\" is what the engine itself computes at the end of the file, level Strong, LFE +10 dB.\n\n");
-
-    // The three rooms the measurements are made in: load them with File > Load rooms
-    const auto rooms = ProRooms::defaults();
-
-    if (FILE* config = std::fopen ((proFolder + "/default_rooms.subguardrooms").c_str(), "w"))
-    {
-        const auto text = rooms.toText();
-        std::fwrite (text.data(), 1, text.size(), config);
-        std::fclose (config);
-    }
-
-    std::array<RoomPaths, ProRooms::count> paths;
-    std::vector<double> pathsGrid;
-    PlaybackSimulator simulator;
-
-    for (const auto& scene : pro)
-    {
-        const auto frames = (size_t) ((scene.seconds + leadIn) * sampleRate);
-        std::vector<float> audio (frames * 6, 0.0f);
-        auto generate = scene.make();
-
-        for (size_t i = (size_t) (leadIn * sampleRate); i < frames; ++i)
-        {
-            const auto f = generate ((double) i / sampleRate - leadIn);
-            audio[i * 6] = (float) f.l;
-            audio[i * 6 + 1] = (float) f.r;
-            audio[i * 6 + 2] = (float) f.c;
-            audio[i * 6 + 3] = (float) f.lfe;
-        }
-
-        writeWav (proFolder + "/" + scene.file + ".wav", audio);
-        const auto a = finalAnalysis (audio);
-        const auto t = simulator.compute (a, PlaybackSimulator::Level::strong);
-
-        if (a.grid != pathsGrid)
-        {
-            for (int k = 0; k < ProRooms::count; ++k)
-                paths[(size_t) k] = ProRoomModel::prepare (rooms.rooms[(size_t) k], a.grid);
-
-            pathsGrid = a.grid;
-        }
-
-        std::fprintf (proReadme, "%s.wav\n  %s\n  Look for: %s\n  Measured:\n", scene.file.c_str(), scene.title.c_str(), scene.lookFor.c_str());
-        std::printf ("%s\n", scene.file.c_str());
-
-        for (int k = 0; k < ProRooms::count; ++k)
-        {
-            const auto res = RoomSimulator::rate (paths[(size_t) k], a, t, simulator.tuning, PlaybackSimulator::Level::strong, 10.0);
-            const auto text = describe (res);
-            std::fprintf (proReadme, "    room %d, %s:\n%s", k + 1, rooms.rooms[(size_t) k].name.c_str(), text.c_str());
-
-            if (k == 1)
-                std::printf ("%s", text.c_str());
-        }
-
-        std::fprintf (proReadme, "\n");
-    }
-
-    std::fclose (proReadme);
-    std::printf ("\n%zu Room Sim Pro files and README.txt written to %s\n", pro.size(), proFolder.c_str());
     return 0;
 }

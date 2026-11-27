@@ -7,7 +7,6 @@
 #include "AudioInput.h"
 #include "ChannelFormats.h"
 #include "Widgets.h"
-#include "RoomProView.h"
 #include "TestView.h"
 #include "LogView.h"
 #include "StageView.h"
@@ -85,16 +84,8 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    bool keyPressed (const juce::KeyPress&) override;
-
     /** Set by the window: switch the language and rebuild the content in it. */
     std::function<void()> onLanguageToggle;
-
-    /** Room Sim Pro is set aside for now: its code stays, its tab, menus and keys are hidden. */
-    static constexpr bool roomProEnabled = false;
-
-    /** Room Sim Pro, for the File and Edit menus of the window. */
-    RoomProView& roomPro()                      { return proView; }
 
     /** The event log, for the File menu. */
     void exportLogCsv();
@@ -158,16 +149,13 @@ private:
     RoomSimResult roomResult;
     juce::TextButton roomButton { tr ("Room Sim") };
     bool roomMode = false;
-    RoomProView proView;
-    juce::TextButton proButton { tr ("Room Sim Pro") };
-    bool proMode = false;
     TestView testView;
     juce::TextButton testButton { tr ("Test") };
     bool testMode = false;
     LogView logView;
     juce::TextButton logButton { tr ("Log") };
     bool logMode = false;
-    void showMode (int mode);       // 0 the analyzer, 1 Room Sim, 2 Room Sim Pro, 3 Test, 4 Log, 5 Stage
+    void showMode (int mode);       // 0 the analyzer, 1 Room Sim, 3 Test, 4 Log, 5 Stage
 
     // Stage: the subwoofer / screen alignment of the room, measured with a microphone
     StageView stageView;
@@ -251,7 +239,6 @@ private:
                    dLevelRed { tr ("Level dependence, red at:"), 0.5, 12, 0.1, 3 },
                    dWorstWeight { tr ("Worst seats, weight:"), 0, 1, 0.01, 0.25 },
                    dWorstShare { tr ("Worst seats, share:"), 0.02, 0.5, 0.01, 0.10 },
-                   dCoverage { tr ("Coverage (Pro), weight:"), 0, 1, 0.05, 0.5 },
                    dDips { tr ("Dips against peaks, allowance:"), 0, 1, 0.05, 1.0 };
     std::array<juce::Label, 5> devSections;
     LoudnessTable devLoudness;          // what the listening level makes of the bass playing now

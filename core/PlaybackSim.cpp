@@ -20,15 +20,6 @@ namespace
 
     int thirdOf (double hz)  { return PlaybackSimulator::bassThirdOf (hz); }
 
-    std::array<double, Loudness532::numThirdOctaves> bassThirdLevels (const double* p, const double* w, double seconds, double listening, double shift)
-    {
-        return PlaybackSimulator::bassThirdLevels (p, w, seconds, listening, shift);
-    }
-
-    double zwickerRating (double sone, double reference, double up, double down, double& ratio)
-    {
-        return PlaybackSimulator::zwickerRating (sone, reference, up, down, ratio);
-    }
 
     constexpr double silencePower = 1e-19;      // mean per-bin power under which there is no bass at all
     constexpr int numBands = ChainResult::numBands;

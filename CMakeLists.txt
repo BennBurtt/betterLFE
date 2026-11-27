@@ -14,7 +14,7 @@ endif()
 
 # ----------------------------------------------------------------- engine
 # Portable analysis engine, no dependencies.
-add_library(subguard_core STATIC core/LfeEngine.cpp core/TransientDetector.cpp core/PlaybackSim.cpp core/Loudness532.cpp core/AnalysisRunner.cpp core/RoomSim.cpp core/RoomPro.cpp core/TestSignals.cpp core/Timecode.cpp core/EventLog.cpp core/OfflineAnalysis.cpp core/DeliverableChecks.cpp core/StageAlignment.cpp)
+add_library(subguard_core STATIC core/LfeEngine.cpp core/TransientDetector.cpp core/PlaybackSim.cpp core/Loudness532.cpp core/AnalysisRunner.cpp core/RoomSim.cpp core/TestSignals.cpp core/Timecode.cpp core/EventLog.cpp core/OfflineAnalysis.cpp core/DeliverableChecks.cpp core/StageAlignment.cpp)
 target_include_directories(subguard_core PUBLIC core)
 find_package(Threads REQUIRED)
 target_link_libraries(subguard_core PUBLIC Threads::Threads)
@@ -64,7 +64,6 @@ if(SUBGUARD_BUILD_APP)
         app/Main.cpp
         app/MainComponent.cpp
         app/Widgets.cpp
-        app/RoomProView.cpp
         app/TestView.cpp
         app/LogView.cpp
         app/StageView.cpp

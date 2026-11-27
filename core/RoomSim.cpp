@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
-#include <limits>
 
 namespace subguard
 {
@@ -352,44 +351,6 @@ double RoomSimulator::dipAllowanceDb (double hz)
     return points[std::size (points) - 1][1];
 }
 
-namespace
-{
-    double interpolatedSeconds (const double (*points)[2], size_t count, double hz)
-    {
-        if (hz <= points[0][0])
-            return points[0][1];
-
-        for (size_t i = 1; i < count; ++i)
-            if (hz <= points[i][0])
-            {
-                const double t = std::log (hz / points[i - 1][0]) / std::log (points[i][0] / points[i - 1][0]);
-                return points[i - 1][1] + t * (points[i][1] - points[i - 1][1]);
-            }
-
-        return points[count - 1][1];
-    }
-}
-
-double RoomSimulator::modalDecayThreshold (double hz)
-{
-    // Fazenda, Stephenson & Goldberg (JASA 2015): shortest audible decay of a
-    // mode (60 dB), single decaying tones at 85 dB: 0.9 s at 32 Hz, 0.3 s at
-    // 63 Hz, 0.27 at 100, 0.18 at 150, 0.17 at 200 Hz. Under it, inaudible.
-    static const double points[][2] = { { 32.0, 0.9 }, { 63.0, 0.3 }, { 100.0, 0.27 }, { 150.0, 0.18 }, { 200.0, 0.17 } };
-    return interpolatedSeconds (points, std::size (points), hz);
-}
-
-double RoomSimulator::musicDecayThreshold (double hz)
-{
-    // The same with music in a modal room: 0.51 s at 63 Hz, 0.30 s at 125 Hz,
-    // 0.12 s at 250 Hz; above it, modal effects are audible on music. Not
-    // measured under 63 Hz: there it is at least the single-tone threshold
-    // (music masks more), and at least the 63 Hz value.
-    static const double points[][2] = { { 63.0, 0.51 }, { 125.0, 0.30 }, { 250.0, 0.12 } };
-    const double music = interpolatedSeconds (points, std::size (points), hz);
-    return hz < 63.0 ? std::max (music, modalDecayThreshold (hz)) : music;
-}
-
 RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const Translation& t, const PlaybackSimulator::Tuning& tuning,
                                 PlaybackSimulator::Level level, double lfeGainDb)
 {
@@ -413,7 +374,7 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
         return -1;
     };
 
-    if (m.cLC.size() != a.grid.size() || room.p.size() != (size_t) (room.seats + room.probes + room.gridPoints) * points.size())
+    if (m.cLC.size() != a.grid.size() || room.p.size() != (size_t) room.seats * points.size())
         return r;
 
     // The mix's cross-spectral matrix (L, C, R, LFE) at each band point, the
@@ -464,50 +425,26 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
     RoomPaths::ChannelMatrix flat;
     flat.fill (cd (1.0, 0.0));
 
-    // The mix as approved, per band: as heard (all crosses), with the LFE added in
-    // power (no cross between the LFE and L C R), and its two parts on their own
-    // (L C R with their own crosses, the LFE)
-    double approved[numBands] = {}, approvedPower[numBands] = {}, approvedLcr[numBands] = {}, approvedLfe[numBands] = {};
+    // The mix as approved, per band: as heard (all crosses), and with the LFE
+    // added in power (no cross between the LFE and L C R)
+    double approved[numBands] = {}, approvedPower[numBands] = {};
 
     // Zwicker model (ISO 532-1): the same in third-octave bands, 25 to 125 Hz
     constexpr int numThirds = PlaybackSimulator::numBassThirds;
     double approvedThird[numThirds] = {}, approvedPowerThird[numThirds] = {}, thirdWeight[numThirds] = {};
-    constexpr int numLayers = RoomResult::numLayers;
-    double approvedLayer[numLayers] = {}, approvedLayerPower[numLayers] = {}, approvedLcrLayer[numLayers] = {}, approvedLfeLayer[numLayers] = {};
-
-    const auto layerOf = [] (double hz)
-    {
-        for (int l = 0; l < numLayers; ++l)
-            if (hz >= RoomResult::layerEdgesHz[l] && hz < RoomResult::layerEdgesHz[l + 1])
-                return l;
-
-        return -1;
-    };
 
     for (size_t i = 0; i < points.size(); ++i)
     {
-        const auto g = (size_t) points[i];
-        const int b = bandOf (a.grid[g]);
-        const int layer = layerOf (a.grid[g]);
-        const double hz = a.grid[g];
-        const double lcr = played (flat, mix[i], true), lfe = mix[i][15].real();
-        const double all = std::max (0.0, played (flat, mix[i], false));
-
-        if (layer >= 0)
-        {
-            approvedLayerPower[layer] += hz * (lcr + lfe);
-            approvedLayer[layer] += hz * all;
-            approvedLcrLayer[layer] += hz * lcr;
-            approvedLfeLayer[layer] += hz * lfe;
-        }
+        const double hz = a.grid[(size_t) points[i]];
+        const int b = bandOf (hz);
 
         if (b < 0)
             continue;
 
+        const double lcr = played (flat, mix[i], true), lfe = mix[i][15].real();
+        const double all = std::max (0.0, played (flat, mix[i], false));
         approvedPower[b] += hz * (lcr + lfe);
         approved[b] += hz * all;
-        approvedLcr[b] += hz * lcr;
-        approvedLfe[b] += hz * lfe;
 
         if (const int k = PlaybackSimulator::bassThirdOf (hz); k >= 0)
         {
@@ -517,13 +454,10 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
         }
     }
 
-    double approvedTotal = 0.0, approvedPowerTotal = 0.0;
+    double approvedPowerTotal = 0.0;
 
-    for (int b = 0; b < numBands; ++b)
-    {
-        approvedTotal += approved[b];
-        approvedPowerTotal += approvedPower[b];
-    }
+    for (double v : approvedPower)
+        approvedPowerTotal += v;
 
     // Sound pressure level at a seat of a band whose power (same units as approved[b]) is `power`
     const auto splAt = [&] (int b, double power)
@@ -545,99 +479,10 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
 
     r.seatChangeDb.assign ((size_t) room.seats, 0.0);
     r.seatPenalty.assign ((size_t) room.seats, 0.0);
-    r.probeChangeDb.assign ((size_t) room.probes, 0.0);
-    r.probePenalty.assign ((size_t) room.probes, 0.0);
-    const double nothing = std::numeric_limits<double>::quiet_NaN();
-    constexpr int numParts = RoomResult::numParts, numCauses = RoomResult::numCauses, numRatings = RoomResult::numRatings;
 
-    for (auto& v : r.seatLayerDb)   v.assign ((size_t) room.seats, nothing);
-    for (auto& v : r.gridLayerDb)   v.assign ((size_t) room.gridPoints, nothing);
-
-    for (auto& cause : r.seatCauseLayerDb)      for (auto& v : cause) v.assign ((size_t) room.seats, nothing);
-    for (auto& cause : r.gridCauseLayerDb)      for (auto& v : cause) v.assign ((size_t) room.gridPoints, nothing);
-    for (auto& v : r.seatCauseDb)               v.assign ((size_t) room.seats, nothing);
-    for (auto& v : r.seatPartDb)                v.assign ((size_t) room.seats, nothing);
-    for (auto& v : r.seatPhon)                  v.assign ((size_t) room.seats, 0.0);
-    for (auto& part : r.seatLayerPhon)          for (auto& v : part) v.assign ((size_t) room.seats, 0.0);
-    for (auto& part : r.gridLayerPhon)          for (auto& v : part) v.assign ((size_t) room.gridPoints, 0.0);
-    for (auto& v : r.seatRatingPenalty)         v.assign ((size_t) room.seats, 0.0);
-    for (auto& v : r.probeRatingPenalty)        v.assign ((size_t) room.probes, 0.0);
-    r.seatHeard.assign ((size_t) room.seats, 0.0);
-
-    for (auto* v : { &r.seatDecaySeconds, &r.seatDecayHz, &r.seatDecayRatio, &r.seatDecayAbsoluteRatio })
-        v->assign ((size_t) room.seats, nothing);
-
-    for (auto& v : r.seatLayerDecayRatio)   v.assign ((size_t) room.seats, nothing);
-    for (auto& v : r.gridLayerDecayRatio)   v.assign ((size_t) room.gridPoints, nothing);
-
-    r.seatBassDb.assign ((size_t) room.seats, 0.0);
-    r.seatLevelDb.clear();
-    r.seatHeardPhon.assign ((size_t) room.seats, 0.0);
-    r.seatFeltDb.assign ((size_t) room.seats, 0.0);
-
-    // Sound pressure level of any power in the same units (the grid being
-    // logarithmic, hz-weighted sums are proportional to the power over the band)
-    int levelBand = -1;
-
-    for (int b = 0; b < numBands; ++b)
-        if (approved[b] > 0.0 && (levelBand < 0 || approved[b] > approved[levelBand]))
-            levelBand = b;
-
-    const auto splOfPower = [&] (double power)
-    {
-        return levelBand < 0 ? -100.0 : t.bandSplDb[(size_t) levelBand] + 10.0 * std::log10 ((power + 1e-60) / (approved[levelBand] + 1e-60));
-    };
-
-    // Loudness level (ISO 226:2023), 0 under the threshold of hearing
-    const auto phonOf = [] (int b, double spl)
-    {
-        const double hz = PlaybackSimulator::bandCentreHz[b];
-        return spl <= PlaybackSimulator::hearingThresholdDb (hz) ? 0.0 : std::max (0.0, PlaybackSimulator::iso226Phon (hz, spl));
-    };
-
-    const auto layerOfBand = [&] (int b) { return layerOf (PlaybackSimulator::bandCentreHz[b]); };
-
-    // The infra of the mix: where it sits, and the threshold there (Moller & Pedersen 2004:
-    // 97 dB at 10 Hz, rising 11.9 dB per octave towards lower frequencies)
-    double infraThreshold = 97.0;
-    {
-        double centre = 0.0, weight = 0.0;
-
-        for (size_t i = 0; i < points.size(); ++i)
-        {
-            const double hz = a.grid[(size_t) points[i]];
-
-            if (hz < RoomResult::layerEdgesHz[1])
-            {
-                const double power = std::max (0.0, played (flat, mix[i], false));
-                centre += hz * power * std::log (hz);
-                weight += hz * power;
-            }
-        }
-
-        const double hz = weight > 0.0 ? std::exp (centre / weight) : 14.0;
-        infraThreshold = 97.0 - 11.9 * std::log2 (hz / 10.0);
-    }
-
-    const auto infraSensation = [&] (double power) { return std::max (0.0, splOfPower (power) - infraThreshold); };
-
-    // Each seat (then the extra points, then the floor grid). The power heard is
-    // split in three exact parts (sum over a, b of P_ab x S_ab):
-    //   L C R: the three channels through every speaker that plays them, their
-    //          crosses with each other included;
-    //   LFE:   the LFE through every speaker that plays it;
-    //   the cross between the LFE and L C R: 2 Re sum_c P_c,LFE S_c,LFE, zero
-    //          when the mix's LFE shares nothing with L C R.
-    // With every speaker alone added in power (A; at the stage, one speaker per
-    // channel: A0 = sum_a S_aa), the level against the approved mix T / T0 is
-    // cut in three causes whose product is exactly T / T0:
-    //   room     = A / A0
-    //   speakers = [(LCR + LFE) / A] / [(LCR0 + LFE0) / A0]
-    //   mix      = [T / (LCR + LFE)] / [T0 / (LCR0 + LFE0)]
-    // "Nothing in the mix": under a millionth of its bass, infra included (a mix
-    // of infra alone has only the window's leakage between 20 and 120 Hz)
-    const double partFloor = 1e-6 * (std::max (approvedPowerTotal, approvedLayerPower[0]) + 1e-60);
-    double gatedApproved = 0.0, gatedApprovedPower = 0.0;      // the bands that hold something
+    // The bands that hold something of the mix (under a millionth of its bass: nothing)
+    const double partFloor = 1e-6 * (approvedPowerTotal + 1e-60);
+    double gatedApproved = 0.0, gatedApprovedPower = 0.0;
 
     for (int b = 0; b < numBands; ++b)
         if (approvedPower[b] > partFloor)
@@ -645,183 +490,31 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
             gatedApproved += approved[b];
             gatedApprovedPower += approvedPower[b];
         }
-    const bool hasAlone = room.pAlone.size() == room.p.size();
 
-    double approvedAlone[numBands] = {}, approvedAloneLayer[numLayers] = {};
-
-    for (size_t i = 0; i < points.size(); ++i)
+    // Zwicker model: the tolerance as a loudness margin is worked out seat by seat, below
+    for (int seat = 0; seat < room.seats; ++seat)
     {
-        const auto g = (size_t) points[i];
-        const double hz = a.grid[g], alone = mix[i][0].real() + mix[i][5].real() + mix[i][10].real() + mix[i][15].real();
-        const int b = bandOf (hz), layer = layerOf (hz);
-
-        if (layer >= 0)     approvedAloneLayer[layer] += hz * alone;
-        if (b >= 0)         approvedAlone[b] += hz * alone;
-    }
-
-    // The mix as approved on the loudness scale, and how likely it is heard at all, layer by layer
-    {
-        const double* parts[numParts] = { approved, approvedLcr, approvedLfe };
-        const double* layerParts[numParts] = { approvedLayer, approvedLcrLayer, approvedLfeLayer };
-
-        for (int part = 0; part < numParts; ++part)
-        {
-            for (int b = 0; b < numBands; ++b)
-            {
-                if (parts[part][b] <= partFloor)
-                    continue;
-
-                const double phon = phonOf (b, splAt (b, parts[part][b]));
-                r.approvedPhon[(size_t) part] = std::max (r.approvedPhon[(size_t) part], phon);
-
-                if (layerOfBand (b) >= 0)
-                    r.approvedLayerPhon[(size_t) part][(size_t) layerOfBand (b)] = std::max (r.approvedLayerPhon[(size_t) part][(size_t) layerOfBand (b)], phon);
-            }
-
-            if (layerParts[part][0] > partFloor)
-                r.approvedLayerPhon[(size_t) part][0] = infraSensation (layerParts[part][0]);
-        }
-
-        for (int b = 0; b < numBands; ++b)
-            if (approved[b] > partFloor && layerOfBand (b) >= 0)
-                r.layerHeard[(size_t) layerOfBand (b)] = std::max (r.layerHeard[(size_t) layerOfBand (b)], audible (b, t.bandSplDb[(size_t) b]));
-
-        if (room.lcrReference && approvedLayer[0] > partFloor)
-            r.layerHeard[0] = tuning.audibility ? 0.5 * std::erfc (-((splOfPower (approvedLayer[0]) - infraThreshold)
-                                                                      / std::max (tuning.thresholdSpreadDb, 0.1)) / std::sqrt (2.0))
-                                                : 1.0;
-    }
-
-    const auto causesOf = [] (double heard, double lcrLfe, double alone, double approvedHeard, double approvedLcrLfe, double approvedAloneHere,
-                              double* out)
-    {
-        out[RoomResult::roomCause] = limitedDb ((alone / (approvedAloneHere + 1e-60)));
-        out[RoomResult::speakersCause] = limitedDb ((lcrLfe / (alone + 1e-60)) / (approvedLcrLfe / (approvedAloneHere + 1e-60) + 1e-30));
-        out[RoomResult::mixCause] = limitedDb ((heard / (lcrLfe + 1e-60)) / (approvedHeard / (approvedLcrLfe + 1e-60) + 1e-30));
-    };
-
-    // How long the bass rings at a point, band by band (0: infra, then the rating bands):
-    // the modes' decay weighted by their energy there, L C R and LFE speakers in the
-    // mix's proportions; only where the mix has bass that is heard
-    constexpr int numDecayBands = RoomPaths::numDecayBands;
-    const bool hasDecay = room.decay.size() == (size_t) (room.seats + room.probes + room.gridPoints);
-    double decayHz[numDecayBands] = { 14.0 }, lcrShare[numDecayBands] = {}, lfeShare[numDecayBands] = {};
-    bool decayCounts[numDecayBands] = {};
-
-    for (int b = 0; b < numBands; ++b)
-        decayHz[b + 1] = PlaybackSimulator::bandCentreHz[b];
-
-    {
-        const double lcrParts[numDecayBands] = { approvedLcrLayer[0], approvedLcr[0], approvedLcr[1], approvedLcr[2], approvedLcr[3] };
-        const double lfeParts[numDecayBands] = { approvedLfeLayer[0], approvedLfe[0], approvedLfe[1], approvedLfe[2], approvedLfe[3] };
-
-        for (int d = 0; d < numDecayBands; ++d)
-        {
-            const double total = lcrParts[d] + lfeParts[d];
-            lcrShare[d] = total > 0.0 ? lcrParts[d] / total : 0.0;
-            lfeShare[d] = total > 0.0 ? lfeParts[d] / total : 0.0;
-            const bool inMix = (d == 0 ? approvedLayerPower[0] : approvedPower[d - 1]) > partFloor;
-            const double heard = d == 0 ? r.layerHeard[0] : audible (d - 1, t.bandSplDb[(size_t) (d - 1)]);
-            decayCounts[d] = hasDecay && inMix && heard > 0.5;
-        }
-    }
-
-    const auto decayOf = [&] (int point, int d)
-    {
-        const auto& x = room.decay[(size_t) point];
-        const double weight = lcrShare[d] * x.lcrWeight[(size_t) d] + lfeShare[d] * x.lfeWeight[(size_t) d];
-        return weight > 0.0 ? (lcrShare[d] * x.lcrSum[(size_t) d] + lfeShare[d] * x.lfeSum[(size_t) d]) / weight : nothing;
-    };
-
-    const int layerOfDecay[numDecayBands] = { 0, 1, 1, 2, 2 };
-
-    // Zwicker model: the loudness of the approved mix (for the coverage), and the tolerance in doublings
-    double coverageUp = 0.0, coverageDown = 0.0, approvedSone = 0.0;
-
-    if (tuning.zwicker)
-        approvedSone = PlaybackSimulator::zwickerReference (approvedThird, thirdWeight, a.windowSeconds, tuning.listeningLevelDbC,
-                                                            toleranceDb, coverageUp, coverageDown);
-
-    for (int seat = 0; seat < room.seats + room.probes + room.gridPoints; ++seat)
-    {
-        // How long it rings here: each band against the music threshold, the worst one per layer and overall
-        double decayRatio[numLayers] = { nothing, nothing, nothing };
-        double worstRatio = nothing, worstAbsolute = nothing, worstSeconds = nothing, worstHz = nothing;
-
-        for (int d = 0; d < numDecayBands; ++d)
-        {
-            if (! decayCounts[d])
-                continue;
-
-            const double seconds = decayOf (seat, d);
-
-            if (std::isnan (seconds))
-                continue;
-
-            const double ratio = seconds / musicDecayThreshold (decayHz[d]);
-            const int l = layerOfDecay[d];
-
-            if (std::isnan (decayRatio[l]) || ratio > decayRatio[l])
-                decayRatio[l] = ratio;
-
-            if (std::isnan (worstRatio) || ratio > worstRatio)
-            {
-                worstRatio = ratio;
-                worstAbsolute = seconds / modalDecayThreshold (decayHz[d]);
-                worstSeconds = seconds;
-                worstHz = decayHz[d];
-            }
-        }
-
-        double actual[numBands] = {}, inPower[numBands] = {}, lcrBand[numBands] = {}, lfeBand[numBands] = {}, aloneBand[numBands] = {};
+        // What the interaction between the LFE and L C R does at this seat:
+        //   mix = [T / (LCR + LFE)] / [T0 / (LCR0 + LFE0)]
+        // T the power heard, LCR + LFE the same with the LFE added in power; 0 the stage
+        double actual[numBands] = {}, inPower[numBands] = {};
         double actualThird[numThirds] = {}, inPowerThird[numThirds] = {};
-        double actualLayer[numLayers] = {}, inPowerLayer[numLayers] = {}, lcrLayer[numLayers] = {}, lfeLayer[numLayers] = {};
-        double aloneLayer[numLayers] = {}, felt = 0.0;
 
         for (size_t i = 0; i < points.size(); ++i)
         {
-            const auto g = (size_t) points[i];
-            const int b = bandOf (a.grid[g]);
-            const int layer = layerOf (a.grid[g]);
-
-            if (b < 0 && layer < 0)
-                continue;
-
-            const double hz = a.grid[g];
-            const size_t at = (size_t) seat * points.size() + i;
-            const auto& paths = room.p[at];
-            const auto& x = mix[i];
-            const double lcr = played (paths, x, true);
-            const double lfe = paths[15].real() * x[15].real();
-            const double here = std::max (0.0, played (paths, x, false));
-            double alone = lcr + lfe;
-
-            if (hasAlone)
-            {
-                const auto& q = room.pAlone[at];
-                alone = std::max (0.0, played (q, x, true) + q[15].real() * x[15].real());
-            }
-
-            if (layer >= 0)
-            {
-                inPowerLayer[layer] += hz * (lcr + lfe);
-                actualLayer[layer] += hz * here;
-                lcrLayer[layer] += hz * lcr;
-                lfeLayer[layer] += hz * lfe;
-                aloneLayer[layer] += hz * alone;
-            }
-
-            if (hz < 40.0)
-                felt += hz * here;
+            const double hz = a.grid[(size_t) points[i]];
+            const int b = bandOf (hz);
 
             if (b < 0)
                 continue;
 
+            const auto& paths = room.p[(size_t) seat * points.size() + i];
+            const auto& x = mix[i];
+            const double lcr = played (paths, x, true);
+            const double lfe = paths[15].real() * x[15].real();
+            const double here = std::max (0.0, played (paths, x, false));
             inPower[b] += hz * (lcr + lfe);
             actual[b] += hz * here;
-            lcrBand[b] += hz * lcr;
-            lfeBand[b] += hz * lfe;
-            aloneBand[b] += hz * alone;
 
             if (const int k = PlaybackSimulator::bassThirdOf (hz); k >= 0)
             {
@@ -830,91 +523,8 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
             }
         }
 
-        // Each layer: the three causes (the mix one is the interference shown before), and the loudness of each part
-        double causeDb[numCauses][numLayers], layerPhon[numParts][numLayers] = {};
-
-        for (int l = 0; l < numLayers; ++l)
-        {
-            const bool inMix = approvedLayerPower[l] > partFloor && inPowerLayer[l] > 0.0 && aloneLayer[l] > 0.0;
-            double c[numCauses] = { nothing, nothing, nothing };
-
-            if (inMix)
-                causesOf (actualLayer[l], inPowerLayer[l], aloneLayer[l], approvedLayer[l], approvedLayerPower[l], approvedAloneLayer[l], c);
-
-            for (int k = 0; k < numCauses; ++k)
-                causeDb[k][l] = c[k];
-        }
-
-        {
-            const double* parts[numParts] = { actual, lcrBand, lfeBand };
-            const double* approvedParts[numParts] = { approved, approvedLcr, approvedLfe };
-            const double* layerParts[numParts] = { actualLayer, lcrLayer, lfeLayer };
-            const double* approvedLayerParts[numParts] = { approvedLayer, approvedLcrLayer, approvedLfeLayer };
-
-            for (int part = 0; part < numParts; ++part)
-            {
-                for (int b = 0; b < numBands; ++b)
-                    if (approvedParts[part][b] > partFloor && layerOfBand (b) >= 0)
-                        layerPhon[part][layerOfBand (b)] = std::max (layerPhon[part][layerOfBand (b)], phonOf (b, splAt (b, std::max (0.0, parts[part][b]))));
-
-                if (approvedLayerParts[part][0] > partFloor)
-                    layerPhon[part][0] = infraSensation (std::max (0.0, layerParts[part][0]));
-            }
-        }
-
-        if (seat >= room.seats + room.probes)
-        {
-            const auto k = (size_t) (seat - room.seats - room.probes);
-
-            for (int l = 0; l < numLayers; ++l)
-            {
-                r.gridLayerDecayRatio[(size_t) l][k] = decayRatio[l];
-                r.gridLayerDb[(size_t) l][k] = causeDb[RoomResult::mixCause][l];
-
-                for (int c = 0; c < numCauses; ++c)
-                    r.gridCauseLayerDb[(size_t) c][(size_t) l][k] = causeDb[c][l];
-
-                for (int part = 0; part < numParts; ++part)
-                    r.gridLayerPhon[(size_t) part][(size_t) l][k] = layerPhon[part][l];
-            }
-
-            continue;
-        }
-
-        // Room Sim Pro: the infra (under 20 Hz) is rated too, with the threshold
-        // proposed by Moller & Pedersen (2004) below 20 Hz. The dB that double the
-        // loudness are taken from ISO 226 at 20 Hz, the lowest standardised: infra
-        // is more compressed still, so this counts an infra change at least as
-        // much as one at 20 Hz.
-        double infraWeight = 0.0, infraHeard = 0.0, infraRated[numRatings] = {};
-
-        if (room.lcrReference && approvedLayerPower[0] > partFloor && inPowerLayer[0] > 0.0 && aloneLayer[0] > 0.0)
-        {
-            const double approvedHere = inPowerLayer[0] * approvedLayer[0] / approvedLayerPower[0];
-            const double spl = splOfPower (std::max (approvedHere, actualLayer[0]));
-            infraHeard = tuning.audibility ? 0.5 * std::erfc (-((spl - infraThreshold) / std::max (tuning.thresholdSpreadDb, 0.1)) / std::sqrt (2.0)) : 1.0;
-
-            const double doubling = PlaybackSimulator::loudnessDoublingDb (20.0, 20.0);
-            const double allowed = std::min (toleranceDb, doubling - 0.5);
-            const double dipShift = std::clamp (tuning.dipAllowance, 0.0, 1.0) * dipAllowanceDb (15.0);
-            const auto rateDb = [&] (double db)
-            {
-                const double size = db < 0.0 ? std::max (0.0, -db - dipShift) : db;    // a dip counts as a smaller change
-                return std::clamp ((size - allowed) / (doubling - allowed), 0.0, 1.0);
-            };
-            infraRated[RoomResult::coverageRating] = rateDb (limitedDb (actualLayer[0] / (approvedLayer[0] + 1e-60)));
-            infraRated[RoomResult::speakersRating] = rateDb (causeDb[RoomResult::speakersCause][0]);
-            infraRated[RoomResult::mixRating] = rateDb (causeDb[RoomResult::mixCause][0]);
-            infraWeight = approvedHere * infraHeard;
-        }
-
-        // Each band, against the approved mix: the whole level (coverage), the
-        // interference between speakers and the one the mix makes; all judged the
-        // same way, audibility and loudness at the level the bass has at this
-        // seat, room peaks and dips included.
-        double weights[numBands] = {}, rated[numRatings][numBands] = {}, weightTotal = 0.0, heardAtAll = 0.0;
-        double totalActual = 0.0, totalPower = 0.0, totalLcr = 0.0, totalLfe = 0.0, totalAlone = 0.0;
-        double approvedLcrTotal = 0.0, approvedLfeTotal = 0.0, approvedAloneTotal = 0.0;
+        // Each band against the approved mix, judged at the level the bass has at this seat
+        double weightTotal = 0.0, penalty = 0.0, heardAtAll = 0.0, totalActual = 0.0, totalPower = 0.0;
 
         for (int b = 0; b < numBands; ++b)
         {
@@ -923,56 +533,34 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
 
             totalActual += actual[b];
             totalPower += inPower[b];
-            totalLcr += lcrBand[b];
-            totalLfe += lfeBand[b];
-            totalAlone += aloneBand[b];
-            approvedLcrTotal += approvedLcr[b];
-            approvedLfeTotal += approvedLfe[b];
-            approvedAloneTotal += approvedAlone[b];
 
-            if (inPower[b] <= 0.0 || approvedPower[b] <= 0.0 || aloneBand[b] <= 0.0)
+            if (inPower[b] <= 0.0 || approvedPower[b] <= 0.0)
                 continue;
 
-            double c[numCauses];
-            causesOf (actual[b], inPower[b], aloneBand[b], approved[b], approvedPower[b], approvedAlone[b], c);
-            const double approvedHere = inPower[b] * approved[b] / approvedPower[b];     // this seat, with the approved mix's interference
+            const double change = limitedDb ((actual[b] / (inPower[b] + 1e-60)) / (approved[b] / (approvedPower[b] + 1e-60) + 1e-30));
+            const double approvedHere = inPower[b] * approved[b] / approvedPower[b];     // this seat, with the approved mix's interaction
             const double spl = splAt (b, std::max (approvedHere, actual[b]));
             const double heard = audible (b, spl);
             const double doubling = doublingAt (b, spl);
             const double allowed = std::min (toleranceDb, doubling - 0.5);
+
             // A dip is heard less than a peak of the same size: it counts as a change smaller by the
             // published difference between their detection thresholds at this frequency
             const double dipShift = std::clamp (tuning.dipAllowance, 0.0, 1.0) * dipAllowanceDb (PlaybackSimulator::bandCentreHz[b]);
-            const auto rateDb = [&] (double db)
-            {
-                const double size = db < 0.0 ? std::max (0.0, -db - dipShift) : db;
-                return std::clamp ((size - allowed) / (doubling - allowed), 0.0, 1.0);
-            };
+            const double size = change < 0.0 ? std::max (0.0, -change - dipShift) : change;
+            const double rated = std::clamp ((size - allowed) / (doubling - allowed), 0.0, 1.0);
 
-            rated[RoomResult::coverageRating][b] = rateDb (limitedDb (actual[b] / (approved[b] + 1e-60)));
-            rated[RoomResult::speakersRating][b] = rateDb (c[RoomResult::speakersCause]);
-            rated[RoomResult::mixRating][b] = rateDb (c[RoomResult::mixCause]);
-            weights[b] = approvedHere * heard;
-            weightTotal += weights[b];
+            const double weight = approvedHere * heard;
+            penalty += weight * rated;
+            weightTotal += weight;
             heardAtAll = std::max (heardAtAll, heard);
         }
 
-        double penalties[numRatings] = {};
-        weightTotal += infraWeight;
-        heardAtAll = std::max (heardAtAll, infraHeard);
+        penalty = weightTotal > 0.0 ? penalty / weightTotal : 0.0;
 
-        for (int k = 0; k < numRatings; ++k)
-        {
-            for (int b = 0; b < numBands; ++b)
-                penalties[k] += weights[b] / (weightTotal + 1e-60) * rated[k][b];
-
-            penalties[k] = std::min (1.0, penalties[k] + infraWeight / (weightTotal + 1e-60) * infraRated[k]);
-        }
-
-        // Zwicker model (ISO 532-1): the bass from 25 Hz up rated as a whole on its loudness at this seat.
-        // Interference: the bass heard here against the same speakers' bass with the approved mix's
-        // interference; coverage: against the approved mix. The infra-bass (Room Sim Pro) keeps its rating.
-        if (tuning.zwicker && weightTotal - infraWeight > 0.0)
+        // Zwicker model (ISO 532-1): the bass from 25 Hz up rated as a whole on its loudness at this seat,
+        // against the same speakers' bass with the approved mix's interaction
+        if (tuning.zwicker && weightTotal > 0.0)
         {
             double approvedHereThird[numThirds] = {};
 
@@ -985,123 +573,18 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
                                                                                  tuning.listeningLevelDbC, toleranceDb, up, down);
             const double here = Loudness532::loudness (PlaybackSimulator::bassThirdLevels (actualThird, thirdWeight, a.windowSeconds,
                                                                                             tuning.listeningLevelDbC), true);
-            const double main = (weightTotal - infraWeight) / (weightTotal + 1e-60), infra = infraWeight / (weightTotal + 1e-60);
-            const double mixRated = PlaybackSimulator::zwickerRating (here, approvedHereSone, up, down, ratio);
-            const double coverageRated = PlaybackSimulator::zwickerRating (here, approvedSone, coverageUp, coverageDown, ratio);
-            penalties[RoomResult::mixRating] = std::min (1.0, main * mixRated + infra * infraRated[RoomResult::mixRating]);
-            penalties[RoomResult::coverageRating] = std::min (1.0, main * coverageRated + infra * infraRated[RoomResult::coverageRating]);
+            penalty = PlaybackSimulator::zwickerRating (here, approvedHereSone, up, down, ratio);
         }
 
-        // Room Sim: the interference only. Room Sim Pro: the interference and the coverage, as two risks
-        const double interference = penalties[RoomResult::mixRating], coverage = penalties[RoomResult::coverageRating];
-        const double penalty = room.lcrReference ? 1.0 - (1.0 - interference) * (1.0 - std::clamp (tuning.coverageWeight, 0.0, 1.0) * coverage)
-                                                 : interference;
-        const double seatPenalty = std::min (penalty, 1.0) * heardAtAll;
-        const double seatChange = totalPower > 0.0 && gatedApprovedPower > 0.0
-                                    ? limitedDb ((totalActual / totalPower) / (gatedApproved / gatedApprovedPower + 1e-30)) : 0.0;
-
-        if (seat < room.seats)
-        {
-            const auto k = (size_t) seat;
-            r.seatPenalty[k] = seatPenalty;
-            r.seatChangeDb[k] = seatChange;
-            r.seatHeard[k] = heardAtAll;
-            r.seatDecaySeconds[k] = worstSeconds;
-            r.seatDecayHz[k] = worstHz;
-            r.seatDecayRatio[k] = worstRatio;
-            r.seatDecayAbsoluteRatio[k] = worstAbsolute;
-            r.decayAudibleSeats += worstRatio >= 1.0 ? 1 : 0;
-
-            for (int l = 0; l < numLayers; ++l)
-                r.seatLayerDecayRatio[(size_t) l][k] = decayRatio[l];
-
-            for (int q = 0; q < numRatings; ++q)
-                r.seatRatingPenalty[(size_t) q][k] = penalties[q] * heardAtAll;
-
-            for (int l = 0; l < numLayers; ++l)
-            {
-                r.seatLayerDb[(size_t) l][k] = causeDb[RoomResult::mixCause][l];
-
-                for (int c = 0; c < numCauses; ++c)
-                    r.seatCauseLayerDb[(size_t) c][(size_t) l][k] = causeDb[c][l];
-
-                for (int part = 0; part < numParts; ++part)
-                    r.seatLayerPhon[(size_t) part][(size_t) l][k] = layerPhon[part][l];
-            }
-
-            if (totalPower > 0.0 && totalAlone > 0.0 && gatedApprovedPower > 0.0)
-            {
-                double c[numCauses];
-                causesOf (totalActual, totalPower, totalAlone, gatedApproved, gatedApprovedPower, approvedAloneTotal, c);
-
-                for (int q = 0; q < numCauses; ++q)
-                    r.seatCauseDb[(size_t) q][k] = c[q];
-            }
-
-            // What reaches this head: level, loudness of its loudest band (for each part), level under 40 Hz
-            const double* parts[numParts] = { actual, lcrBand, lfeBand };
-            const double* approvedParts[numParts] = { approved, approvedLcr, approvedLfe };
-
-            for (int part = 0; part < numParts; ++part)
-                for (int b = 0; b < numBands; ++b)
-                    if (approvedParts[part][b] > partFloor)
-                        r.seatPhon[(size_t) part][k] = std::max (r.seatPhon[(size_t) part][k], phonOf (b, splAt (b, std::max (0.0, parts[part][b]))));
-
-            double phon = -100.0;
-
-            for (int b = 0; b < numBands; ++b)
-                if (actual[b] > 0.0 && approved[b] > 0.0)
-                    phon = std::max (phon, PlaybackSimulator::iso226Phon (PlaybackSimulator::bandCentreHz[b], splAt (b, actual[b])));
-
-            r.seatBassDb[k] = splOfPower (totalActual);
-            r.seatLevelDb.push_back (gatedApproved > 0.0 ? limitedDb (totalActual / gatedApproved) : 0.0);
-            r.seatPartDb[RoomResult::allParts][k] = gatedApproved > 0.0 ? r.seatLevelDb.back() : nothing;
-            r.seatPartDb[RoomResult::lcrPart][k] = approvedLcrTotal > partFloor ? limitedDb (totalLcr / approvedLcrTotal) : nothing;
-            r.seatPartDb[RoomResult::lfePart][k] = approvedLfeTotal > partFloor ? limitedDb (totalLfe / approvedLfeTotal) : nothing;
-            r.seatHeardPhon[k] = phon;
-            r.seatFeltDb[k] = splOfPower (felt);
-        }
-        else
-        {
-            const auto k = (size_t) (seat - room.seats);
-            r.probePenalty[k] = seatPenalty;
-            r.probeChangeDb[k] = seatChange;
-
-            for (int q = 0; q < numRatings; ++q)
-                r.probeRatingPenalty[(size_t) q][k] = penalties[q] * heardAtAll;
-        }
+        r.seatPenalty[(size_t) seat] = std::min (penalty, 1.0) * heardAtAll;
+        r.seatChangeDb[(size_t) seat] = totalPower > 0.0 && gatedApprovedPower > 0.0
+                                          ? limitedDb ((totalActual / totalPower) / (gatedApproved / gatedApprovedPower + 1e-30)) : 0.0;
     }
 
-    if (r.seatChangeDb.empty())
-        return r;
-
-    // The score 10 % of the seats fall below, and the worst point found (extra points included)
-    const auto worstOf = [] (const std::vector<double>& seatPenalties, const std::vector<double>& probePenalties,
-                             double& p10, double& worstPoint, int& worstProbe)
-    {
-        auto sortedPenalties = seatPenalties;
-        std::sort (sortedPenalties.begin(), sortedPenalties.end(), std::greater<double>());
-        const size_t at = std::min (sortedPenalties.size() - 1, (size_t) std::floor (0.1 * (double) sortedPenalties.size()));
-        p10 = 100.0 * (1.0 - sortedPenalties[at]);
-        worstPoint = 100.0 * (1.0 - sortedPenalties.front());
-        worstProbe = -1;
-
-        for (size_t k = 0; k < probePenalties.size(); ++k)
-            if (100.0 * (1.0 - probePenalties[k]) < worstPoint)
-            {
-                worstPoint = 100.0 * (1.0 - probePenalties[k]);
-                worstProbe = (int) k;
-            }
-    };
-
-    worstOf (r.seatPenalty, r.probePenalty, r.p10Score, r.worstPointScore, r.worstProbe);
-
-    for (int q = 0; q < numRatings; ++q)
-    {
-        worstOf (r.seatRatingPenalty[(size_t) q], r.probeRatingPenalty[(size_t) q], r.ratingP10[(size_t) q],
-                 r.ratingWorstPointScore[(size_t) q], r.ratingWorstProbe[(size_t) q]);
-        r.ratingScore[(size_t) q] = roomScoreOf (r.seatRatingPenalty[(size_t) q], tuning);
-    }
+    // The score 10 % of the seats fall below, the seats sorted by change, the room score
+    auto sortedPenalties = r.seatPenalty;
+    std::sort (sortedPenalties.begin(), sortedPenalties.end(), std::greater<double>());
+    r.p10Score = 100.0 * (1.0 - sortedPenalties[std::min (sortedPenalties.size() - 1, (size_t) std::floor (0.1 * (double) sortedPenalties.size()))]);
 
     auto sorted = r.seatChangeDb;
     std::sort (sorted.begin(), sorted.end());

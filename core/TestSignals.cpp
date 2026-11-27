@@ -93,31 +93,6 @@ namespace
 
     //==========================================================================
 
-    /** A second-order low-pass or high-pass (Butterworth, bilinear), for band-limited test signals. */
-    struct TestFilter
-    {
-        double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-
-        static TestFilter make (double hz, bool high)
-        {
-            TestFilter f;
-            const double k = std::tan (pi * hz / sampleRate), q = std::sqrt (0.5), norm = 1.0 / (1.0 + k / q + k * k);
-            f.b0 = high ? norm : k * k * norm;
-            f.b1 = high ? -2.0 * norm : 2.0 * f.b0;
-            f.b2 = f.b0;
-            f.a1 = 2.0 * (k * k - 1.0) * norm;
-            f.a2 = (1.0 - k / q + k * k) * norm;
-            return f;
-        }
-
-        double process (double x)
-        {
-            const double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-            x2 = x1; x1 = x; y2 = y1; y1 = y;
-            return y;
-        }
-    };
-
     // French titles and what to look for, by file name
     const std::map<std::string, std::pair<std::string, std::string>>& frenchTexts()
     {
@@ -144,30 +119,6 @@ namespace
             { "20_music_kick_in_lfe_inverted", { "Même musique ; kick du LFE à l'heure, polarité inversée", "« Aligned, polarity inverted »." } },
             { "21_music_kick_not_in_lfe", { "Même musique ; le LFE ne porte que la basse", "Les attaques du mix sont comptées, aucune n'est dans le LFE." } },
             { "22_unlike_lfe_send_200ms_late", { "Kick au-dessus de 60 Hz au centre ; le LFE répond par un coup à 30 Hz, 200 ms plus tard", "« LFE attack late » vers 200 ms." } },
-
-            { "P01_bass_L_only", { "Du grave dans L seulement",
-              "Lentille 1, LCR : les têtes près de L sont les plus fortes. LFE : gris foncé. Lentille 2 : seule la cause Salle s'allume ; Enceintes et Mix restent gris (une enceinte seule, pas de LFE)." } },
-            { "P02_bass_C_only", { "Du grave dans C seulement", "Comme P01, autour de C." } },
-            { "P03_bass_R_only", { "Du grave dans R seulement", "Comme P01, en miroir : autour de R." } },
-            { "P04_bass_LR_same", { "Le même grave dans L et R (basse mono en centre fantôme)",
-              "Lentille 2, Enceintes : bleu. Dans le mix validé, L et R s'additionnent exactement ; dans la salle, ils arrivent à des instants différents. Mix : gris. C'est le lieu, pas le mix." } },
-            { "P05_bass_LR_unrelated", { "Deux graves différents dans L et R",
-              "Lentille 2, Enceintes : presque gris, contrairement à P04 : deux sons sans rapport ne peuvent pas interférer." } },
-            { "P06_lfe_only", { "Tout le grave dans le LFE, écran muet",
-              "Lentille 1, LFE : là où portent les caissons ; LCR : rien. Lentille 2, Enceintes : les deux caissons l'un contre l'autre. Mix : gris." } },
-            { "P07_C_and_lfe_unrelated", { "C et LFE aussi forts, sans rapport", "Lentille 2, Mix : tout gris. Un LFE qui ne partage rien avec C ne peut ni s'y ajouter ni l'annuler." } },
-            { "P08_lfe_copy_of_C", { "Le LFE est une copie de C, 6 dB plus bas",
-              "Lentille 2, Mix : bleu. Dans le mix validé, C et LFE s'additionnent exactement ; dans la salle, caissons et C arrivent à des instants différents. C'est ce que l'assistant mixage travaillera." } },
-            { "P09_lfe_copy_of_C_inverted", { "La même copie, polarité inversée",
-              "Lentille 2, Mix : rouge, l'inverse de P08. Dans le mix validé, le LFE inversé retire du grave à C ; dans la salle, il en retire moins." } },
-            { "P10_lfe_copy_of_C_5ms_late", { "La copie de C, 5 ms en retard",
-              "Dans le mix validé, 5 ms de retard annulent C vers 100 Hz. La salle défait en partie l'annulation : lentille 2, Mix rouge, et en lentille 1 des têtes plus fortes que le mix." } },
-            { "P11_inaudible_bass", { "C et LFE 60 dB plus bas (vers -86 dBFS)",
-              "Lentille 1 : toutes les têtes gris foncé, 0 phone, comme le mix. Lentille 2 : grise et plate, personne n'entend ce grave. Notes à 100." } },
-            { "P12_very_low_only", { "Du grave dans C, de 20 à 60 Hz", "Vue en couches : la couche du milieu (très grave) domine." } },
-            { "P13_low_only", { "Du grave dans C, de 60 à 120 Hz", "Vue en couches : seule la couche du haut (grave) bouge." } },
-            { "P14_infra_only", { "Une sinusoïde à 12 Hz dans le LFE, rien d'autre",
-              "Vue en couches : seule la couche du bas (infra) bouge, en dB au-dessus du seuil. Les têtes restent gris foncé : rien n'est entendu de 20 à 120 Hz." } },
         };
         return texts;
     }
@@ -186,7 +137,7 @@ const std::vector<TestScene>& TestSignals::all()
         const auto add = [&out] (std::string file, std::string title, std::string lookFor, double seconds,
                                  std::function<std::function<Frame (double)>()> make)
         {
-            out.push_back ({ std::move (file), std::move (title), std::move (lookFor), {}, {}, seconds, false, std::move (make) });
+            out.push_back ({ std::move (file), std::move (title), std::move (lookFor), {}, {}, seconds, std::move (make) });
         };
     
         add ("01_clean_mix", "Clean mix: screen channels carry the bass, LFE unrelated and 10 dB below them",
@@ -379,79 +330,6 @@ const std::vector<TestScene>& TestSignals::all()
                      return Frame { 0, 0, c, lfe };
                  };
              });
-    
-        // Room Sim Pro: one thing at a time
-        const auto addPro = [&out] (std::string file, std::string title, std::string lookFor, std::function<std::function<Frame (double)>()> make)
-        {
-            out.push_back ({ std::move (file), std::move (title), std::move (lookFor), {}, {}, 20.0, true, std::move (make) });
-        };
-    
-        // A delay line, for an LFE that copies the centre late
-        const auto delayed = [] (double seconds)
-        {
-            auto line = std::make_shared<std::vector<double>> ((size_t) std::max (1.0, seconds * sampleRate), 0.0);
-            auto pos = std::make_shared<size_t> (0);
-            return [line, pos] (double v)
-            {
-                const double out = (*line)[*pos];
-                (*line)[*pos] = v;
-                *pos = (*pos + 1) % line->size();
-                return out;
-            };
-        };
-    
-        addPro ("P01_bass_L_only", "Bass in L only (15-180 Hz noise), nothing else",
-                "Lens 1, L C R: the heads near the L speaker are the loudest. Lens 1, LFE: nothing (dark grey). "
-                "Lens 2, Mix: all grey (no LFE, so no LFE / L C R interference). Lens 2, Speakers: grey (one speaker alone).",
-                [bed] { auto l = bed (1); return [=] (double) { return Frame { l->next(), 0, 0, 0 }; }; });
-        addPro ("P02_bass_C_only", "Bass in C only", "As P01, the C speaker the loudest place. Compare with P01 and P03: the bass follows its speaker.",
-                [bed] { auto c = bed (2); return [=] (double) { return Frame { 0, 0, c->next(), 0 }; }; });
-        addPro ("P03_bass_R_only", "Bass in R only", "As P01, mirrored: the heads near R get the most.",
-                [bed] { auto r = bed (3); return [=] (double) { return Frame { 0, r->next(), 0, 0 }; }; });
-        addPro ("P04_bass_LR_same", "The same bass in L and R (a mono bass as a phantom centre)",
-                "Lens 2, Speakers: in the approved mix L and R add exactly in step; in the room they arrive at different times, "
-                "so they add less: the heads go blue. Mix: grey (no LFE). This is the venue, not the mix.",
-                [bed] { auto m = bed (5); return [=] (double) { const double v = m->next(); return Frame { 0.7 * v, 0.7 * v, 0, 0 }; }; });
-        addPro ("P05_bass_LR_unrelated", "Different bass in L and in R (two unrelated noises)",
-                "Lens 2, Speakers: grey, unlike P04: two unrelated signals cannot interfere. Lens 1 shows each side louder near its speaker.",
-                [bed] { auto l = bed (1), r = bed (3); return [=] (double) { return Frame { 0.7 * l->next(), 0.7 * r->next(), 0, 0 }; }; });
-        addPro ("P06_lfe_only", "All the bass in the LFE, the screen channels silent",
-                "Lens 1, LFE: where the subwoofers reach. Lens 1, L C R: nothing. Lens 2, Speakers: the two subwoofers against each other. Mix: grey.",
-                [bed] { auto x = bed (4); return [=] (double) { return Frame { 0, 0, 0, asHeard * x->next() }; }; });
-        addPro ("P07_C_and_lfe_unrelated", "C and LFE as loud, unrelated to each other",
-                "Lens 2, Mix: all grey: an LFE that shares nothing with C cannot add to it or cancel it. Lens 1: both parts lit.",
-                [bed] { auto c = bed (2), x = bed (4); return [=] (double) { return Frame { 0, 0, c->next(), asHeard * x->next() }; }; });
-        addPro ("P08_lfe_copy_of_C", "The LFE is a copy of C, 6 dB below it when heard",
-                "Lens 2, Mix: in the approved mix C and the LFE add exactly in step; in the room the subwoofers and C arrive at "
-                "different times, so they add less: the heads go blue (a loss caused by the mix). This is what the mixing assistant will work on.",
-                [bed] { auto c = bed (2); return [=] (double) { const double v = c->next(); return Frame { 0, 0, v, 0.5 * asHeard * v }; }; });
-        addPro ("P09_lfe_copy_of_C_inverted", "The LFE is a copy of C with its polarity flipped, 6 dB below it",
-                "Lens 2, Mix: in the approved mix the inverted LFE takes bass away from C; in the room it takes away less: "
-                "the heads go red (the room undoes part of the cancellation). The opposite of P08.",
-                [bed] { auto c = bed (2); return [=] (double) { const double v = c->next(); return Frame { 0, 0, v, -0.5 * asHeard * v }; }; });
-        addPro ("P10_lfe_copy_of_C_5ms_late", "The LFE is a copy of C, 5 ms late",
-                "In the approved mix, 5 ms late cancels C around 100 Hz (half a period). In the room the cancellation is partly undone: "
-                "lens 2, Mix goes red, and lens 1 shows heads louder than the mix. The layered view: the low layer moves more than the very low one.",
-                [bed, delayed] { auto c = bed (2); auto late = delayed (0.005);
-                                 return [=] (double) { const double v = c->next(); return Frame { 0, 0, v, asHeard * late (v) }; }; });
-        addPro ("P11_inaudible_bass", "Bass in C and an unrelated LFE, 60 dB down (about -86 dBFS)",
-                "Lens 1: every head dark grey, 0 phon, as the mix itself. Lens 2: grey and flat: nobody hears this bass, so nothing is shown, "
-                "and the scores stay at 100.",
-                [bed] { auto c = bed (2, 0.00005), x = bed (4, 0.00005); return [=] (double) { return Frame { 0, 0, c->next(), asHeard * x->next() }; }; });
-        addPro ("P12_very_low_only", "Bass in C between 20 and 60 Hz only",
-                "Layered view: only the middle layer (very low, 20-60 Hz) moves; the low layer says 'nothing in the mix'.",
-                [bed] { auto c = bed (2, 0.25); auto f = std::make_shared<std::array<TestFilter, 4>>();
-                        for (auto& x : *f) x = TestFilter::make (45.0, false);
-                        return [=] (double) { double v = c->next(); for (auto& x : *f) v = x.process (v); return Frame { 0, 0, v, 0 }; }; });
-        addPro ("P13_low_only", "Bass in C between 60 and 120 Hz only",
-                "Layered view: only the top layer (low, 60-120 Hz) moves.",
-                [bed] { auto c = bed (2, 0.12); auto f = std::make_shared<std::array<TestFilter, 5>>();
-                        for (size_t i = 0; i < 4; ++i) (*f)[i] = TestFilter::make (75.0, true);
-                        (*f)[4] = TestFilter::make (110.0, false);
-                        return [=] (double) { double v = c->next(); for (auto& x : *f) v = x.process (v); return Frame { 0, 0, v, 0 }; }; });
-        addPro ("P14_infra_only", "A 12 Hz tone in the LFE (-12 dBFS), nothing else",
-                "Layered view: only the bottom layer (infra) moves; lens 1 gives it in dB above the threshold of feeling (not in phon).",
-                [] { return [] (double t) { return Frame { 0, 0, 0, t < 0.0 ? 0.0 : 0.25 * std::sin (2.0 * pi * 12.0 * t) }; }; });
     
         // French titles and what to look for
         const auto& french = frenchTexts();

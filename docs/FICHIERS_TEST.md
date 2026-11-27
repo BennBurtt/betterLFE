@@ -4,7 +4,6 @@ Le générateur `subguard_testfiles` écrit 22 fichiers WAV et mesure chacun ave
 moteur d'analyse. `./build_mac.sh` les crée dans `test-files/` (environ 300 Mo,
 hors git), avec un `README.txt` qui reprend ce tableau.
 
-- Pour Room Sim Pro, une série à part : [FICHIERS_TEST_ROOM_SIM_PRO.md](FICHIERS_TEST_ROOM_SIM_PRO.md).
 - Les mêmes signaux sont dans l'app : périphérique d'entrée « Signaux de test SubGUARD » (carte Source), puis onglet Test.
 - Format : 48 kHz, 24 bits, 5.1 dans l'ordre L R C LFE Ls Rs. Choisir « 5.1 ITU » dans l'app.
 - Chaque fichier commence par une seconde de silence. Le lire en boucle donne une lecture plus stable.

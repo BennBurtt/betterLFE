@@ -25,19 +25,6 @@ TestView::TestView()
     stopButton.setButtonText (tr ("Stop"));
     stopButton.onClick = [this] { if (onPlay) onPlay (-1); };
     addAndMakeVisible (stopButton);
-
-    roomsButton.setButtonText (tr ("Load the rooms of the measurements"));
-    roomsButton.setTooltip (tr ("Room Sim Pro: the three rooms the Room Sim Pro signals were measured in (small screening room, "
-                                "multiplex 200 seats, premium large format). Undo with Option-Z."));
-    roomsButton.onClick = [this] { if (onLoadRooms) onLoadRooms(); };
-    addAndMakeVisible (roomsButton);
-}
-
-void TestView::setRoomProShown (bool shown)
-{
-    roomProShown = shown;
-    roomsButton.setVisible (shown);
-    resized();
 }
 
 void TestView::setState (bool testSourceOn, int now, double seconds)
@@ -61,12 +48,6 @@ void TestView::resized()
     auto top = area.removeFromTop (64);
     auto buttons = top.removeFromBottom (28);
     const auto fit = [] (juce::TextButton& b) { return juce::roundToInt (textWidth (uiFont (13.5f), b.getButtonText()) + 30.0f); };
-
-    if (roomProShown)
-    {
-        roomsButton.setBounds (buttons.removeFromRight (fit (roomsButton)));
-        buttons.removeFromRight (8);
-    }
 
     stopButton.setBounds (buttons.removeFromRight (fit (stopButton)));
     buttons.removeFromRight (8);
@@ -100,19 +81,15 @@ std::vector<TestView::List::Row> TestView::List::layout() const
     const auto& scenes = TestSignals::all();
     int y = 0;
 
-    for (int group = 0; group < (owner.roomProShown ? 2 : 1); ++group)
-    {
-        y += headerHeight;
+    y += headerHeight;
 
-        for (size_t i = 0; i < scenes.size(); ++i)
-            if (scenes[i].roomSimPro == (group == 1))
-            {
-                // As tall as its text: the name line, then what to look for, wrapped
-                const int lines = linesFor (uiFont (12.0f), lookForOf (scenes[i]), (float) getWidth() - 20.0f);
-                const int height = juce::jmax (rowHeight, 30 + lines * 15 + 8);
-                rows.push_back ({ (int) i, juce::Rectangle<int> (0, y, getWidth(), height - 4) });
-                y += height;
-            }
+    for (size_t i = 0; i < scenes.size(); ++i)
+    {
+        // As tall as its text: the name line, then what to look for, wrapped
+        const int lines = linesFor (uiFont (12.0f), lookForOf (scenes[i]), (float) getWidth() - 20.0f);
+        const int height = juce::jmax (rowHeight, 30 + lines * 15 + 8);
+        rows.push_back ({ (int) i, juce::Rectangle<int> (0, y, getWidth(), height - 4) });
+        y += height;
     }
 
     return rows;
@@ -127,22 +104,10 @@ int TestView::List::preferredHeight() const
 void TestView::List::paint (juce::Graphics& g)
 {
     const auto& scenes = TestSignals::all();
-    const juce::String headers[] = { tr ("The analysis: score, alerts, transients"),
-                                     tr ("Room Sim Pro: one thing at a time (open the Room Sim Pro tab while it plays)") };
-    // The two group headers: above the first row, and above the first Room Sim Pro row
-    int analysisRows = 0;
-
-    for (const auto& scene : scenes)
-        analysisRows += scene.roomSimPro ? 0 : 1;
-
     g.setColour (theme::text);
     g.setFont (uiFont (13.0f, true));
     const auto rows = layout();
-    g.drawFittedText (headers[0], 0, 0, getWidth(), headerHeight - 6, juce::Justification::bottomLeft, 1, 0.8f);
-
-    if (owner.roomProShown && (size_t) analysisRows < rows.size())
-        g.drawFittedText (headers[1], 0, rows[(size_t) analysisRows].bounds.getY() - headerHeight, getWidth(), headerHeight - 6,
-                          juce::Justification::bottomLeft, 1, 0.8f);
+    g.drawFittedText (tr ("The analysis: score, alerts, transients"), 0, 0, getWidth(), headerHeight - 6, juce::Justification::bottomLeft, 1, 0.8f);
 
     // The file names in one column, as wide as the longest
     float fileWidth = 0.0f;

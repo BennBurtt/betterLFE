@@ -264,16 +264,12 @@ public:
         double levelDependenceWeight = PlaybackSimulator::levelDependenceWeight;
         double levelRedDb = PlaybackSimulator::levelRedDb;
 
-        // Room Sim and Room Sim Pro: a room's score is the mean seat score,
+        // Room Sim: a room's score is the mean seat score,
         // pulled down by its worst seats: (1 - w) x mean + w x mean of the
         // worst share of seats. A few bad seats in a good room then cost it
         // 10 to 30 points instead of 1 or 2.
         double roomWorstWeight = 0.25, roomWorstShare = 0.10;
 
-        // Room Sim Pro: how much the bass level at each seat against the stage
-        // (coverage: holes, back rows losing the bass, boosts) counts next to
-        // the interaction: seat penalty = 1 - (1 - interaction) (1 - w x coverage)
-        double coverageWeight = 0.5;
 
         // Cinema subwoofer with the optional high-pass under 25 Hz (12 dB/octave, SMPTE RP
         // 2096-1 6): allowed, not universal, so it counts like a subwoofer off its place.
@@ -284,7 +280,7 @@ public:
         // sone, Zwicker method for stationary sounds (ISO 532-1:2017), diffuse field.
         bool zwicker = false;
 
-        // Room Sim and Room Sim Pro: a dip is heard less than a peak of the same
+        // Room Sim: a dip is heard less than a peak of the same
         // size. A dip of a band counts as a change smaller by this share of the
         // published difference between the two detection thresholds (see
         // RoomSimulator::dipAllowanceDb). 0: dips count as peaks.
