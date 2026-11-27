@@ -186,6 +186,8 @@ private:
 
     struct Kernel { int first = 0; std::vector<double> weights; };
     std::vector<Kernel> kernels;                          // fine bins -> log grid
+    std::vector<Kernel> matrixKernels;                    // the same grid, narrow: the playback chains' spectra
+    std::vector<double> matrixBandwidth;
 
     std::array<std::vector<double>, numChannels> ring;    // decimated audio
     std::array<std::vector<double>, numChannels> windowed; // last analysed segment

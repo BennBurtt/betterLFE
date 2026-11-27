@@ -239,6 +239,45 @@ void LfeEngine::configure (double windowSeconds)
     const double resolution = 2.0 * fs / nWin;      // Hann main lobe
     const double octaveWidth = std::pow (2.0, smoothOctaves / 2.0) - std::pow (2.0, -smoothOctaves / 2.0);
 
+    // The spectra behind the playback chains and the score use narrow kernels,
+    // as fine as the window allows (and wide enough to cover the gap between
+    // two grid points): a tone keeps its level up to the edges of the 20-120 Hz
+    // band, where third-octave smoothing would spread it across the edge.
+    matrixKernels.assign (gridPoints, {});
+    matrixBandwidth.resize (gridPoints);
+    const double gridStep = std::pow (gridHi / gridLo, 1.0 / (gridPoints - 1)) - 1.0;
+
+    const auto makeKernel = [this, nb] (Kernel& kernel, double fc, double fwhm)
+    {
+        kernel.first = -1;
+        double sum = 0.0;
+
+        for (size_t i = 0; i < nb; i += (size_t) stride)
+        {
+            const double d = (out.freqs[i] - fc) / fwhm;
+
+            if (std::abs (d) >= 1.0)
+                continue;
+
+            if (kernel.first < 0)
+                kernel.first = (int) i;
+
+            kernel.weights.push_back (0.5 + 0.5 * std::cos (pi * d));
+            sum += kernel.weights.back();
+        }
+
+        for (auto& w : kernel.weights)
+            w /= sum;
+    };
+
+    for (int g = 0; g < gridPoints; ++g)
+    {
+        const double fc = gridLo * std::pow (gridHi / gridLo, g / (double) (gridPoints - 1));
+        const double narrow = std::max (resolution, 1.5 * fc * gridStep);
+        makeKernel (matrixKernels[(size_t) g], fc, narrow);
+        matrixBandwidth[(size_t) g] = narrow / 0.75;
+    }
+
     for (int g = 0; g < gridPoints; ++g)
     {
         const double fc = gridLo * std::pow (gridHi / gridLo, g / (double) (gridPoints - 1));
@@ -558,24 +597,36 @@ bool LfeEngine::analyze (const Settings& settings)
     for (size_t g = 0; g < kernels.size(); ++g)
     {
         const auto& kernel = kernels[g];
-        double sm[statCount] = {}, fast[statCount] = {}, smNow[5] = {};
+        double sm[statCount] = {}, fast[statCount] = {}, smNow[5] = {}, fastNow[5] = {};
 
         for (size_t k = 0; k < kernel.weights.size(); ++k)
         {
             const double w = kernel.weights[k];
             const size_t bin = (size_t) kernel.first + k * (size_t) stride;
             const double* avg = &stats[bin * statCount];
+            const double* row = &now[bin * statCount];
+
+            for (int j = 0; j < statCount; ++j)
+                sm[j] += w * avg[j];
+
+            for (int j = 0; j < 5; ++j)
+                smNow[j] += w * row[j];
+        }
+
+        const auto& narrowKernel = matrixKernels[g];
+
+        for (size_t k = 0; k < narrowKernel.weights.size(); ++k)
+        {
+            const double w = narrowKernel.weights[k];
+            const size_t bin = (size_t) narrowKernel.first + k * (size_t) stride;
             const double* quick = &fastStats[bin * statCount];
             const double* row = &now[bin * statCount];
 
             for (int j = 0; j < statCount; ++j)
-            {
-                sm[j] += w * avg[j];
                 fast[j] += w * quick[j];
-            }
 
             for (int j = 0; j < 5; ++j)
-                smNow[j] += w * row[j];
+                fastNow[j] += w * row[j];
         }
 
         const double pl = sm[statPower + 4];
@@ -601,22 +652,22 @@ bool LfeEngine::analyze (const Settings& settings)
             m.cCLfe[g] = std::complex<double> (fast[statRe + 1], fast[statIm + 1]) / (facadeGain * gl);
             m.cRLfe[g] = std::complex<double> (fast[statRe + 2], fast[statIm + 2]) / (facadeGain * gl);
 
-            const double q = std::sqrt (smNow[pairFacade] * smNow[4]);
+            const double q = std::sqrt (fastNow[pairFacade] * fastNow[4]);
             double& a1 = m1Fast[g];
             double& a2 = m2Fast[g];
             a1 += aFast * (q - a1);
             a2 = a2 * m2FastDecay + q * q * dt / (tauFast * tauFast);
-            const double dof = bandwidth[g] * (a1 * a1 / (a2 + tiny) + frameSeconds[pairFacade]);
+            const double dof = matrixBandwidth[g] * (a1 * a1 / (a2 + tiny) + frameSeconds[pairFacade]);
             m.sigma[g] = std::min (1.0, 1.0 / std::sqrt (2.0 * std::max (dof, 0.5)));
 
             // The screen's channels among themselves: the same estimate of the averaging, on the screen's
             // own power (without it, a mix with no LFE would have no usable coherence between L, C and R)
-            const double qs = smNow[0] + smNow[1] + smNow[2];
+            const double qs = fastNow[0] + fastNow[1] + fastNow[2];
             double& s1 = m1Screen[g];
             double& s2 = m2Screen[g];
             s1 += aFast * (qs - s1);
             s2 = s2 * m2FastDecay + qs * qs * dt / (tauFast * tauFast);
-            const double dofScreen = bandwidth[g] * (s1 * s1 / (s2 + tiny) + frameSeconds[pairFacade]);
+            const double dofScreen = matrixBandwidth[g] * (s1 * s1 / (s2 + tiny) + frameSeconds[pairFacade]);
             m.sigmaScreen[g] = std::min (1.0, 1.0 / std::sqrt (2.0 * std::max (dofScreen, 0.5)));
         }
 

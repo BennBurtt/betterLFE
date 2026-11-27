@@ -1193,7 +1193,9 @@ static void testPlaybackChains()
         run (e, s);
         const auto t = sim.compute (e.result());
         check (std::abs (t.lfeBalanceDb) < 1.2, "equal levels: balance 0 dB", t.lfeBalanceDb);
-        check (std::abs (cinema (t, 5.0, true).changeDb) < 0.3, "unrelated: delay and polarity change nothing", cinema (t, 5.0, true).changeDb);
+        // Unrelated: only what chance coincidences over the window do (measured, not taken out)
+        check (std::abs (cinema (t, 5.0, true).changeDb) < 0.5, "unrelated: delay and polarity change no more than chance does (0.5 dB)",
+               cinema (t, 5.0, true).changeDb);
         check (std::abs (stereo (t).changeDb + 3.01) < 0.8, "half the bass in the LFE: stereo loses about 3 dB", stereo (t).changeDb);
         check (std::abs (home (t, 80.0, false).changeDb) < 1.0, "unrelated: bass management stays close", home (t, 80.0, false).changeDb);
         std::printf ("  unrelated, equal levels: robustness %.0f, level dependence %.2f (%+.1f dB)\n", t.robustness, t.levelDependence, t.levelDeviationDb);
@@ -1940,8 +1942,8 @@ static void testRooms()
                      tOpp.antiphaseWorstDb, tOpp.antiphaseWorstHz, tOpp.antiphasePair >= 0 ? pairs[tOpp.antiphasePair] : "-", tIn.antiphaseWorstDb,
                      tOpp.others[PlaybackSimulator::stereoPaNoLfe].changeDb, 100.0 * (1.0 - tOpp.others[PlaybackSimulator::stereoPaNoLfe].penalty),
                      tIn.others[PlaybackSimulator::stereoPaNoLfe].changeDb, 100.0 * (1.0 - tIn.others[PlaybackSimulator::stereoPaNoLfe].penalty));
-        check (tOpp.antiphaseWorstDb < -10.0 && tOpp.antiphasePair == 0 && tIn.antiphaseWorstDb > -0.1,
-               "L and R in opposition: a large loss in any sum, L / R named; in phase: none", tOpp.antiphaseWorstDb);
+        check (tOpp.antiphaseWorstDb < -10.0 && tOpp.antiphasePair == 0 && tIn.antiphaseWorstDb > -0.5,
+               "L and R in opposition: a large loss in any sum, L / R named; in phase: only chance (under 0.5 dB)", tOpp.antiphaseWorstDb);
         check (tOpp.others.size() == (size_t) PlaybackSimulator::numOtherSystems
                  && tOpp.others[PlaybackSimulator::stereoPaNoLfe].penalty > 0.5 && tIn.others[PlaybackSimulator::stereoPaNoLfe].penalty < 0.2,
                "an other system with subwoofers on L + R catches the opposition of phase", tOpp.others[PlaybackSimulator::stereoPaNoLfe].penalty);
@@ -2553,7 +2555,8 @@ static void testCalibrationAndIso226()
         check (threshold < 0.01 && contour < 0.6 && round < 1e-6, "ISO 226:2023 reproduces Tf, the 40 phon contour, and inverts exactly", contour);
     }
 
-    // The chance-level correction never invents an interaction, and costs little on a real one:
+    // The cross term is taken as measured: unrelated signals interfere by chance over the window,
+    // and that is reported as the time domain gives it:
     // an LFE 6 dB under the screen, a share rho coherent with it, the inverted subwoofer against
     // the time domain
     {
@@ -2612,17 +2615,17 @@ static void testCalibrationAndIso226()
             const double error = std::abs (sum / k - truth);
 
             if (rho == 0.0)
-                unrelated = std::abs (sum / k);
+                unrelated = error;
             else if (rho < 0.25)
                 worstWeak = std::max (worstWeak, error);
             else
                 worstStrong = std::max (worstStrong, error);
         }
 
-        std::printf ("  chance-level correction: unrelated %.2f dB; 10-20 %% shared, %.2f dB under the truth at most; 30 %% and more, %.2f dB\n",
+        std::printf ("  cross term as measured, against the time domain: unrelated %.2f dB from it; 10-20 %% shared %.2f dB; 30 %% and more %.2f dB\n",
                      unrelated, worstWeak, worstStrong);
-        check (unrelated < 0.1 && worstWeak < 0.8 && worstStrong < 0.3,
-               "the chance-level correction invents nothing, and misses at most 0.8 dB on a weakly shared LFE, 0.3 dB from 30 % up", worstWeak);
+        check (unrelated < 0.3 && worstWeak < 0.3 && worstStrong < 0.3,
+               "the interference of an LFE, related or not, is what the time domain gives, within 0.3 dB", std::max ({ unrelated, worstWeak, worstStrong }));
     }
 }
 

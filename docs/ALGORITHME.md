@@ -2,9 +2,15 @@
 
 Le LCR est toujours la référence : tout est exprimé comme « ce que fait le LFE
 par rapport au canal d'écran ». L'analyse porte sur la bande commune aux deux,
-de 5 à 190 Hz (affichée de 0 à 150 Hz sur un axe **linéaire** : chaque hertz
-a la même largeur ; l'onglet Régie, de 0 à 200 Hz, de même), après filtrage
+de 5 à 190 Hz (affichée de 5 à 150 Hz sur un axe **linéaire** : chaque hertz
+a la même largeur, fréquences graduées en haut du spectre et sous la
+corrélation ; l'onglet Régie, de 0 à 200 Hz, de même), après filtrage
 anti-repliement et décimation vers ~500 Hz.
+
+**Figer l'affichage.** Un clic sur le spectre ou sur la corrélation fige ce
+qui est montré : courbes, score, ses explications, carte des systèmes de
+lecture et Room Sim. L'analyse et le journal continuent. Un bandeau le dit ;
+un nouveau clic reprend.
 
 Tout est calculé sur des rapports ou en énergie logarithmique : les deux
 détecteurs se comportent de la même façon de −10 dBFS à −100 dBFS. En dessous
@@ -367,9 +373,19 @@ inter-spectres déjà mesurés, sans refiltrer l'audio :
 
 `P = |Gf|²·Sff + |Gl|²·Sll + 2·Re(Gf·conj(Gl)·Sfl)`
 
-Le terme croisé que le hasard seul peut produire est d'abord retiré (effacé
-entre 3σ et 2σ de cohérence) : des signaux sans rapport ne sont jamais déclarés
-en interaction.
+Le terme croisé est pris tel qu'il est mesuré, coïncidences de hasard
+comprises : deux sons sans rapport qui partagent les mêmes fréquences graves
+interfèrent bel et bien sur la durée de la moyenne, et chaque système change
+cette interférence. Elle est donc signalée, comme la donne le domaine
+temporel (vérifié à 0,1 dB près, § Ce qui est vérifié). Une version
+précédente effaçait la cohérence sous 2σ à 3σ du hasard : elle sous-estimait
+de 0,5 dB les interactions faibles et a été retirée.
+
+Ces spectres sont lissés sur la grille avec des noyaux étroits, aussi fins
+que la fenêtre d'une seconde le permet (2 Hz, ou 1,5 fois l'écart entre deux
+points de la grille) : un son pur garde son niveau jusqu'aux bords de la bande
+20–120 Hz (à 0,16 dB près de 21 à 118 Hz). Le lissage en tiers d'octave reste
+celui de l'affichage et de la Phase Alert.
 
 | Famille | Cas | Nombre |
 |---|---|---|
@@ -553,16 +569,16 @@ où elle perd 4 à 5 dB (interaction).
 
 | Grave présent uniquement dans le LFE | Dépendance | Score |
 |---|---|---|
-| Sinusoïde à 20 Hz | 0,36 | 15 (le coupe-bas de 25 Hz lui retire 4,4 dB) |
-| 30 Hz | 0,68 | 27 |
+| Sinusoïde à 20 Hz | 0,32 | 8 (le coupe-bas de 25 Hz lui retire 4,4 dB) |
+| 30 Hz | 0,67 | 28 |
 | 40 Hz | 0,87 | 13 |
 | 50 Hz | 0,94 | 6 |
 | 70 Hz | 0,98 | 2 |
 | 100 Hz | 1,00 | 0 |
 | Bruit large bande 20–120 Hz | — | 5 |
 
-Les dépendances un peu au-dessus de `|H|²` à 20 Hz viennent des points voisins
-de la grille d'analyse. Le seuil d'audition monte très vite vers le bas
+À 20 Hz, la dépendance (0,32) est proche de `|H|²` (0,29) : les noyaux étroits
+de la simulation ne mélangent presque plus les points voisins. Le seuil d'audition monte très vite vers le bas
 (78,1 dB SPL à 20 Hz, 68,7 dB à 25 Hz, 37,5 dB à 63 Hz [14]) ; sous 20–25 Hz
 la sensation passe de l'écoute au ressenti corporel [25] (voir 3.8 bis).
 
@@ -585,7 +601,12 @@ viennent de la SMPTE ST 202 [43] :
 | Medium | 0,75 | 2 dB | la même en bandes d'octave (« réduire la tolérance de 1 dB », note du § 6.3) |
 | Strong | 0,50 | 1 dB | appariement de niveau des voies écran entre elles (ST 202 A.8) |
 
-Strong est le réglage d'origine de l'app, et le niveau par défaut.
+**Medium est la référence absolue** : niveau par défaut de l'app et de
+l'analyse de fichiers, niveau du verdict et des vecteurs de conformité. Sa
+tolérance de 2 dB est celle que la ST 202 donne pour une mesure en bandes
+d'octave ; nos quatre bandes (10 à 30 Hz de large) sont de cet ordre. Soft
+et Strong restent disponibles pour l'étude ; un niveau enregistré par une
+version antérieure n'est pas repris.
 
 Les repères ne dépendent pas du niveau de sévérité : LFE identique à la façade
 0, LFE seul vers 3 à 5.
@@ -605,12 +626,12 @@ Vérifiées par les tests, sur bruit blanc à −20 dBFS, au niveau Strong, éco
 |---|---|
 | Façade seule, LFE muet | 100 |
 | LFE sans rapport avec la façade, 10 dB sous elle à l'écoute | 100 |
-| LFE 10 dB sous la façade, à 30 % copié sur elle | 87 |
-| LFE sans rapport, aussi fort que la façade | 50 |
-| LFE 10 dB sous la façade, à 60 % copié sur elle | 36 |
+| LFE 10 dB sous la façade, à 30 % copié sur elle | 83 |
+| LFE sans rapport, aussi fort que la façade | 53 |
+| LFE 10 dB sous la façade, à 60 % copié sur elle | 37 |
 | LFE seul | 5 |
-| LFE sans rapport, 6 dB au-dessus de la façade | 7 |
-| LFE aussi fort que la façade, à 60 % copié sur elle | 2 |
+| LFE sans rapport, 6 dB au-dessus de la façade | 5 |
+| LFE aussi fort que la façade, à 60 % copié sur elle | 3 |
 | LFE 10 dB sous la façade, entièrement copié sur elle | 5 |
 | LFE identique à la façade | 0 |
 | LFE identique mais en retard de 5 ms | 0 |
@@ -761,7 +782,7 @@ nombre de dB qui doublent la sonie sont pris au niveau réel du grave à cette
 place, bosses et creux de la salle compris. L'acoustique de la salle ne dépend
 pas du niveau (elle est linéaire) ; ce qui en dépend, c'est ce qu'on en
 entend : plus le niveau d'écoute est élevé, plus ses défauts sont audibles.
-Mesuré, LFE identique à la façade à −50 dBFS : note moyenne des salles 97 à
+Mesuré, LFE identique à la façade à −50 dBFS : note moyenne des salles 98 à
 70 dB(C), 44 à 90 dB(C).
 
 Chaque place est notée comme un système de lecture (tolérance, doublement de
@@ -1011,9 +1032,16 @@ bobine à côté) :
   part du grave dans le LFE, temps d'alerte de phase sur L, C et R,
   événements de calage du LFE, pire antiphase de l'écran, contrôles du
   livrable ;
+- la cause principale de chaque bobine (interférence et pire système, grave
+  dans le LFE, ou niveau du sub) ;
 - pour chaque bobine : la robustesse seconde par seconde (la plus basse de
-  chaque seconde), les cinq pires moments (à au moins 10 s d'écart, sous
-  90), les contrôles du livrable et tous les événements.
+  chaque seconde) ; ce qui fait baisser le score, en coût moyen de chacun des
+  trois facteurs ; les systèmes de lecture qui ont été le pire cas, avec leur
+  durée et leur plus grand écart (dB et bande) ; les cinq pires moments (à au
+  moins 10 s d'écart, sous 90), chacun avec son pourquoi (le système, l'écart
+  et la bande, la part du grave dans le LFE et ce qu'un repli sans lui perd,
+  le coût de chaque facteur) ; les contrôles du livrable et tous les
+  événements.
 
 Vérifié sur une bobine synthétique de 60 s (graves indépendants de 15 à
 150 Hz sur L, C, R, LFE sans rapport, puis copie inversée de C de 20 à
@@ -1051,8 +1079,8 @@ contre le programme. Vérifié par les tests : 2 s de défaut sur 100 s, réussi
 sous le reste, écartées par la porte relative, 10 dB sous, comptées ; un grave
 entendu par 20 % des auditeurs, écarté par la porte absolue.
 
-Le niveau de tolérance (Soft, Medium, Strong) est celui des réglages au
-lancement ; le rapport l'indique. Le choix du modèle de sonie (bandes ISO 226
+Le verdict se donne au niveau Medium, la référence (3.6) ; un autre niveau
+choisi au lancement est indiqué dans le rapport. Le choix du modèle de sonie (bandes ISO 226
 ou Zwicker) sera fixé avant la version finale.
 
 ## 6 quater. Vecteurs de conformité
@@ -1075,7 +1103,7 @@ référence.
 - **La vérification** : les tests passent les 22 signaux dans l'analyse de
   fichiers et comparent ; `subguard_testfiles` écrit dans son README, pour
   chaque fichier, le verdict lu et s'il respecte son vecteur.
-- **Réglages** : écoute à 85 dB(C), niveau Strong, LFE à +10 dB dans la bande,
+- **Réglages** : écoute à 85 dB(C), niveau Medium (la référence), LFE à +10 dB dans la bande,
   valeurs Dev par défaut.
 
 Un changement d'algorithme qui déplace un vecteur fait échouer les tests :
@@ -1196,13 +1224,14 @@ tableau 1 ; l'isosonique 40 phones est à 0,15 dB au plus de celle d'ISO
 226:2003, dans les 0,6 dB que l'édition 2023 annonce entre les deux ; phones
 → dB → phones est exact (10⁻¹³).
 
-**Correction de hasard de la cohérence.** Sur un LFE 6 dB sous l'écran dont
-une part ρ est commune avec lui, sub inversé, contre la référence
-temporelle : sans rapport (ρ = 0), rien d'inventé (0,04 dB) ; ρ = 10 à 20 %,
-l'annulation est sous-estimée de 0,5 dB au plus (la correction efface la
-cohérence sous 2σ, σ ≈ 0,12 avec la moyenne de 1,5 s) ; dès 30 %, 0,03 dB.
-C'est le prix choisi pour ne jamais déclarer d'interaction entre signaux sans
-rapport : il reste sous la tolérance Strong.
+**Interférence, liée ou non.** Sur un LFE 6 dB sous l'écran dont une part ρ
+est commune avec lui (ρ = 0, 10, 20, 30 et 60 %), sub inversé, contre la
+référence temporelle : à 0,1 dB près dans tous les cas, signaux sans rapport
+compris (leur interférence de hasard est mesurée, non effacée).
+
+**Niveau jusqu'aux bords.** Un son pur à −20 dBFS RMS se lit 85 dB SPL à
+0,16 dB près de 21 à 118 Hz ; seul le dernier hertz (20 et 119 Hz) perd, par
+la résolution de la fenêtre d'une seconde.
 
 **Notation d'un écart.** Nulle dans la tolérance quel que soit le niveau,
 continue au-delà (pas de saut), 0,5 à un demi-doublement de sonie au-delà de
@@ -1265,13 +1294,9 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
 - Tout en bas (5–15 Hz), la résolution est limitée par la durée de la fenêtre :
   utiliser le mode « Ultra (2 s) » pour cette zone.
 - Les surrounds et hauteurs ne sont pas analysés (§ 3.4 bis).
-- Bords de la bande 20–120 Hz : le lissage de la grille d'analyse déborde un
-  peu des limites. Un son pur à 20 Hz ou à 119 Hz est lu 2,8 dB trop bas
-  (0,5 dB à 105 Hz, moins de 0,1 dB de 25 à 95 Hz). Les écarts entre un
-  système et la référence n'en sont pas touchés (les deux perdent autant) ;
-  seuls l'audibilité et la sonie y sont un peu indulgentes.
-- Une interaction faible (10 à 20 % de grave commun) est sous-estimée de
-  0,5 dB au plus : prix de la correction de hasard (§ Ce qui est vérifié).
+- Bords de la bande 20–120 Hz : un son pur pile à 20 Hz est lu 3 dB plus bas
+  (la moitié de son lobe tombe sous 20 Hz), à 119 Hz 0,6 dB : la résolution
+  d'une fenêtre d'une seconde. De 21 à 118 Hz, 0,16 dB au plus.
 - Le niveau de référence est pris à −20 dBFS RMS ; RP 200 le mesure avec un
   appareil à réponse moyenne, ce qui donne environ 0,6 dB d'écart [9] (A.6).
 - Les systèmes de lecture sont des modèles électriques ; l'acoustique d'une

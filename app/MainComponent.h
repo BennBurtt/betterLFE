@@ -137,6 +137,7 @@ private:
 
     HeaderBar header;
     SpectrumPlot spectrum;
+    bool displayFrozen = false;     // the views keep what they show; the analysis goes on
     TransientStrip transientStrip;
     CorrelationPlot correlation;
     HistoryStrip history;

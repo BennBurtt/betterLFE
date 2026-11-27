@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 namespace subguard
 {
@@ -85,7 +86,34 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
     std::vector<float> buffer ((size_t) block * numChannels);
     long long done = 0, sinceEval = 0, sinceProgress = 0;
     std::vector<double> scores;
-    double scoreSum = 0.0, shareSum = 0.0;
+    double scoreSum = 0.0, shareSum = 0.0, interactionSum = 0.0, dependenceSum = 0.0, levelSum = 0.0;
+
+    const auto whyOf = [] (const Translation& t)
+    {
+        ReelReport::Why w;
+        w.robustness = t.robustness;
+        w.interaction = t.interaction;
+        w.dependence = t.dependence;
+        w.levelDependence = t.levelDependence;
+        w.lfeShare = t.lfeShare;
+        w.downmixChangeDb = t.downmixChangeDb;
+        w.levelMeanDb = t.levelMeanDb;
+
+        if (t.worstChain >= 0 && (size_t) t.worstChain < t.chains.size() && t.interaction > 0.0)
+        {
+            const auto& c = t.chains[(size_t) t.worstChain];
+            w.system = c.name;
+
+            for (int b = 0; b < ChainResult::numBands; ++b)
+                if (w.band < 0 || std::abs (c.bandChangeDb[(size_t) b]) > std::abs (w.changeDb))
+                {
+                    w.band = b;
+                    w.changeDb = c.bandChangeDb[(size_t) b];
+                }
+        }
+
+        return w;
+    };
     Verdict verdict (evalSeconds);
 
     const auto evaluate = [&]
@@ -107,13 +135,39 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
         const auto second = (size_t) ((double) done / sampleRate);
 
         if (r.timeline.size() <= second)
+        {
             r.timeline.resize (second + 1, -1.0f);
+            r.timelineWhy.resize (second + 1);
+        }
 
         if (! t.hasBass)
             return;
 
         r.bassSeconds += evalSeconds;
         scoreSum += t.robustness * evalSeconds;
+        interactionSum += t.interaction * evalSeconds;
+        dependenceSum += t.dependence * evalSeconds;
+        levelSum += t.levelDependence * evalSeconds;
+        const auto why = whyOf (t);
+
+        if (! why.system.empty())
+        {
+            auto it = std::find_if (r.systems.begin(), r.systems.end(), [&why] (const ReelReport::SystemShare& s) { return s.name == why.system; });
+
+            if (it == r.systems.end())
+            {
+                r.systems.push_back ({ why.system, 0.0, 0.0, -1 });
+                it = r.systems.end() - 1;
+            }
+
+            it->seconds += evalSeconds;
+
+            if (std::abs (why.changeDb) > std::abs (it->worstChangeDb))
+            {
+                it->worstChangeDb = why.changeDb;
+                it->band = why.band;
+            }
+        }
         shareSum += t.lfeShare * evalSeconds;
         scores.push_back (t.robustness);
         r.robustnessMin = std::min (r.robustnessMin, t.robustness);
@@ -131,7 +185,12 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
             r.alertSeconds[c] += alerts.alertNow[c] >= settings.rules.alertOn ? evalSeconds : 0.0;
 
         auto& slot = r.timeline[second];
-        slot = slot < 0.0f ? (float) t.robustness : std::min (slot, (float) t.robustness);
+
+        if (slot < 0.0f || (float) t.robustness < slot)
+        {
+            slot = (float) t.robustness;
+            r.timelineWhy[second] = why;
+        }
     };
 
     for (;;)
@@ -188,6 +247,10 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
     if (r.bassSeconds > 0.0)
     {
         r.robustnessMean = scoreSum / r.bassSeconds;
+        r.meanInteraction = interactionSum / r.bassSeconds;
+        r.meanDependence = dependenceSum / r.bassSeconds;
+        r.meanLevelDependence = levelSum / r.bassSeconds;
+        std::sort (r.systems.begin(), r.systems.end(), [] (const ReelReport::SystemShare& a, const ReelReport::SystemShare& b) { return a.seconds > b.seconds; });
         r.lfeShareMean = shareSum / r.bassSeconds;
         std::sort (scores.begin(), scores.end());
         r.robustnessP10 = scores[(size_t) (0.1 * (double) (scores.size() - 1))];
@@ -209,7 +272,7 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
             const bool near = std::any_of (r.worst.begin(), r.worst.end(), [at] (const ReelReport::Moment& m) { return std::abs (m.at - at) < 10.0; });
 
             if (! near)
-                r.worst.push_back ({ at, (double) r.timeline[i] });
+                r.worst.push_back ({ at, (double) r.timeline[i], r.timelineWhy[i] });
 
             if (r.worst.size() >= 5)
                 break;
@@ -256,6 +319,70 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
                                    "Timecode ", "Robustesse du grave : 100 = le grave tient sur tous les systèmes de lecture ; sous 50, il ne tient pas. "
                                    "Timecode ") + Timecode::name (rate) + ".</p>";
 
+    // A playback system's name, in the report's language
+    const auto systemName = [french] (std::string name)
+    {
+        if (! french)
+            return name;
+
+        const std::pair<const char*, const char*> words[] = {
+            { "cinema, sub high-passed at 25 Hz", "cinéma, sub coupé sous 25 Hz" }, { "cinema", "cinéma" }, { "sub in place", "sub en place" },
+            { "inverted", "inversé" }, { "bass managed", "bass management" }, { "encoder filter", "filtre d'encodeur" },
+            { "stereo downmix without LFE", "repli stéréo sans LFE" } };
+
+        for (const auto& w : words)
+            for (size_t at = name.find (w.first); at != std::string::npos; at = name.find (w.first, at + std::strlen (w.second)))
+                name.replace (at, std::strlen (w.first), w.second);
+
+        return name;
+    };
+
+    // Why a score: its factors, the system behind it, the band, the LFE's share
+    const char* bandNames[] = { "20-30 Hz", "30-60 Hz", "60-90 Hz", "90-120 Hz" };
+    const auto explain = [&T, &bandNames, &systemName] (const ReelReport::Why& w)
+    {
+        std::vector<std::string> parts;
+
+        if (w.interaction >= 0.02)
+            parts.push_back (T ("LFE and screen interfere: worst on ", "LFE et écran interfèrent : pire sur ") + systemName (w.system)
+                             + (w.band >= 0 ? ", " + number (w.changeDb, 1) + T (" dB at ", " dB à ") + bandNames[w.band] : std::string())
+                             + " (" + T ("costs ", "coûte ") + number (100.0 * w.interaction, 0) + " %)");
+
+        if (w.dependence >= 0.02)
+            parts.push_back (T ("bass leans on the LFE: it carries ", "le grave repose sur le LFE : il en porte ") + number (100.0 * w.lfeShare, 0)
+                             + T (" %; a fold-down without it loses ", " % ; un repli sans lui perd ") + number (std::max (0.0, -w.downmixChangeDb), 1)
+                             + " dB (" + T ("costs ", "coûte ") + number (100.0 * w.dependence, 0) + " %)");
+
+        if (w.levelDependence >= 0.02)
+            parts.push_back (T ("a subwoofer 1 to 3 dB off its level moves the bass by ", "un sub décalé de 1 à 3 dB déplace le grave de ")
+                             + number (w.levelMeanDb, 1) + T (" dB on average", " dB en moyenne") + " (" + T ("costs ", "coûte ")
+                             + number (100.0 * w.levelDependence, 0) + " %)");
+
+        if (parts.empty())
+            return T ("within the tolerance on every system", "dans la tolérance sur tous les systèmes");
+
+        std::string text;
+
+        for (const auto& p : parts)
+            text += (text.empty() ? "" : "; ") + p;
+
+        return text;
+    };
+
+    // The factor that costs the most over a reel, and the system behind the interaction
+    const auto mainCause = [&T, &systemName] (const ReelReport& r)
+    {
+        const double i = r.meanInteraction, d = r.meanDependence, l = r.meanLevelDependence;
+
+        if (std::max ({ i, d, l }) < 0.02)
+            return T ("none", "aucune");
+
+        if (i >= d && i >= l)
+            return T ("interference", "interférence") + (r.systems.empty() ? std::string() : " (" + escape (systemName (r.systems.front().name)) + ")");
+
+        return d >= l ? T ("bass leans on the LFE", "grave dans le LFE") : T ("subwoofer level", "niveau du sub");
+    };
+
     // The verdict, built as the loudness standards build theirs
     const auto verdictCell = [&T] (const Verdict::Result& v)
     {
@@ -286,7 +413,8 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
     // Summary, one row a reel
     h += "<table><tr><th>" + T ("Reel", "Bobine") + "</th><th>" + T ("Verdict", "Verdict") + "</th><th>" + T ("Start", "Début") + "</th><th>" + T ("Length", "Durée") + "</th><th>"
          + T ("Bass", "Grave") + "</th><th>" + T ("Robustness mean", "Robustesse moyenne") + "</th><th>" + T ("10 % worst", "10 % pires")
-         + "</th><th>" + T ("Min", "Min") + "</th><th>" + T ("Under 50", "Sous 50") + "</th><th>" + T ("Bass in the LFE", "Grave dans le LFE")
+         + "</th><th>" + T ("Min", "Min") + "</th><th>" + T ("Under 50", "Sous 50") + "</th><th>" + T ("Main cause", "Cause principale") + "</th><th>"
+         + T ("Bass in the LFE", "Grave dans le LFE")
          + "</th><th>" + T ("Phase Alert L / C / R", "Phase Alert L / C / R") + "</th><th>" + T ("LFE timing", "Calage LFE") + "</th><th>"
          + T ("Screen antiphase", "Antiphase écran") + "</th><th>" + T ("Checks", "Contrôles") + "</th></tr>";
 
@@ -298,9 +426,9 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
              + duration (r.durationSeconds) + "</td><td class=\"n\">" + duration (r.bassSeconds) + "</td>";
         h += bass ? "<td class=\"n " + std::string (scoreClass (r.robustnessMean)) + "\">" + number (r.robustnessMean, 0) + "</td><td class=\"n "
                         + scoreClass (r.robustnessP10) + "\">" + number (r.robustnessP10, 0) + "</td><td class=\"n " + scoreClass (r.robustnessMin) + "\">"
-                        + number (r.robustnessMin, 0) + "</td><td class=\"n\">" + duration (r.secondsUnder50) + "</td><td class=\"n\">"
-                        + number (100.0 * r.lfeShareMean, 0) + " %</td>"
-                  : "<td colspan=\"5\">" + T ("no bass", "pas de grave") + "</td>";
+                        + number (r.robustnessMin, 0) + "</td><td class=\"n\">" + duration (r.secondsUnder50) + "</td><td>" + mainCause (r)
+                        + "</td><td class=\"n\">" + number (100.0 * r.lfeShareMean, 0) + " %</td>"
+                  : "<td colspan=\"6\">" + T ("no bass", "pas de grave") + "</td>";
         h += "<td class=\"n\">" + duration (r.alertSeconds[0]) + " / " + duration (r.alertSeconds[1]) + " / " + duration (r.alertSeconds[2]) + "</td><td class=\"n\">"
              + std::to_string (r.lfeTimingEvents) + "</td><td class=\"n\">" + (r.antiphaseWorstDb < -0.05 ? number (r.antiphaseWorstDb, 1) + " dB" : "-")
              + "</td><td class=\"" + (failed > 0 ? "fail" : "pass") + "\">" + (r.deliverables.empty() ? "-" : failed > 0 ? std::to_string (failed) + T (" failed", " en défaut") : "OK")
@@ -349,12 +477,42 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
                                            "Robustesse du grave le long de la bobine, la plus basse de chaque seconde (tirets : 50 ; rouge : sous 50 ; trous : pas de grave).") + "</p>";
         }
 
+        // Why the score is low: the three factors over the reel, then the systems that were the worst case
+        if (r.bassSeconds > 0.0)
+        {
+            h += "<table><tr><th>" + T ("What lowers the score (mean over the bass time)", "Ce qui fait baisser le score (moyenne sur le temps de grave)")
+                 + "</th><th>" + T ("Mean cost", "Coût moyen") + "</th></tr>";
+            h += "<tr><td>" + T ("LFE and screen interfere on a conforming playback system", "LFE et écran interfèrent sur un système de lecture conforme")
+                 + "</td><td class=\"n\">" + number (100.0 * r.meanInteraction, 0) + " %</td></tr>";
+            h += "<tr><td>" + T ("Bass leans on the LFE (lost without it)", "Le grave repose sur le LFE (perdu sans lui)") + "</td><td class=\"n\">"
+                 + number (100.0 * r.meanDependence, 0) + " %</td></tr>";
+            h += "<tr><td>" + T ("A subwoofer 1 to 3 dB off its level moves the bass", "Un sub décalé de 1 à 3 dB déplace le grave") + "</td><td class=\"n\">"
+                 + number (100.0 * r.meanLevelDependence, 0) + " %</td></tr></table>";
+
+            if (! r.systems.empty())
+            {
+                h += "<table><tr><th>" + T ("Worst playback system", "Pire système de lecture") + "</th><th>" + T ("Time as the worst", "Temps en pire cas")
+                     + "</th><th>" + T ("Largest change", "Plus grand écart") + "</th></tr>";
+
+                for (size_t i = 0; i < r.systems.size() && i < 6; ++i)
+                {
+                    const auto& s = r.systems[i];
+                    h += "<tr><td>" + escape (systemName (s.name)) + "</td><td class=\"n\">" + duration (s.seconds) + "</td><td class=\"n\">" + number (s.worstChangeDb, 1)
+                         + " dB" + (s.band >= 0 ? T (" at ", " à ") + bandNames[s.band] : std::string()) + "</td></tr>";
+                }
+
+                h += "</table>";
+            }
+        }
+
         if (! r.worst.empty())
         {
-            h += "<table><tr><th>" + T ("Worst moments", "Pires moments") + "</th><th>" + T ("Robustness", "Robustesse") + "</th></tr>";
+            h += "<table><tr><th>" + T ("Worst moments", "Pires moments") + "</th><th>" + T ("Robustness", "Robustesse") + "</th><th>"
+                 + T ("Why", "Pourquoi") + "</th></tr>";
 
             for (const auto& m : r.worst)
-                h += "<tr><td>" + tc (m.at) + "</td><td class=\"n " + scoreClass (m.robustness) + "\">" + number (m.robustness, 0) + "</td></tr>";
+                h += "<tr><td>" + tc (m.at) + "</td><td class=\"n " + scoreClass (m.robustness) + "\">" + number (m.robustness, 0) + "</td><td>"
+                     + escape (explain (m.why)) + "</td></tr>";
 
             h += "</table>";
         }

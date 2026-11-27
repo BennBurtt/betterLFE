@@ -131,6 +131,16 @@ MainComponent::MainComponent (const LaunchOptions& launchOptions)
                                 "how they add up around the crossover, and the delay and polarity that would make it right."));
     stageButton.onClick = [this] { showMode (stageButton.getToggleState() ? 5 : 0); };
     addAndMakeVisible (stageButton);
+    // A click on the spectrum freezes what is shown (curves, score, its reasons, the playback
+    // systems); the analysis and the log go on. Another click resumes.
+    spectrum.onClick = [this]
+    {
+        displayFrozen = ! displayFrozen;
+        spectrum.setFrozen (displayFrozen);
+        correlation.setFrozen (displayFrozen);
+    };
+    correlation.onClick = [this] { spectrum.onClick(); };
+
     stageView.onMeasure = [this] (const StageView::Choice& c) { startStageMeasurement (c); };
     stageView.onStop = [this] { endStageMeasurement (tr ("Stopped.")); };
 
@@ -306,9 +316,9 @@ void MainComponent::buildCards()
     // the phase alert threshold and how strict the robustness score is.
     const juce::String levelNames[] = { tr ("Soft"), tr ("Medium"), tr ("Strong") };
     const juce::String levelTips[] = {
-        tr ("Soft: phase alert from a correlation of 0.90; the score tolerates 3 dB of change before counting it."),
-        tr ("Medium: phase alert from 0.75; the score tolerates 2 dB."),
-        tr ("Strong: phase alert from 0.50; the score counts changes from 1 dB, about the smallest audible one.")
+        tr ("Soft: phase alert from a correlation of 0.90; the score tolerates 3 dB of change before counting it (SMPTE ST 202, third octaves)."),
+        tr ("Medium, the reference: phase alert from 0.75; the score tolerates 2 dB (SMPTE ST 202, octave bands). The verdict and the conformance vectors are given at this level."),
+        tr ("Strong: phase alert from 0.50; the score counts changes from 1 dB (SMPTE ST 202, level match of the screen channels).")
     };
 
     for (int i = 0; i < 3; ++i)
@@ -319,7 +329,7 @@ void MainComponent::buildCards()
         button.setClickingTogglesState (true);
         button.setRadioGroupId (41);
         button.setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnLeft : 0) | (i < 2 ? juce::Button::ConnectedOnRight : 0));
-        button.setToggleState (i == 2, juce::dontSendNotification);
+        button.setToggleState (i == 1, juce::dontSendNotification);
         addAndMakeVisible (button);
     }
     decay.format = [] (double v) { return juce::String (v, 2) + " s"; };
@@ -1643,7 +1653,8 @@ void MainComponent::timerCallback()
             auto shown = measured;
             shown.facadeDb = shownFacade;
             shown.lfeDb = shownLfe;
-            spectrum.update (shown, alerts, dt);
+            if (! displayFrozen)
+                spectrum.update (shown, alerts, dt);
         }
 
         // Everything shown as a curve or a number goes through the display
@@ -1659,7 +1670,8 @@ void MainComponent::timerCallback()
                 shownAlerts.curves[c][i] = filters[i].update (alerts.curves[c][i], dt);
         }
 
-        correlation.update (measured, shownAlerts, alerting.threshold, alerting.outOfPhaseOnly);
+        if (! displayFrozen)
+            correlation.update (measured, shownAlerts, alerting.threshold, alerting.outOfPhaseOnly);
 
         // Playback chains, robustness, LFE dependence, overlap
         ChainsInfo info;
@@ -1727,7 +1739,7 @@ void MainComponent::timerCallback()
             }
         }
 
-        if (cards[chainsCard].isVisible())
+        if (cards[chainsCard].isVisible() && ! displayFrozen)
             chainsView.update (info);
 
         if (cards[devCard].isVisible())
@@ -1736,9 +1748,11 @@ void MainComponent::timerCallback()
             devLoudness.set (t);
         }
 
-        spectrum.setScore ((double) displayedScore);
+        if (! displayFrozen)
+            spectrum.setScore ((double) displayedScore);
 
         // Why: the term that costs the most (one or two), or a bass too quiet to judge
+        if (! displayFrozen)
         {
             std::vector<std::pair<juce::String, juce::Colour>> reasons;
 
@@ -1791,12 +1805,13 @@ void MainComponent::timerCallback()
             spectrum.setScoreReasons (std::move (reasons));
         }
 
-        if (roomMode)
+        if (roomMode && ! displayFrozen)
         {
             roomView.update (roomResult, (double) displayedScore, t.hasBass && displayedScore >= 0);
             layoutRoomView();      // as tall as its rows (a row more or less, a description that wraps)
         }
-        spectrum.setOverlap ({ { t.overlap[0].amount, t.overlap[1].amount, t.overlap[2].amount } });
+        if (! displayFrozen)
+            spectrum.setOverlap ({ { t.overlap[0].amount, t.overlap[1].amount, t.overlap[2].amount } });
 
         // History: the strongest value of each indicator over the column
         double alert = 0.0;
@@ -1918,7 +1933,8 @@ void MainComponent::loadState()
     }
     inertia.setValue (settings->getDoubleValue ("inertia", 50.0));
     integration.setValue (settings->getDoubleValue ("integration", 2.0));
-    levelButtons[(size_t) juce::jlimit (0, 2, settings->getIntValue ("alertSensitivity", 3) - 1)].setToggleState (true, juce::dontSendNotification);
+    // Medium is the reference: a level saved before it was (key "alertSensitivity") is not brought back
+    levelButtons[(size_t) juce::jlimit (0, 2, settings->getIntValue ("level", 2) - 1)].setToggleState (true, juce::dontSendNotification);
     decay.setValue (settings->getDoubleValue ("decay", 1.0));
     scoreSpeed.setValue (settings->getDoubleValue ("scoreSpeed", 0.0));
 
@@ -1977,7 +1993,8 @@ void MainComponent::saveState()
     }
     settings->setValue ("inertia", inertia.value());
     settings->setValue ("integration", integration.value());
-    settings->setValue ("alertSensitivity", (int) currentLevel() + 1);
+    settings->setValue ("level", (int) currentLevel() + 1);
+    settings->removeValue ("alertSensitivity");
     settings->setValue ("decay", decay.value());
     settings->setValue ("scoreSpeed", scoreSpeed.value());
 

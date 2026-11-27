@@ -25,7 +25,7 @@ struct ReelSettings
     TransientSettings transients;
     AlertTracker::Options alert;
     PlaybackSimulator::Tuning tuning;
-    PlaybackSimulator::Level level = PlaybackSimulator::Level::strong;
+    PlaybackSimulator::Level level = PlaybackSimulator::Level::medium;     // the reference level (SMPTE ST 202, octave bands)
     double lfeGainDb = 10.0;
     double windowSeconds = 1.0;             // the engine's time / frequency window
     double evaluateSeconds = 0.1;           // the score and the log are worked out this often
@@ -60,9 +60,26 @@ struct ReelReport
     std::array<double, 3> alertSeconds {};  // Phase Alert on L, C, R
     int lfeTimingEvents = 0;
 
-    struct Moment { double at = 0.0, robustness = 100.0; };
+    // Why the score is what it is at one moment: its three factors, the system
+    // behind the interaction and its worst band, the LFE's share of the bass
+    struct Why
+    {
+        double robustness = 100.0, interaction = 0.0, dependence = 0.0, levelDependence = 0.0;
+        double lfeShare = 0.0, downmixChangeDb = 0.0, levelMeanDb = 0.0;
+        std::string system;         // the worst playback system (empty: none moves the bass)
+        int band = -1;              // its band that moves most (0: 20-30, 1: 30-60, 2: 60-90, 3: 90-120 Hz)
+        double changeDb = 0.0;      // and by how much
+    };
+
+    struct Moment { double at = 0.0, robustness = 100.0; Why why; };
+
+    // Over the bass time: the mean of each factor, and the systems that were the worst case
+    double meanInteraction = 0.0, meanDependence = 0.0, meanLevelDependence = 0.0;
+    struct SystemShare { std::string name; double seconds = 0.0, worstChangeDb = 0.0; int band = -1; };
+    std::vector<SystemShare> systems;       // most seconds first
     std::vector<Moment> worst;              // the lowest scores, at least 10 s apart
     std::vector<float> timeline;            // robustness, one value a second (-1: no bass)
+    std::vector<Why> timelineWhy;           // the reasons at that lowest value
 
     // The verdict (see Verdict): gated short-term scores, their 10th percentile, pass or fail
     Verdict::Result verdict;

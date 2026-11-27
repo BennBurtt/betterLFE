@@ -9,7 +9,7 @@
 // algorithm that moves one of them shows up in the tests, and is either a
 // bug or a change of the standard, documented and dated.
 //
-// Default settings: listening level 85 dB(C), level Strong, LFE as heard
+// Default settings: listening level 85 dB(C), level Medium (the reference), LFE as heard
 // (+10 dB in band), one second of silence before each signal. Portable C++17.
 
 #pragma once

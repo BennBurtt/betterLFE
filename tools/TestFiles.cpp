@@ -146,7 +146,7 @@ namespace
             // read-outs averaged over the last four seconds of the file
             if (pos + (size_t) (4 * sampleRate) >= frames)
             {
-                const auto t = simulator.compute (engine.result(), PlaybackSimulator::Level::strong);
+                const auto t = simulator.compute (engine.result(), PlaybackSimulator::Level::medium);
                 const auto& a = engine.result();
                 r.hasBass = r.hasBass || t.hasBass;
 

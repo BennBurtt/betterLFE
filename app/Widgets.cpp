@@ -80,8 +80,8 @@ namespace
     }
 
     // Linear axis: a line every 10 Hz, labelled; a faint one every 5 Hz
-    const int frequencyTicks[] = { 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150 };
-    const int minorTicks[] = { 5, 15, 25, 35, 45, 55, 65, 75, 85, 95, 105, 115, 125, 135, 145 };
+    const int frequencyTicks[] = { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150 };
+    const int minorTicks[] = { 15, 25, 35, 45, 55, 65, 75, 85, 95, 105, 115, 125, 135, 145 };
 }
 
 //==============================================================================
@@ -417,21 +417,24 @@ void FrequencyAxis::drawVerticalGrid (juce::Graphics& g, juce::Rectangle<float> 
         g.fillRect (xFor (f, area), area.getY(), 1.0f, area.getHeight());
 }
 
-void FrequencyAxis::drawLabels (juce::Graphics& g, juce::Rectangle<float> area)
+void FrequencyAxis::drawLabels (juce::Graphics& g, juce::Rectangle<float> area, bool above)
 {
     g.setColour (theme::dimText);
     g.setFont (uiFont (12.0f));
+    const float y = above ? area.getY() - 18.0f : area.getBottom() + 4.0f;
+
+    // The left edge is 5 Hz, the lowest the analysis reads
+    g.drawText ("5", juce::Rectangle<float> (xFor (lo, area) - 4.0f, y, 20.0f, 16.0f), juce::Justification::centredLeft);
 
     for (int f : frequencyTicks)
-        g.drawText (juce::String (f), juce::Rectangle<float> (xFor (f, area) - 20.0f, area.getBottom() + 4.0f, 40.0f, 16.0f),
-                    juce::Justification::centred);
+        g.drawText (juce::String (f), juce::Rectangle<float> (xFor (f, area) - 20.0f, y, 40.0f, 16.0f), juce::Justification::centred);
 }
 
 //==============================================================================
 juce::Rectangle<float> SpectrumPlot::plotArea() const
 {
     return getLocalBounds().toFloat().withTrimmedLeft ((float) FrequencyAxis::leftMargin)
-                                     .withTrimmedRight ((float) FrequencyAxis::rightMargin).withTrimmedTop (30.0f);
+                                     .withTrimmedRight ((float) FrequencyAxis::rightMargin).withTrimmedTop (48.0f);
 }
 
 void SpectrumPlot::update (const Analysis& a, const AlertTracker& alerts, double seconds)
@@ -478,6 +481,26 @@ void SpectrumPlot::mouseExit (const juce::MouseEvent&)
     repaint();
 }
 
+void SpectrumPlot::mouseDown (const juce::MouseEvent& e)
+{
+    if (plotArea().contains (e.position) && onClick)
+        onClick();
+}
+
+// A frozen display says so, and how to resume
+static void drawFrozenBadge (juce::Graphics& g, juce::Rectangle<float> area)
+{
+    const auto text = tr ("Frozen: click to resume (the analysis and the log go on)");
+    const auto font = uiFont (12.5f, true);
+    const float width = std::min (area.getWidth() - 8.0f, textWidth (font, text) + 24.0f);
+    const auto box = juce::Rectangle<float> (area.getCentreX() - width / 2.0f, area.getY() + 4.0f, width, 22.0f);
+    g.setColour (juce::Colour (0xee3a9be0));
+    g.fillRoundedRectangle (box, 4.0f);
+    g.setColour (juce::Colours::white);
+    g.setFont (font);
+    g.drawText (text, box, juce::Justification::centred);
+}
+
 void SpectrumPlot::paint (juce::Graphics& g)
 {
     g.fillAll (theme::plot);
@@ -497,6 +520,7 @@ void SpectrumPlot::paint (juce::Graphics& g)
     g.setColour (theme::dimText);
     g.setFont (uiFont (15.0f));
     g.drawText (tr ("SubGUARD Analyzer : 5Hz - 150Hz"), getLocalBounds().removeFromTop (28), juce::Justification::centred);
+    FrequencyAxis::drawLabels (g, area, true);
 
     // Left axis: a line every 12 dB
     g.setFont (uiFont (12.0f));
@@ -729,6 +753,9 @@ void SpectrumPlot::paint (juce::Graphics& g)
         g.setFont (uiFont (13.0f, true));
         g.drawText (text, box, juce::Justification::centred);
     }
+
+    if (frozen)
+        drawFrozenBadge (g, area);
 }
 
 //==============================================================================
@@ -1020,6 +1047,15 @@ void CorrelationPlot::paint (juce::Graphics& g)
         g.fillRect (cell.getX() + 6.0f, cell.getCentreY() - 1.0f, 12.0f, 2.0f);
         g.drawText (names[c], cell.withTrimmedLeft (22.0f), juce::Justification::centredLeft);
     }
+
+    if (frozen)
+        drawFrozenBadge (g, area);
+}
+
+void CorrelationPlot::mouseDown (const juce::MouseEvent& e)
+{
+    if (plotArea().contains (e.position) && onClick)
+        onClick();
 }
 
 //==============================================================================

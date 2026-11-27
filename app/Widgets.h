@@ -116,10 +116,10 @@ private:
 };
 
 //==============================================================================
-/** Shared linear frequency axis (0 - 150 Hz) of the two plots: every hertz the same width. */
+/** Shared linear frequency axis (5 - 150 Hz) of the two plots: every hertz the same width. */
 struct FrequencyAxis
 {
-    static constexpr double lo = 0.0, hi = 150.0;
+    static constexpr double lo = 5.0, hi = 150.0;
     static constexpr int leftMargin = 62, rightMargin = 22;
 
     static float xFor (double hz, juce::Rectangle<float> area)
@@ -133,7 +133,7 @@ struct FrequencyAxis
     }
 
     static void drawVerticalGrid (juce::Graphics&, juce::Rectangle<float> area);
-    static void drawLabels (juce::Graphics&, juce::Rectangle<float> area);
+    static void drawLabels (juce::Graphics&, juce::Rectangle<float> area, bool above = false);
 };
 
 /** Level spectrum of the L+C+R sum and the LFE, with the alert heat map behind. */
@@ -158,9 +158,15 @@ public:
     void paint (juce::Graphics&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+
+    /** A click on the plot: freeze or resume the display (the owner decides what freezes). */
+    std::function<void()> onClick;
+    void setFrozen (bool on)        { frozen = on; repaint(); }
 
 private:
     juce::Rectangle<float> plotArea() const;
+    bool frozen = false;
 
     std::vector<double> freqs, facadeDb, lfeDb, peakFacade, peakLfe, grid, heatLevel, heatSign;
     double floorDb = -96.0, score = -1.0;
@@ -207,9 +213,15 @@ class CorrelationPlot : public juce::Component
 public:
     void update (const Analysis&, const AlertTracker&, double thresholdToShow, bool outOfPhaseOnly);
     void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+
+    /** A click on the plot: freeze or resume the display, as on the spectrum. */
+    std::function<void()> onClick;
+    void setFrozen (bool on)        { frozen = on; repaint(); }
 
 private:
     juce::Rectangle<float> plotArea() const;
+    bool frozen = false;
 
     std::vector<double> grid;
     std::array<std::vector<double>, 3> curves;

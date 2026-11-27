@@ -344,17 +344,14 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
     if (m.cLC.size() != a.grid.size() || room.p.size() != (size_t) room.seats * points.size())
         return r;
 
-    // The mix's cross-spectral matrix (L, C, R, LFE) at each band point, the
-    // LFE crosses with what chance alone could produce taken out, as in the
-    // playback simulation
+    // The mix's cross-spectral matrix (L, C, R, LFE) at each band point, as
+    // measured, as in the playback simulation
     constexpr int nc = RoomPaths::numChannels;
     std::vector<RoomPaths::ChannelMatrix> mix (points.size());
 
     for (size_t i = 0; i < points.size(); ++i)
     {
         const auto g = (size_t) points[i];
-        const double sigma = m.sigma[g];
-        const double full = std::max (std::min (3.0 * sigma, 0.95), 2.0 * sigma + 1e-9);
         const double powers[3] = { m.pL[g], m.pC[g], m.pR[g] };
         const cd withLfe[3] = { m.cLLfe[g], m.cCLfe[g], m.cRLfe[g] };
         auto& x = mix[i];
@@ -369,8 +366,7 @@ RoomResult RoomSimulator::rate (const RoomPaths& room, const Analysis& a, const 
 
         for (int c = 0; c < 3; ++c)
         {
-            const double coherence = std::abs (withLfe[c]) / (std::sqrt (powers[c] * m.pLfe[g]) + 1e-60);
-            const cd cross = gain * withLfe[c] * std::clamp ((coherence - 2.0 * sigma) / (full - 2.0 * sigma), 0.0, 1.0);
+            const cd cross = gain * withLfe[c];     // as measured, chance coincidences included
             x[(size_t) (c * nc + 3)] = cross;
             x[(size_t) (3 * nc + c)] = std::conj (cross);
         }

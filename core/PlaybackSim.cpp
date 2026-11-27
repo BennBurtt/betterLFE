@@ -339,15 +339,8 @@ void PlaybackSimulator::computeOthers (const Analysis& a, Translation& t, Level 
 
     const double tolerance = tuning.toleranceDb[(size_t) level];
 
-    // A cross-spectrum with what chance could produce taken out (as for the LFE)
-    const bool ownScreenLevel = m.sigmaScreen.size() == n;
-    const auto shrunk = [&] (cd c, double pa, double pb, size_t g, bool screenPair)
-    {
-        const double sigma = screenPair && ownScreenLevel ? m.sigmaScreen[g] : m.sigma[g];
-        const double coherence = std::abs (c) / (std::sqrt (pa * pb) + 1e-60);
-        const double full = std::max (std::min (3.0 * sigma, 0.95), 2.0 * sigma + 1e-9);
-        return c * std::clamp ((coherence - 2.0 * sigma) / (full - 2.0 * sigma), 0.0, 1.0);
-    };
+    // Cross-spectra as measured, chance coincidences included (as for the LFE)
+    const auto shrunk = [] (cd c, double, double, size_t, bool) { return c; };
 
     // Per band: the screen as summed (cancellations in), the same without its
     // cancellations, and each pair's cancellation
@@ -556,18 +549,11 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
     // The LFE as it is played: 10 dB up in a cinema (SMPTE RP 200), or as recorded
     const double lfeGain2 = std::pow (10.0, lfeGainDb / 10.0), lfeGain = std::sqrt (lfeGain2);
 
-    // Cross term with what chance could produce taken out: nothing below
-    // 2 sigma of coherence (chance level), everything above 3 sigma (or above
-    // 0.95 when the short average makes 3 sigma unreachable).
-    std::vector<cd> cFL (n);
-
-    for (size_t g = 0; g < n; ++g)
-    {
-        const double sigma = m.sigma[g];
-        const double coherence = std::abs (m.cFLfe[g]) / (std::sqrt (m.pF[g] * m.pLfe[g]) + 1e-60);
-        const double full = std::max (std::min (3.0 * sigma, 0.95), 2.0 * sigma + 1e-9);
-        cFL[g] = m.cFLfe[g] * std::clamp ((coherence - 2.0 * sigma) / (full - 2.0 * sigma), 0.0, 1.0);
-    }
+    // The cross term as measured, chance coincidences included: two unrelated
+    // sounds sharing the same bass frequencies do interfere over the window,
+    // and that interference is what each system changes. Nothing is taken out,
+    // so the simulation is what the time domain gives (checked by the tests).
+    const std::vector<cd>& cFL = m.cFLfe;
 
     // The systems and their weights
     for (int pol = 0; pol < 2; ++pol)
