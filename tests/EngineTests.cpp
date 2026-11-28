@@ -2914,8 +2914,12 @@ void testDeliverables()
     check (std::all_of (clean.begin(), clean.end(), [] (const DeliverableFinding& f) { return f.pass; }) && cleanEvents.empty(),
            "a clean file passes every check", (double) cleanEvents.size());
     const auto fatal = (size_t) std::count_if (bad.begin(), bad.end(), [] (const DeliverableFinding& f) { return f.fatal; });
-    check (std::none_of (bad.begin(), bad.end(), [] (const DeliverableFinding& f) { return f.pass; }) && badEvents.size() == fatal && fatal == bad.size() - 2,
-           "each fault is caught (true peak, LFE peak, clipping, DC; LFE above 120 Hz and infra as remarks, not logged as failures)", (double) badEvents.size());
+    const auto failedChecks = (size_t) std::count_if (bad.begin(), bad.end(), [] (const DeliverableFinding& f) { return ! f.pass; });
+    check (fatal == 2 && failedChecks == 2 && badEvents.size() == 2,
+           "only the sourced limit fails (true peak and LFE peak, EBU R 128); clipping, DC, LFE above 120 Hz and infra are measured, as information",
+           (double) badEvents.size());
+    check (bad[3].result.find ("0.500") != std::string::npos && bad[4].result.find ("BS.775") != std::string::npos && bad[5].result.find ("BS.1548") != std::string::npos,
+           "the information gives the measure and its reference (DC 0.5 %, BS.775, BS.1548)", 0.0);
     check (std::abs (badTrue - 20.0 * std::log10 (0.95)) < 0.3 && badSample < badTrue - 2.5,
            "true peak read between the samples (4x oversampling)", badTrue);
     check (std::abs (bad[2].at - 3602.0) < 0.01, "the clipping is placed in time", bad[2].at - 3600.0);

@@ -15,6 +15,9 @@ tests `tests/EngineTests.cpp`). Documentation : `docs/ALGORITHME.md` (+ PDF), `d
   après cette mise en garde.
 - Une analogie avec une norme voisine (EBU R 128, BS.1770, EBU Tech 3341 / 3342...) n'est
   pas une source pour le grave : elle se marque « hypothèse ».
+- Contrôles du livrable : seule une limite sourcée fait échouer (aujourd'hui la crête vraie,
+  −1 dBTP, EBU R 128). Une mesure sans limite publiée est donnée « pour information » avec
+  sa référence ; ne jamais lui inventer de seuil, même en « remarque ».
 - Le verdict ne repose que sur des chiffres sourcés : tolérance SMPTE ST 202 (Medium, 2 dB,
   la référence), audibilité ISO 226:2023 (auditeur médian), fenêtre court terme de 3 s
   (convention de mesure EBU Tech 3341). Réussi seulement si chaque valeur court terme

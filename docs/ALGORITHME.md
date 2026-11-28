@@ -1141,24 +1141,28 @@ table pour les trois niveaux de tolérance.
 
 Faits pendant l'analyse de fichiers, sur **chaque voie du fichier telle
 qu'elle est** (pas sur les sommes de l'analyse), à la fréquence
-d'échantillonnage du fichier. Chaque défaut va dans le rapport (« Contrôles du
-livrable ») et dans le journal de la bobine, à l'endroit du pire moment.
+d'échantillonnage du fichier. Seule une limite **sourcée** fait échouer le
+livrable ; le défaut va dans le rapport et dans le journal de la bobine, à
+l'endroit du pire moment. Les autres mesures sont données **pour
+information**, avec leur référence : aucune norme ne leur donne de limite, et
+SubGUARD n'en invente pas.
 
 | Contrôle | Mesure | Limite | Statut |
 |---|---|---|---|
-| True peak | suréchantillonnage 4×, comme UIT-R BS.1770-4 annexe 2 [39] (filtre : sinus cardinal fenêtré de 48 coefficients, pas la table de la norme) | −1 dBTP | limite sourcée, EBU R 128 [40] ; certaines plateformes demandent −2 dBTP |
-| Crête du LFE | la même, sur le LFE seul | −1 dBTP | idem |
-| Écrêtage | 3 échantillons de suite ou plus à pleine échelle | aucun | hypothèse (pratique courante) |
-| Composante continue | moyenne de chaque voie sur le fichier | 0,1 % de la pleine échelle | hypothèse |
-| LFE au-dessus de 120 Hz | Butterworth d'ordre 4 à 120 Hz (passe-haut contre passe-bas), pire seconde où le LFE dépasse −60 dBFS | −30 dB, **remarque** (pas un défaut du livrable) | bande du LFE : sourcée, 120 Hz (UIT-R BS.775 [12]) ; −30 dB : hypothèse. Au-delà, le filtre de l'encodeur retire ce contenu : il est perdu à la diffusion |
-| Infra sous 20 Hz | de 5 Hz (ordre 2, pour ne pas prendre le DC pour de l'infra) à 20 Hz (ordre 4), RMS sur chaque seconde | −40 dBFS, **remarque** (pas un défaut du livrable ; peu de mix le filtrent) | hypothèse. Inaudible, mais l'infra mange la réserve des subs de façade et leur course |
+| True peak | suréchantillonnage 4×, comme UIT-R BS.1770-4 annexe 2 [39] (filtre : sinus cardinal fenêtré de 48 coefficients, pas la table de la norme) | −1 dBTP | **limite sourcée**, EBU R 128 [40] ; certaines plateformes demandent −2 dBTP |
+| Crête du LFE | la même, sur le LFE seul | −1 dBTP | **limite sourcée**, idem |
+| Passages à pleine échelle | 3 échantillons de suite ou plus à pleine échelle, comptés | aucune | information : aucune norme ne compte les échantillons écrêtés ; la limite est la crête vraie |
+| Composante continue | moyenne de chaque voie sur le fichier | aucune | information : aucune limite de livraison publiée trouvée |
+| LFE au-dessus de 120 Hz | Butterworth d'ordre 4 à 120 Hz (passe-haut contre passe-bas), pire seconde où le LFE dépasse −60 dBFS | aucune | information : le LFE ne porte rien au-dessus de 120 Hz (UIT-R BS.775 [12]) et le filtre LFE du cinéma numérique retire 45 dB à 160 Hz, 102 dB à 200 Hz (SMPTE EG 432-2 [49]) ; aucun niveau limite publié. Ce contenu est perdu à la diffusion |
+| Infra sous 20 Hz | de 5 Hz (ordre 2, pour ne pas prendre le DC pour de l'infra) à 20 Hz (ordre 4), RMS sur chaque seconde | aucune | information : bande passante des voies principales dès 20 Hz, du LFE dès 15 Hz (UIT-R BS.1548 [50]) ; aucun niveau limite publié |
 
 Filtres : sections de Butterworth du *Audio EQ Cookbook* (R. Bristow-Johnson).
 
 Vérifié sur 10 s de signaux de synthèse. Un fichier propre passe tout. Le même
-fichier avec ses défauts les fait tous ressortir (true peak, crête du LFE,
-écrêtage placé à la bonne seconde, DC de 0,5 % sur C, 200 Hz dans le LFE,
-10 Hz dans le LFE). Un sinus au quart de la fréquence d'échantillonnage,
+fichier avec ses défauts : seuls la true peak et la crête du LFE échouent ;
+l'écrêtage (placé à la bonne seconde), le DC de 0,5 % sur C, le 200 Hz et le
+10 Hz dans le LFE sont mesurés et donnés pour information, avec leur
+référence. Un sinus au quart de la fréquence d'échantillonnage,
 décalé de 45° et de crête 0,95 (−0,45 dB), a ses échantillons à 0,71 de sa
 crête : la crête échantillon lit −3,46 dBFS, le true peak −0,51 dBTP.
 
@@ -1451,6 +1455,12 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
 48. EBU Tech 3342, *Loudness Range: a measure to supplement EBU R 128
     loudness normalization* (valeurs court terme, porte absolue à −70 LUFS,
     porte relative à −20 LU, percentiles 10 et 95 ; signaux de test).
+49. SMPTE EG 432-2:2006, *Digital Source Processing — D-Cinema Low Frequency
+    Effects (LFE) Channel Audio Characteristics* (réponse de référence du
+    LFE : −3 dB à 125 Hz, −45 dB à 160 Hz, −102 dB à 200 Hz).
+50. UIT-R BS.1548, *User requirements for audio coding systems for digital
+    broadcasting* (bande passante : voies principales 20–20 000 Hz, LFE
+    15–120 Hz).
 
 
 ## Niveau du LFE et réglages

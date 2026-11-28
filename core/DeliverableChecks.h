@@ -28,12 +28,11 @@ class DeliverableChecks
 public:
     struct Limits
     {
+        // The only limit with a source: true peak, EBU R 128. The other measurements are
+        // information: no standard gives a limit for them (see DeliverableChecks::finish).
         double truePeakDbtp = -1.0;         // EBU R 128
-        int clipRun = 3;                    // this many samples in a row at full scale is clipping
-        double dcPercent = 0.1;             // mean over the file, % of full scale
-        double lfeAboveDb = -30.0;          // LFE above 120 Hz against the LFE below, worst second
-        double lfeAboveFloorDbfs = -60.0;   // seconds with a quieter LFE are not judged
-        double infraDbfs = -40.0;           // under 20 Hz, RMS over a second
+        int clipRun = 3;                    // measurement: a run of this many samples at full scale is counted
+        double lfeAboveFloorDbfs = -60.0;   // measurement: seconds with a quieter LFE are not measured
     };
 
     /** `labels`: the name of each channel (L, C, R, LFE, Ls ...); `start`: timeline seconds of the first sample. */

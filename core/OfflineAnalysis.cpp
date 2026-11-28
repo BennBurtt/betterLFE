@@ -784,12 +784,12 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
 
         if (! r.deliverables.empty())
         {
-            h += "<table><tr><th>" + T ("Deliverable check", "Contrôle du livrable") + "</th><th>" + T ("Result", "Résultat") + "</th><th>"
+            h += "<table><tr><th>" + T ("Deliverable check (only the true peak has a sourced limit)", "Contrôle du livrable (seule la crête vraie a une limite sourcée)") + "</th><th>" + T ("Result", "Résultat") + "</th><th>"
                  + T ("Where", "Où") + "</th></tr>";
 
             for (const auto& d : r.deliverables)
-                h += "<tr><td>" + escape (d.name) + "</td><td class=\"" + (d.pass ? "pass" : d.fatal ? "fail" : "fair") + "\">" + escape (d.result)
-                     + (! d.pass && ! d.fatal ? T (" (remark, not a failed delivery)", " (remarque, pas un défaut du livrable)") : std::string()) + "</td><td>"
+                h += "<tr><td>" + escape (d.name) + (d.fatal ? std::string() : T (" (information)", " (information)")) + "</td><td class=\""
+                     + (! d.fatal ? "" : d.pass ? "pass" : "fail") + "\">" + escape (d.result) + "</td><td>"
                      + (d.at >= 0.0 ? tc (d.at) : std::string ("-")) + "</td></tr>";
 
             h += "</table>";

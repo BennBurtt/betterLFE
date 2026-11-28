@@ -263,9 +263,11 @@ std::vector<DeliverableFinding> DeliverableChecks::finish (std::vector<LogEvent>
                 worst = i;
         }
 
-        add (T ("Clipping (3 samples or more at full scale)", "Écrêtage (3 échantillons ou plus à pleine échelle)"),
-             total == 0 ? T ("none", "aucun") : std::to_string (total) + T (" runs, most on ", " passages, surtout sur ") + channels[worst].label,
-             total == 0, total == 0 ? -1.0 : channels[worst].clipAt, logChannel (channels[worst].label), (double) total, "");
+        // Information: no standard counts clipped samples; the true peak (EBU R 128) already catches them
+        add (T ("Runs of 3 samples or more at full scale", "Passages de 3 échantillons ou plus à pleine échelle"),
+             (total == 0 ? T ("none", "aucun") : std::to_string (total) + T (" runs, most on ", " passages, surtout sur ") + channels[worst].label)
+                 + T (". No sourced limit: the true peak (EBU R 128) is the limit.", ". Pas de limite sourcée : la limite est la crête vraie (EBU R 128)."),
+             true, total == 0 ? -1.0 : channels[worst].clipAt, logChannel (channels[worst].label), (double) total, "", false);
     }
 
     // DC offset
@@ -277,8 +279,10 @@ std::vector<DeliverableFinding> DeliverableChecks::finish (std::vector<LogEvent>
             if (dc (i) > dc (worst))
                 worst = i;
 
-        add (T ("DC offset", "Composante continue"), number (dc (worst), 3) + T (" % of full scale on ", " % de la pleine échelle sur ") + channels[worst].label,
-             dc (worst) < limits.dcPercent, -1.0, logChannel (channels[worst].label), dc (worst), "%");
+        // Information: no delivery standard found gives a limit
+        add (T ("DC offset", "Composante continue"), number (dc (worst), 3) + T (" % of full scale on ", " % de la pleine échelle sur ") + channels[worst].label
+                 + T (". No sourced limit.", ". Pas de limite sourcée."),
+             true, -1.0, logChannel (channels[worst].label), dc (worst), "%", false);
     }
 
     // LFE above 120 Hz
@@ -287,9 +291,13 @@ std::vector<DeliverableFinding> DeliverableChecks::finish (std::vector<LogEvent>
         {
             const bool judged = c.aboveAt >= 0.0;
             add (T ("LFE above 120 Hz", "LFE au-dessus de 120 Hz"),
-                 judged ? number (c.aboveWorstDb, 1) + T (" dB against the LFE below 120 Hz (worst second)", " dB face au LFE sous 120 Hz (pire seconde)")
-                        : T ("LFE too quiet to judge", "LFE trop faible pour juger"),
-                 ! judged || c.aboveWorstDb <= limits.lfeAboveDb, c.aboveAt, 3, c.aboveWorstDb, "dB", false);     // -30 dB: a hypothesis, a remark
+                 (judged ? number (c.aboveWorstDb, 1) + T (" dB against the LFE below 120 Hz (worst second)", " dB face au LFE sous 120 Hz (pire seconde)")
+                         : T ("LFE too quiet to measure", "LFE trop faible pour mesurer"))
+                     + T (". The LFE carries nothing above 120 Hz (ITU-R BS.775); a cinema's LFE filter takes 45 dB off at 160 Hz (SMPTE EG 432-2). "
+                          "No level limit is published.",
+                          ". Le LFE ne porte rien au-dessus de 120 Hz (UIT-R BS.775) ; le filtre LFE d'un cinéma retire 45 dB à 160 Hz (SMPTE EG 432-2). "
+                          "Aucune limite de niveau n'est publiée."),
+                 true, c.aboveAt, 3, c.aboveWorstDb, "dB", false);
         }
 
     // Infra-bass
@@ -301,9 +309,11 @@ std::vector<DeliverableFinding> DeliverableChecks::finish (std::vector<LogEvent>
                 worst = i;
 
         const double db = toDb (channels[worst].infraWorst);
-        add (T ("Infra-bass under 20 Hz (PA subwoofers, headroom)", "Infra sous 20 Hz (subs de façade, réserve)"),
-             db < -150.0 ? T ("none", "aucun") : number (db, 1) + T (" dBFS RMS over a second, on ", " dBFS RMS sur une seconde, sur ") + channels[worst].label,
-             db <= limits.infraDbfs, channels[worst].infraAt, logChannel (channels[worst].label), db, "dBFS", false);   // few filter it: a remark
+        add (T ("Infra-bass under 20 Hz", "Infra sous 20 Hz"),
+             (db < -150.0 ? T ("none", "aucun") : number (db, 1) + T (" dBFS RMS over a second, on ", " dBFS RMS sur une seconde, sur ") + channels[worst].label)
+                 + T (". Bandwidth: main channels from 20 Hz, LFE from 15 Hz (ITU-R BS.1548); no level limit is published.",
+                      ". Bande passante : voies principales dès 20 Hz, LFE dès 15 Hz (UIT-R BS.1548) ; aucune limite de niveau n'est publiée."),
+             true, channels[worst].infraAt, logChannel (channels[worst].label), db, "dBFS", false);
     }
 
     return out;
