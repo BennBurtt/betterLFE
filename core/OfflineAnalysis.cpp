@@ -425,13 +425,24 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
 
     std::string h;
     h += "<!doctype html><html lang=\"" + T ("en", "fr") + "\"><head><meta charset=\"utf-8\"><title>" + escape (title) + "</title><style>"
-         "body{font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1d1d1f;margin:28px;max-width:1100px}"
-         "h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 6px;border-bottom:1px solid #ccc;padding-bottom:4px}"
-         "p.note{color:#555;font-size:12px;margin:2px 0 10px}table{border-collapse:collapse;font-size:12.5px;margin:6px 0 10px}"
-         "th,td{border-bottom:1px solid #e3e3e3;padding:4px 8px;text-align:left;vertical-align:top}th{background:#f4f4f6;font-weight:600}"
-         "td.n{text-align:right;font-variant-numeric:tabular-nums}.good{color:#1f7a3a;font-weight:600}.fair{color:#a86a00;font-weight:600}"
-         ".bad{color:#c4271b;font-weight:600}.pass{color:#1f7a3a}.fail{color:#c4271b;font-weight:600}svg{display:block;margin:4px 0 8px}"
-         "@media print{body{margin:10mm}h2{page-break-before:auto}}</style></head><body>";
+         "body{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#1d1d1f;background:#f2f2f5;margin:0;padding:28px}"
+         "main{max-width:1180px;margin:0 auto}"
+         "h1{font-size:26px;font-weight:700;letter-spacing:-0.01em;margin:0 0 4px}"
+         "h2{font-size:19px;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid #e5e5ea}"
+         "h3{font-size:14px;text-transform:uppercase;letter-spacing:0.04em;color:#6e6e73;margin:22px 0 6px}"
+         ".card{overflow-x:auto;background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.04);padding:22px 26px;margin:18px 0}"
+         "p.note{color:#6e6e73;font-size:12.5px;line-height:1.45;margin:4px 0 12px}"
+         "table{border-collapse:separate;border-spacing:0;font-size:13px;margin:8px 0 14px;width:100%}"
+         "th,td{border-bottom:1px solid #ececf0;padding:6px 10px;text-align:left;vertical-align:top}"
+         "th{background:#f7f7fa;font-weight:600;color:#3a3a3c;font-size:12px}"
+         "tr:last-child td{border-bottom:none}"
+         "td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}"
+         ".good{color:#1f7a3a;font-weight:600}.fair{color:#a86a00;font-weight:600}.bad{color:#c4271b;font-weight:600}"
+         ".pass{color:#1f7a3a;font-weight:600}.fail{color:#c4271b;font-weight:600}"
+         "td.pass,td.fail{white-space:nowrap}"
+         "svg{display:block;margin:6px 0 8px;border-radius:8px}"
+         "@media print{body{background:#fff;padding:0}.card{box-shadow:none;border:1px solid #ddd;page-break-inside:avoid}}"
+         "</style></head><body><main>";
     h += "<h1>" + escape (title) + "</h1>";
     h += "<p class=\"note\">" + T ("Bass robustness: 100 = the bass holds on every playback system; under 50 it does not. "
                                    "Timecode ", "Robustesse du grave : 100 = le grave tient sur tous les systèmes de lecture ; sous 50, il ne tient pas. "
@@ -606,6 +617,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         std::array<ReelReport::Band, ChainResult::numBands> programmeBands;
         const auto programme = programmeVerdict (reels, &programmeIntegrated, &programmeBands);
         const double tolerance = reels.front().tuning.toleranceDb[(size_t) reels.front().level];
+        h += "<section class=\"card\">";
         h += "<table><tr><th>" + T ("Programme verdict", "Verdict du programme") + "</th>" + verdictCell (programme) + "<td>"
              + T ("tolerance ", "tolérance ") + reels.front().verdictLevel + " (" + number (tolerance, 0) + " dB), "
              + duration (programme.gatedSeconds) + T (" of bass heard, lowest short-term score ", " de grave entendu, score court terme le plus bas ")
@@ -619,14 +631,15 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
                                         "dans la tolérance (SMPTE ST 202) sur chaque système de lecture d'un cinéma 3.1 conforme. Ni percentile, ni moyenne, "
                                         "ni plafond : aucune norme ne dit combien de temps un grave peut sortir de sa tolérance. Le score intégré (toute la "
                                         "bobine moyennée, puis les systèmes) est donné pour information.")
-             + "</p>";
+             + "</p></section>";
 
         if (reels.size() > 1)
-            h += "<h2>" + T ("Programme, integrated (information)", "Programme, intégré (information)") + "</h2>" + integratedDetail (programmeIntegrated, programmeBands, tolerance);
+            h += "<section class=\"card\"><h2>" + T ("Programme, integrated (information)", "Programme, intégré (information)") + "</h2>"
+                 + integratedDetail (programmeIntegrated, programmeBands, tolerance) + "</section>";
     }
 
     // Summary, one row a reel
-    h += "<table><tr><th>" + T ("Reel", "Bobine") + "</th><th>" + T ("Verdict", "Verdict") + "</th><th>" + T ("Start", "Début") + "</th><th>" + T ("Length", "Durée") + "</th><th>"
+    h += "<section class=\"card\"><table><tr><th>" + T ("Reel", "Bobine") + "</th><th>" + T ("Verdict", "Verdict") + "</th><th>" + T ("Start", "Début") + "</th><th>" + T ("Length", "Durée") + "</th><th>"
          + T ("Bass", "Grave") + "</th><th>" + T ("Short-term mean", "Moyenne court terme") + "</th><th>" + T ("Short-term 10 %", "10 % court terme")
          + "</th><th>" + T ("Min", "Min") + "</th><th>" + T ("Under 50", "Sous 50") + "</th><th>" + T ("Main cause", "Cause principale") + "</th><th>"
          + T ("Bass in the LFE", "Grave dans le LFE")
@@ -635,7 +648,8 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
 
     for (const auto& r : reels)
     {
-        const int failed = (int) std::count_if (r.deliverables.begin(), r.deliverables.end(), [] (const DeliverableFinding& d) { return ! d.pass; });
+        const int failed = (int) std::count_if (r.deliverables.begin(), r.deliverables.end(), [] (const DeliverableFinding& d) { return ! d.pass && d.fatal; });
+        const int remarks = (int) std::count_if (r.deliverables.begin(), r.deliverables.end(), [] (const DeliverableFinding& d) { return ! d.pass && ! d.fatal; });
         const bool bass = r.bassSeconds > 0.0;
         h += "<tr><td>" + escape (r.name) + (r.cancelled ? T (" (stopped)", " (arrêtée)") : "") + "</td>" + verdictCell (r.verdict) + "<td>" + tc (r.startSeconds) + "</td><td class=\"n\">"
              + duration (r.durationSeconds) + "</td><td class=\"n\">" + duration (r.bassSeconds) + "</td>";
@@ -646,16 +660,17 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
                   : "<td colspan=\"6\">" + T ("no bass", "pas de grave") + "</td>";
         h += "<td class=\"n\">" + duration (r.alertSeconds[0]) + " / " + duration (r.alertSeconds[1]) + " / " + duration (r.alertSeconds[2]) + "</td><td class=\"n\">"
              + std::to_string (r.lfeTimingEvents) + "</td><td class=\"n\">" + (r.antiphaseWorstDb < -0.05 ? number (r.antiphaseWorstDb, 1) + " dB" : "-")
-             + "</td><td class=\"" + (failed > 0 ? "fail" : "pass") + "\">" + (r.deliverables.empty() ? "-" : failed > 0 ? std::to_string (failed) + T (" failed", " en défaut") : "OK")
+             + "</td><td class=\"" + (failed > 0 ? "fail" : remarks > 0 ? "fair" : "pass") + "\">" + (r.deliverables.empty() ? "-" : failed > 0 ? std::to_string (failed) + T (" failed", " en défaut") : "OK")
+             + (remarks > 0 ? ", " + std::to_string (remarks) + T (" remark(s)", " remarque(s)") : std::string())
              + "</td></tr>";
     }
 
-    h += "</table>";
+    h += "</table></section>";
 
     // Each reel
     for (const auto& r : reels)
     {
-        h += "<h2>" + escape (r.name) + "</h2><p class=\"note\">" + tc (r.startSeconds) + " - " + tc (r.startSeconds + r.durationSeconds) + " ("
+        h += "<section class=\"card\"><h2>" + escape (r.name) + "</h2><p class=\"note\">" + tc (r.startSeconds) + " - " + tc (r.startSeconds + r.durationSeconds) + " ("
              + duration (r.durationSeconds) + "), " + number (r.sampleRate / 1000.0, 1) + " kHz. " + escape (r.timecodeSource) + ". " + escape (r.channels) + ".</p>";
 
         // The score over time, one point a second: under 50 in red
@@ -773,7 +788,8 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
                  + T ("Where", "Où") + "</th></tr>";
 
             for (const auto& d : r.deliverables)
-                h += "<tr><td>" + escape (d.name) + "</td><td class=\"" + (d.pass ? "pass" : "fail") + "\">" + escape (d.result) + "</td><td>"
+                h += "<tr><td>" + escape (d.name) + "</td><td class=\"" + (d.pass ? "pass" : d.fatal ? "fail" : "fair") + "\">" + escape (d.result)
+                     + (! d.pass && ! d.fatal ? T (" (remark, not a failed delivery)", " (remarque, pas un défaut du livrable)") : std::string()) + "</td><td>"
                      + (d.at >= 0.0 ? tc (d.at) : std::string ("-")) + "</td></tr>";
 
             h += "</table>";
@@ -789,11 +805,11 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
             h += "<tr><td>" + tc (e.start) + "</td><td>" + tc (e.end) + "</td><td>" + EventLog::kindName (e.kind, french) + "</td><td>"
                  + LogEvent::channelName (e.channel) + "</td><td>" + escape (e.detail) + "</td></tr>";
 
-        h += "</table>";
+        h += "</table></section>";
     }
 
     h += "<p class=\"note\">SubGUARD. " + T ("Events are stamped when they are seen: the Phase Alert averages over its Integration time.",
-                                              "Les événements sont datés quand ils sont vus : la Phase Alert moyenne sur son temps d'intégration.") + "</p></body></html>";
+                                              "Les événements sont datés quand ils sont vus : la Phase Alert moyenne sur son temps d'intégration.") + "</p></main></body></html>";
     return h;
 }
 

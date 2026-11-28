@@ -11,6 +11,7 @@
 #include "LogView.h"
 #include "StageView.h"
 #include "OfflineJob.h"
+#include "ReportWindow.h"
 #include "../core/EventLog.h"
 #include "../core/Inertia.h"
 
@@ -163,6 +164,14 @@ private:
     // Stage: the subwoofer / screen alignment of the room, measured with a microphone
     StageView stageView;
     juce::TextButton stageButton { tr ("Stage") };
+    juce::TextButton analyseFilesButton { tr ("Analyse files") };
+
+    // The offline analysis, in its own window; the last report, to save it
+    std::unique_ptr<ReportWindow> reportWindow;
+    std::string lastReportHtml;
+    std::vector<ReelReport> lastReports;
+    void openReportWindow();
+    void saveReport();
     bool stageMode = false;
 
     struct StageRun

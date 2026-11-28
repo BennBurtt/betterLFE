@@ -2913,8 +2913,9 @@ void testDeliverables()
     std::printf ("  a sine at a quarter of the rate: sample peak %.2f dBFS, true peak %.2f dBTP (expected %.2f)\n", badSample, badTrue, 20.0 * std::log10 (0.95));
     check (std::all_of (clean.begin(), clean.end(), [] (const DeliverableFinding& f) { return f.pass; }) && cleanEvents.empty(),
            "a clean file passes every check", (double) cleanEvents.size());
-    check (std::none_of (bad.begin(), bad.end(), [] (const DeliverableFinding& f) { return f.pass; }) && badEvents.size() == bad.size(),
-           "each fault is caught (true peak, LFE peak, clipping, DC, LFE above 120 Hz, infra) and logged", (double) badEvents.size());
+    const auto fatal = (size_t) std::count_if (bad.begin(), bad.end(), [] (const DeliverableFinding& f) { return f.fatal; });
+    check (std::none_of (bad.begin(), bad.end(), [] (const DeliverableFinding& f) { return f.pass; }) && badEvents.size() == fatal && fatal == bad.size() - 2,
+           "each fault is caught (true peak, LFE peak, clipping, DC; LFE above 120 Hz and infra as remarks, not logged as failures)", (double) badEvents.size());
     check (std::abs (badTrue - 20.0 * std::log10 (0.95)) < 0.3 && badSample < badTrue - 2.5,
            "true peak read between the samples (4x oversampling)", badTrue);
     check (std::abs (bad[2].at - 3602.0) < 0.01, "the clipping is placed in time", bad[2].at - 3600.0);

@@ -1000,8 +1000,12 @@ reconnue (29,97 mesuré 29,969).
 
 ## 6. Analyse de fichiers et rapport par bobine
 
-**Ce qui est analysé.** Onglet Log > « Analyser des fichiers... » (ou
-Fichier). Formats acceptés : WAV, BWF ou AIFF. Une bobine peut être :
+**Ce qui est analysé.** Bouton « Analyser des fichiers », à côté de
+« Régie » (ou Fichier). L'analyse s'ouvre dans une fenêtre à part : la
+progression, puis le rapport lu directement dans la fenêtre (vue web du
+système), avec « Enregistrer le rapport... » pour le garder (HTML, plus un
+CSV et une EDL par bobine). Les contrôles dont le seuil est une hypothèse
+(LFE au-dessus de 120 Hz, infra) sortent en remarques, pas en défauts. Formats acceptés : WAV, BWF ou AIFF. Une bobine peut être :
 
 - un fichier multicanal : les voies sont prises selon la disposition que le
   fichier déclare (masque WAVE_FORMAT_EXTENSIBLE), sinon selon le format
@@ -1146,8 +1150,8 @@ livrable ») et dans le journal de la bobine, à l'endroit du pire moment.
 | Crête du LFE | la même, sur le LFE seul | −1 dBTP | idem |
 | Écrêtage | 3 échantillons de suite ou plus à pleine échelle | aucun | hypothèse (pratique courante) |
 | Composante continue | moyenne de chaque voie sur le fichier | 0,1 % de la pleine échelle | hypothèse |
-| LFE au-dessus de 120 Hz | Butterworth d'ordre 4 à 120 Hz (passe-haut contre passe-bas), pire seconde où le LFE dépasse −60 dBFS | −30 dB | bande du LFE : sourcée, 120 Hz (UIT-R BS.775 [12]) ; −30 dB : hypothèse. Au-delà, le filtre de l'encodeur retire ce contenu : il est perdu à la diffusion |
-| Infra sous 20 Hz | de 5 Hz (ordre 2, pour ne pas prendre le DC pour de l'infra) à 20 Hz (ordre 4), RMS sur chaque seconde | −40 dBFS | hypothèse. Inaudible, mais l'infra mange la réserve des subs de façade et leur course |
+| LFE au-dessus de 120 Hz | Butterworth d'ordre 4 à 120 Hz (passe-haut contre passe-bas), pire seconde où le LFE dépasse −60 dBFS | −30 dB, **remarque** (pas un défaut du livrable) | bande du LFE : sourcée, 120 Hz (UIT-R BS.775 [12]) ; −30 dB : hypothèse. Au-delà, le filtre de l'encodeur retire ce contenu : il est perdu à la diffusion |
+| Infra sous 20 Hz | de 5 Hz (ordre 2, pour ne pas prendre le DC pour de l'infra) à 20 Hz (ordre 4), RMS sur chaque seconde | −40 dBFS, **remarque** (pas un défaut du livrable ; peu de mix le filtrent) | hypothèse. Inaudible, mais l'infra mange la réserve des subs de façade et leur course |
 
 Filtres : sections de Butterworth du *Audio EQ Cookbook* (R. Bristow-Johnson).
 

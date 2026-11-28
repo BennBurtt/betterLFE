@@ -131,6 +131,10 @@ MainComponent::MainComponent (const LaunchOptions& launchOptions)
                                 "how they add up around the crossover, and the delay and polarity that would make it right."));
     stageButton.onClick = [this] { showMode (stageButton.getToggleState() ? 5 : 0); };
     addAndMakeVisible (stageButton);
+
+    analyseFilesButton.setTooltip (tr ("Analyse reels or mixes from files, faster than real time, in a window of their own; the report reads there."));
+    analyseFilesButton.onClick = [this] { openReportWindow(); };
+    addAndMakeVisible (analyseFilesButton);
     // A click on the spectrum freezes what is shown (curves, score, its reasons, the playback
     // systems); the analysis and the log go on. Another click resumes.
     spectrum.onClick = [this]
@@ -817,7 +821,7 @@ void MainComponent::resized()
 
         left.push_back ({ &roomButton, roomButton.getButtonText(), 14.0f });
 
-        for (auto* b : { &testButton, &logButton, &stageButton })
+        for (juce::TextButton* b : { &testButton, &logButton, &stageButton, &analyseFilesButton })
             left.push_back ({ b, b->getButtonText(), 6.0f });
 
         right.push_back ({ &listeningButton, listeningButton.getButtonText(), 0.0f });
@@ -1291,7 +1295,22 @@ void MainComponent::startOfflineAnalysis (std::vector<ReelSource> reels)
 
     offlineJob = std::make_unique<OfflineJob> (std::move (reels), rs);
     offlineJob->startThread();
-    showMode (4);
+    openReportWindow();
+    reportWindow->view.showProgress (tr ("Starting..."), 0.0);
+}
+
+void MainComponent::openReportWindow()
+{
+    if (reportWindow == nullptr)
+    {
+        reportWindow = std::make_unique<ReportWindow>();
+        reportWindow->view.onAnalyse = [this] { analyseFiles(); };
+        reportWindow->view.onSave = [this] { saveReport(); };
+        reportWindow->view.onCancel = [this] { if (offlineJob != nullptr) offlineJob->signalThreadShouldExit(); };
+    }
+
+    reportWindow->setVisible (true);
+    reportWindow->toFront (true);
 }
 
 void MainComponent::finishOfflineAnalysis()
@@ -1300,24 +1319,43 @@ void MainComponent::finishOfflineAnalysis()
     job->stopThread (2000);
     auto reports = job->reports;
     logView.setProgress (false, {}, 0.0);
+    openReportWindow();
 
     if (reports.empty())
+    {
+        reportWindow->view.stopped (tr ("Stopped: nothing analysed."));
         return;
+    }
 
     const bool french = currentLanguage() == Language::french;
-    const auto rate = logRate();
     const auto stamp = juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M");
     const auto title = (french ? "SubGUARD - rapport par bobine, " : "SubGUARD - report per reel, ") + stamp;
-    const auto html = OfflineAnalyzer::htmlReport (reports, rate, title.toStdString(), french);
-    const auto rules = eventLog.rules;
+    lastReportHtml = OfflineAnalyzer::htmlReport (reports, logRate(), title.toStdString(), french);
+    lastReports = reports;
 
+    // Shown at once in the window, from a temporary file; saved where the user wants with Save
+    const auto shown = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("SubGUARD report " + stamp + ".html");
+    shown.replaceWithText (juce::String::fromUTF8 (lastReportHtml.c_str()));
+    reportWindow->view.showReport (shown, title);
+}
+
+void MainComponent::saveReport()
+{
+    if (lastReportHtml.empty())
+        return;
+
+    const auto stamp = juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M");
+    const auto rate = logRate();
+    const auto rules = eventLog.rules;
+    const auto html = lastReportHtml;
+    const auto reports = lastReports;
     auto chooser = std::make_shared<juce::FileChooser> (tr ("Save the report"),
                                                         juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                                                             .getChildFile ("SubGUARD report " + stamp + ".html"),
                                                         "*.html");
 
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                          [chooser, html, reports, rate, rules, french] (const juce::FileChooser& fc)
+                          [chooser, html, reports, rate, rules] (const juce::FileChooser& fc)
                           {
                               const auto file = fc.getResult();
 
@@ -1343,9 +1381,6 @@ void MainComponent::finishOfflineAnalysis()
                               if (! ok)
                                   juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export"),
                                                                           tr ("Could not write ") + file.getFullPathName());
-                              else
-                                  file.startAsProcess();       // opens in the browser
-                              (void) french;
                           });
 }
 
@@ -1565,6 +1600,12 @@ void MainComponent::timerCallback()
         else
         {
             const int reel = offlineJob->reel.load();
+
+            if (reportWindow != nullptr)
+                reportWindow->view.showProgress (tr ("Reel ") + juce::String (reel + 1) + " / " + juce::String (offlineJob->numReels()) + ": "
+                                                     + offlineJob->reelName (reel) + "  " + juce::String (juce::roundToInt (100.0 * offlineJob->fraction.load())) + " %",
+                                                 offlineJob->fraction.load());
+
             logView.setProgress (true, tr ("Reel ") + juce::String (reel + 1) + " / " + juce::String (offlineJob->numReels()) + ": "
                                            + offlineJob->reelName (reel) + "  " + juce::String (juce::roundToInt (100.0 * offlineJob->fraction.load())) + " %",
                                  offlineJob->fraction.load());

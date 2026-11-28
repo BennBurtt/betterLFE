@@ -200,11 +200,12 @@ std::vector<DeliverableFinding> DeliverableChecks::finish (std::vector<LogEvent>
     const auto T = [this] (const char* en, const char* fr) { return std::string (french ? fr : en); };
     std::vector<DeliverableFinding> out;
 
-    const auto add = [&] (const std::string& name, const std::string& result, bool pass, double at, int channel, double value, const char* unit)
+    const auto add = [&] (const std::string& name, const std::string& result, bool pass, double at, int channel, double value, const char* unit,
+                          bool fatal = true)
     {
-        out.push_back ({ name, result, pass, at });
+        out.push_back ({ name, result, pass, at, fatal });
 
-        if (! pass && events != nullptr)
+        if (! pass && fatal && events != nullptr)
         {
             LogEvent e;
             e.kind = EventKind::deliverable;
@@ -288,7 +289,7 @@ std::vector<DeliverableFinding> DeliverableChecks::finish (std::vector<LogEvent>
             add (T ("LFE above 120 Hz", "LFE au-dessus de 120 Hz"),
                  judged ? number (c.aboveWorstDb, 1) + T (" dB against the LFE below 120 Hz (worst second)", " dB face au LFE sous 120 Hz (pire seconde)")
                         : T ("LFE too quiet to judge", "LFE trop faible pour juger"),
-                 ! judged || c.aboveWorstDb <= limits.lfeAboveDb, c.aboveAt, 3, c.aboveWorstDb, "dB");
+                 ! judged || c.aboveWorstDb <= limits.lfeAboveDb, c.aboveAt, 3, c.aboveWorstDb, "dB", false);     // -30 dB: a hypothesis, a remark
         }
 
     // Infra-bass
@@ -302,7 +303,7 @@ std::vector<DeliverableFinding> DeliverableChecks::finish (std::vector<LogEvent>
         const double db = toDb (channels[worst].infraWorst);
         add (T ("Infra-bass under 20 Hz (PA subwoofers, headroom)", "Infra sous 20 Hz (subs de façade, réserve)"),
              db < -150.0 ? T ("none", "aucun") : number (db, 1) + T (" dBFS RMS over a second, on ", " dBFS RMS sur une seconde, sur ") + channels[worst].label,
-             db <= limits.infraDbfs, channels[worst].infraAt, logChannel (channels[worst].label), db, "dBFS");
+             db <= limits.infraDbfs, channels[worst].infraAt, logChannel (channels[worst].label), db, "dBFS", false);   // few filter it: a remark
     }
 
     return out;

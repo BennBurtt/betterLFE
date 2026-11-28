@@ -70,7 +70,7 @@ if(SUBGUARD_BUILD_APP)
         app/Lang.cpp)
 
     target_compile_definitions(SubGuard PRIVATE
-        JUCE_WEB_BROWSER=0
+        JUCE_WEB_BROWSER=1
         JUCE_USE_CURL=0
         JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:SubGuard,JUCE_PRODUCT_NAME>"
         JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:SubGuard,JUCE_VERSION>")
@@ -81,6 +81,7 @@ if(SUBGUARD_BUILD_APP)
             juce::juce_audio_devices
             juce::juce_audio_formats
             juce::juce_gui_basics
+            juce::juce_gui_extra
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_lto_flags

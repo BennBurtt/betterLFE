@@ -40,6 +40,7 @@ struct DeliverableFinding
     std::string name, result;
     bool pass = true;
     double at = -1.0;           // timeline seconds of the worst place, -1 when it does not apply
+    bool fatal = true;          // false: a remark (threshold a hypothesis, common practice differs), not a failed delivery
 };
 
 struct ReelReport
