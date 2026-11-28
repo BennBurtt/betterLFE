@@ -468,24 +468,27 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
 
     // Why a score: its factors, the system behind it, the band, the LFE's share
     const char* bandNames[] = { "20-30 Hz", "30-60 Hz", "60-90 Hz", "90-120 Hz" };
-    const auto explain = [&T, &bandNames, &systemName] (const ReelReport::Why& w)
+
+    // A cost as a percentage: one decimal under 1 %, so that a cost is never shown as "0 %"
+    const auto percentCost = [] (double x) { return number (100.0 * x, 100.0 * x < 1.0 ? 1 : 0) + " %"; };
+    const auto explain = [&T, &bandNames, &systemName, &percentCost] (const ReelReport::Why& w)
     {
         std::vector<std::string> parts;
 
-        if (w.interaction >= 0.02)
+        if (w.interaction > 0.0)
             parts.push_back (T ("LFE and screen interfere: worst on ", "LFE et écran interfèrent : pire sur ") + systemName (w.system)
                              + (w.band >= 0 ? ", " + number (w.changeDb, 1) + T (" dB at ", " dB à ") + bandNames[w.band] : std::string())
-                             + " (" + T ("costs ", "coûte ") + number (100.0 * w.interaction, 0) + " %)");
+                             + " (" + T ("costs ", "coûte ") + percentCost (w.interaction) + ")");
 
-        if (w.dependence >= 0.02)
+        if (w.dependence > 0.0)
             parts.push_back (T ("bass leans on the LFE: it carries ", "le grave repose sur le LFE : il en porte ") + number (100.0 * w.lfeShare, 0)
                              + T (" %; a fold-down without it loses ", " % ; un repli sans lui perd ") + number (std::max (0.0, -w.downmixChangeDb), 1)
-                             + " dB (" + T ("costs ", "coûte ") + number (100.0 * w.dependence, 0) + " %)");
+                             + " dB (" + T ("costs ", "coûte ") + percentCost (w.dependence) + ")");
 
-        if (w.levelDependence >= 0.02)
+        if (w.levelDependence > 0.0)
             parts.push_back (T ("a subwoofer 1 to 3 dB off its level moves the bass by ", "un sub décalé de 1 à 3 dB déplace le grave de ")
                              + number (w.levelMeanDb, 1) + T (" dB on average", " dB en moyenne") + " (" + T ("costs ", "coûte ")
-                             + number (100.0 * w.levelDependence, 0) + " %)");
+                             + percentCost (w.levelDependence) + ")");
 
         if (parts.empty())
             return T ("within the tolerance on every system", "dans la tolérance sur tous les systèmes");
@@ -503,7 +506,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
     {
         const double i = r.meanInteraction, d = r.meanDependence, l = r.meanLevelDependence;
 
-        if (std::max ({ i, d, l }) < 0.02)
+        if (std::max ({ i, d, l }) <= 0.0)
             return T ("none", "aucune");
 
         if (i >= d && i >= l)
@@ -531,7 +534,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         if (! t.hasBass)
             return d;
 
-        const auto cost = [] (double x) { return number (100.0 * x, 0) + " %"; };
+        const auto& cost = percentCost;
         const auto out = [tolerance] (double db) { return std::abs (db) > tolerance + 1e-9; };
         const auto cell = [&] (double db)
         {
