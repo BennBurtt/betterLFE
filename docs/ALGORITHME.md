@@ -1057,7 +1057,10 @@ bobine à côté) :
   durée et leur plus grand écart (dB et bande) ; les passages hors tolérance
   (score sous 100 une fois arrondi, secondes voisines réunies à 2 s d'écart
   près), les dix plus coûteux (points perdus × durée) rangés dans le temps,
-  chacun avec son début, sa fin, son plus bas et son pourquoi (le système, l'écart
+  chacun avec son début, sa fin, son plus bas et son pourquoi (pour la
+  dépendance au LFE : les bandes qui deviennent inaudibles sans lui, la part
+  du grave entendu de chacune et la part des auditeurs qui la perdent ; le
+  coût en est la somme des produits) (le système, l'écart
   et la bande, la part du grave dans le LFE et ce qu'un repli sans lui perd,
   le coût de chaque facteur) ; les contrôles du livrable et tous les
   événements.
@@ -1104,7 +1107,8 @@ pire système pour l'interférence, la part du grave dans le LFE et ce que perd
 le repli sans lui, l'écart moyen et le plus grand avec un sub de 1 à 3 dB
 décalé) ; bande par bande, le niveau du grave, la part des auditeurs qui
 l'entendent, les dB qui doublent sa sonie, le niveau de l'écran (L+C+R) et du
-LFE à l'écoute, ce que perd le repli sans LFE et le pire système ; enfin chaque
+LFE à l'écoute, ce que perd le repli sans LFE (en rouge et marqué « inaudible »
+là où une bande entendue disparaît) et le pire système ; enfin chaque
 système, bande par bande, en rouge au-delà de la tolérance, avec son coût.
 Puis, dans le temps (le verdict) : la courbe et les passages hors tolérance,
 chacun avec son pourquoi.

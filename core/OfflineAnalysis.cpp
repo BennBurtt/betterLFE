@@ -10,6 +10,31 @@ namespace subguard
 
 namespace
 {
+    // The bands the downmix without LFE makes inaudible: the share of the bass heard is the band's
+    // power (from its level) times the share of listeners who hear it, as the simulator weights it
+    std::vector<ReelReport::Why::Lost> lostBands (const Translation& t)
+    {
+        std::vector<ReelReport::Why::Lost> lost;
+
+        for (const auto& c : t.chains)
+            if (c.kind == ChainResult::Kind::stereo)
+            {
+                double heard[ChainResult::numBands] = {}, total = 0.0;
+
+                for (int b = 0; b < ChainResult::numBands; ++b)
+                {
+                    heard[b] = std::pow (10.0, t.bandSplDb[(size_t) b] / 10.0) * t.bandAudible[(size_t) b];
+                    total += heard[b];
+                }
+
+                for (int b = 0; b < ChainResult::numBands; ++b)
+                    if (c.bandRated[(size_t) b] > 0.0)
+                        lost.push_back ({ b, heard[b] / (total + 1e-300), c.bandRated[(size_t) b] });
+            }
+
+        return lost;
+    }
+
     std::string number (double v, int decimals, bool sign = false)
     {
         char text[32];
@@ -100,6 +125,8 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
         w.lfeShare = t.lfeShare;
         w.downmixChangeDb = t.downmixChangeDb;
         w.levelMeanDb = t.levelMeanDb;
+
+        w.lost = lostBands (t);
 
         if (t.worstChain >= 0 && (size_t) t.worstChain < t.chains.size() && t.interaction > 0.0)
         {
@@ -481,9 +508,19 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
                              + " (" + T ("costs ", "coûte ") + percentCost (w.interaction) + ")");
 
         if (w.dependence > 0.0)
-            parts.push_back (T ("bass leans on the LFE: it carries ", "le grave repose sur le LFE : il en porte ") + number (100.0 * w.lfeShare, 0)
-                             + T (" %; a fold-down without it loses ", " % ; un repli sans lui perd ") + number (std::max (0.0, -w.downmixChangeDb), 1)
-                             + " dB (" + T ("costs ", "coûte ") + percentCost (w.dependence) + ")");
+        {
+            // What counts: the bands the downmix without LFE makes inaudible, and how much of the heard bass they hold
+            std::string bands;
+
+            for (const auto& l : w.lost)
+                bands += (bands.empty() ? "" : ", ") + std::string (bandNames[l.band]) + " (" + number (100.0 * l.share, 0)
+                         + T (" % of the bass heard, lost for ", " % du grave entendu, perdu pour ") + number (100.0 * l.listeners, 0)
+                         + T (" % of listeners)", " % des auditeurs)");
+
+            parts.push_back (T ("without the LFE, inaudible: ", "sans le LFE, devient inaudible : ") + (bands.empty() ? std::string ("-") : bands)
+                             + T ("; the LFE carries ", " ; le LFE porte ") + number (100.0 * w.lfeShare, 0) + T (" % of the bass", " % du grave")
+                             + " (" + T ("costs ", "coûte ") + percentCost (w.dependence) + ")");
+        }
 
         if (w.levelDependence > 0.0)
             parts.push_back (T ("a subwoofer 1 to 3 dB off its level moves the bass by ", "un sub décalé de 1 à 3 dB déplace le grave de ")
@@ -554,9 +591,16 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
                                 "= 100 x (1 - interférence) x (1 - dépendance au LFE) x (1 - dépendance au niveau)") + "</th></tr>";
         d += "<tr><td>" + T ("Interference on the worst system", "Interférence sur le pire système") + "</td><td class=\"n\">" + cost (t.interaction) + "</td><td>"
              + (t.worstChain >= 0 && t.interaction > 0.0 ? escape (systemName (t.chains[(size_t) t.worstChain].name)) : std::string ("-")) + "</td></tr>";
-        d += "<tr><td>" + T ("Dependence on the LFE", "Dépendance au LFE") + "</td><td class=\"n\">" + cost (t.dependence) + "</td><td>"
-             + T ("the LFE carries ", "le LFE porte ") + number (100.0 * t.lfeShare, 0) + T (" % of the bass; the fold-down without it: ", " % du grave ; le repli sans lui : ")
-             + number (t.downmixChangeDb, 1, true) + " dB</td></tr>";
+        {
+            ReelReport::Why w;
+            w.dependence = t.dependence;
+            w.lfeShare = t.lfeShare;
+            w.lost = lostBands (t);
+            d += "<tr><td>" + T ("Dependence on the LFE (detectability without it)", "Dépendance au LFE (détectabilité sans lui)") + "</td><td class=\"n\">"
+                 + cost (t.dependence) + "</td><td>" + (t.dependence > 0.0 ? escape (explain (w))
+                                                                           : T ("every band heard stays heard without the LFE", "chaque bande entendue le reste sans le LFE"))
+                 + "</td></tr>";
+        }
         d += "<tr><td>" + T ("Dependence on the subwoofer level (1 to 3 dB off)", "Dépendance au niveau du sub (1 à 3 dB d'écart)") + "</td><td class=\"n\">"
              + cost (t.levelDependence) + "</td><td>" + T ("mean change ", "écart moyen ") + number (t.levelMeanDb, 1) + T (" dB, largest ", " dB, plus grand ")
              + number (t.levelDeviationDb, 1, true) + " dB</td></tr></table>";

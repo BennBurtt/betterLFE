@@ -71,6 +71,11 @@ struct ReelReport
         std::string system;         // the worst playback system (empty: none moves the bass)
         int band = -1;              // its band that moves most (0: 20-30, 1: 30-60, 2: 60-90, 3: 90-120 Hz)
         double changeDb = 0.0;      // and by how much
+
+        // The downmix without LFE (detectability): each band that becomes inaudible, its share of
+        // the bass heard, and the share of listeners who lose it
+        struct Lost { int band = -1; double share = 0.0, listeners = 0.0; };
+        std::vector<Lost> lost;
     };
 
     // A passage where the bass leaves the tolerance: from `at` to `end`, its lowest score and why
