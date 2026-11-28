@@ -172,6 +172,7 @@ private:
     std::vector<ReelReport> lastReports;
     void openReportWindow();
     void saveReport();
+    void saveReportFiles (bool withHtml, bool withCsv, bool withEdl);
     bool stageMode = false;
 
     struct StageRun

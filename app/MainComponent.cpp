@@ -1344,6 +1344,37 @@ void MainComponent::saveReport()
     if (lastReportHtml.empty())
         return;
 
+    // What to export: the report, and next to it each reel's events as CSV and as EDL markers
+    auto window = std::make_shared<juce::AlertWindow> (tr ("Save the report"), tr ("What to export:"), juce::MessageBoxIconType::NoIcon);
+    auto htmlBox = std::make_shared<juce::ToggleButton> (tr ("Report (HTML, opens in any browser)"));
+    auto csvBox = std::make_shared<juce::ToggleButton> (tr ("Events of each reel (CSV)"));
+    auto edlBox = std::make_shared<juce::ToggleButton> (tr ("Markers of each reel (EDL, for the timeline)"));
+
+    for (auto& box : { htmlBox, csvBox, edlBox })
+    {
+        box->setToggleState (true, juce::dontSendNotification);
+        box->setSize (360, 26);
+        window->addCustomComponent (box.get());
+    }
+
+    window->addButton (tr ("Save..."), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<MainComponent> safe (this);
+
+    window->enterModalState (true, juce::ModalCallbackFunction::create ([safe, window, htmlBox, csvBox, edlBox] (int result)
+    {
+        if (safe == nullptr || result == 0)
+            return;
+
+        safe->saveReportFiles (htmlBox->getToggleState(), csvBox->getToggleState(), edlBox->getToggleState());
+    }), false);
+}
+
+void MainComponent::saveReportFiles (bool withHtml, bool withCsv, bool withEdl)
+{
+    if (! (withHtml || withCsv || withEdl))
+        return;
+
     const auto stamp = juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M");
     const auto rate = logRate();
     const auto rules = eventLog.rules;
@@ -1355,16 +1386,19 @@ void MainComponent::saveReport()
                                                         "*.html");
 
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                          [chooser, html, reports, rate, rules] (const juce::FileChooser& fc)
+                          [chooser, html, reports, rate, rules, withHtml, withCsv, withEdl] (const juce::FileChooser& fc)
                           {
-                              const auto file = fc.getResult();
+                              auto file = fc.getResult();
 
                               if (file == juce::File())
                                   return;
 
-                              bool ok = file.replaceWithText (juce::String::fromUTF8 (html.c_str()));
+                              // Always an .html file, whatever name was typed
+                              if (! file.hasFileExtension ("html;htm"))
+                                  file = file.withFileExtension ("html");
 
-                              // Next to it, each reel's events as CSV and as markers
+                              bool ok = ! withHtml || file.replaceWithText (juce::String::fromUTF8 (html.c_str()));
+
                               for (const auto& r : reports)
                               {
                                   EventLog reelLog;
@@ -1374,13 +1408,19 @@ void MainComponent::saveReport()
                                       reelLog.add (e);
 
                                   const auto base = file.getFileNameWithoutExtension() + " - " + juce::File::createLegalFileName (juce::String::fromUTF8 (r.name.c_str()));
-                                  ok = file.getSiblingFile (base + ".csv").replaceWithText (juce::String::fromUTF8 (reelLog.toCsv (rate, r.name).c_str())) && ok;
-                                  ok = file.getSiblingFile (base + ".edl").replaceWithText (juce::String::fromUTF8 (reelLog.toEdlMarkers (rate, r.name).c_str())) && ok;
+
+                                  if (withCsv)
+                                      ok = file.getSiblingFile (base + ".csv").replaceWithText (juce::String::fromUTF8 (reelLog.toCsv (rate, r.name).c_str())) && ok;
+
+                                  if (withEdl)
+                                      ok = file.getSiblingFile (base + ".edl").replaceWithText (juce::String::fromUTF8 (reelLog.toEdlMarkers (rate, r.name).c_str())) && ok;
                               }
 
                               if (! ok)
                                   juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export"),
                                                                           tr ("Could not write ") + file.getFullPathName());
+                              else
+                                  file.getParentDirectory().revealToUser();     // shows where the files are
                           });
 }
 
