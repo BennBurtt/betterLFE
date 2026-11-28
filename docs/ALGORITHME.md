@@ -552,36 +552,44 @@ conforme, comme une tolérance.
 | Cinéma, sub en retard ou en avance (±2,5 et ±5 ms) | 1 | T/4 et T/2 à 100 Hz, Mouterde et coll. [45] |
 | Bass management (les six cas) | 1 | |
 
-**Dépendance** : la pénalité de la stéréo sans LFE, sans facteur ajouté,
-c'est-à-dire de ce que le grave perd partout où le LFE manque. Un grave large
-bande entièrement dans le LFE tombe vers 3 à 5.
+**Dépendance : la détectabilité au repli.** Le repli stéréo sans LFE n'est pas
+une salle de cinéma : la tolérance de la ST 202 ne s'y applique pas, et aucune
+norme ne donne de tolérance en dB pour le grave perdu au repli. Ce qui est
+publié :
 
-**L'infra-grave par le filtre de la norme.** Ce que la stéréo perd est
-pondéré, fréquence par fréquence, par ce que laisse passer le coupe-bas
-optionnel du LFE de la RP 2096-1 [42] : 25 Hz, 12 dB/octave (Butterworth
-2ᵉ ordre), soit `|H|² = x / (1 + x)` avec `x = (f / 25)⁴`. C'est le grave
-qu'un cinéma conforme joue à coup sûr : 29 % à 20 Hz, 50 % à 25 Hz, 87 % à
-40 Hz, 98 % à 70 Hz. Une sinusoïde de 20 Hz seule dans le LFE coûte donc peu
-en dépendance.
+- « Elements of the mix that can be heard by the listener in 5.1 channel
+  surround should also be detectable to the listener in a 2.0 downmix »
+  (Free TV Australia OP-60, § 4 [51]), et les downmix ne contiennent pas le LFE
+  (§ 14) ;
+- le LFE s'emploie avec les voies principales : « sending any critical
+  information not just to the LFE channel, since all consumers may not hear
+  it » (Dolby, réponse publiée par TV Technology [52]).
 
-**Pas de cinéma avec ce coupe-bas parmi les systèmes.** La RP 2096-1 permet à
+Le critère est donc la **détectabilité** : une bande que l'auditeur médian
+entend dans le mix (seuil ISO 226:2023 [14], auditeur médian ISO 28961 [27])
+doit rester entendue dans le repli sans LFE. Une bande qui devient inaudible
+coûte sa part du grave entendu × la part des auditeurs qui la perdent. Une
+bande qui reste détectable ne coûte rien, même nettement plus faible. Le
+calcul prend la perte réelle (une bande sans plus rien est perdue), pas la
+limite d'affichage de ±24 dB. (OP-60 exclut de son exigence les éléments du
+seul LFE ; la recommandation de Dolby les vise : SubGUARD suit Dolby.)
+
+L'infra n'a pas de traitement à part : son seuil d'audition est très haut
+(78,1 dB SPL à 20 Hz, 68,7 dB à 25 Hz, 37,5 dB à 63 Hz [14]) ; une infra que
+personne n'entend ne compte pas, une infra entendue que le repli rend
+inaudible compte comme toute autre bande. (Une version précédente pondérait
+l'infra par le coupe-bas de la RP 2096-1 : retirée.)
+
+**Pas de cinéma avec coupe-bas parmi les systèmes.** La RP 2096-1 permet à
 une salle de couper son sub sous 25 Hz, mais ce qu'une salle coupe ne dépend pas
 du mix et aucun mix ne peut l'empêcher : ce cas n'est pas simulé.
 
 | Grave présent uniquement dans le LFE | Dépendance | Score |
 |---|---|---|
-| Sinusoïde à 20 Hz | 0,32 | 68 |
-| 30 Hz | 0,67 | 33 |
-| 40 Hz | 0,87 | 13 |
-| 50 Hz | 0,94 | 6 |
-| 70 Hz | 0,98 | 2 |
-| 100 Hz | 1,00 | 0 |
-| Bruit large bande 20–120 Hz | — | 5 |
-
-À 20 Hz, la dépendance (0,32) est proche de `|H|²` (0,29) : les noyaux étroits
-de la simulation ne mélangent presque plus les points voisins. Le seuil d'audition monte très vite vers le bas
-(78,1 dB SPL à 20 Hz, 68,7 dB à 25 Hz, 37,5 dB à 63 Hz [14]) ; sous 20–25 Hz
-la sensation passe de l'écoute au ressenti corporel [25] (voir 3.8 bis).
+| Sinusoïde à −20 dBFS, de 20 à 100 Hz | 1,00 | 0 |
+| Sinusoïde à 20 Hz, −60 dBFS (sous le seuil) | 0 | — |
+| Bruit large bande 20–120 Hz | — | 3 |
+| LFE sans rapport, 6 dB au-dessus d'un écran audible | 0 (le repli perd du niveau, rien ne devient inaudible) | 82 |
 
 Les chaînes sont calculées sur une moyenne exponentielle de constante 1,5 s,
 qui a la variance d'une fenêtre rectangulaire de 3 s : le court terme d'EBU
@@ -627,13 +635,13 @@ Vérifiées par les tests, sur bruit blanc à −20 dBFS, au niveau Strong, éco
 |---|---|
 | Façade seule, LFE muet | 100 |
 | LFE sans rapport avec la façade, 10 dB sous elle à l'écoute | 100 |
-| LFE 10 dB sous la façade, à 30 % copié sur elle | 83 |
-| LFE sans rapport, aussi fort que la façade | 53 |
-| LFE 10 dB sous la façade, à 60 % copié sur elle | 37 |
-| LFE seul | 5 |
-| LFE sans rapport, 6 dB au-dessus de la façade | 5 |
-| LFE aussi fort que la façade, à 60 % copié sur elle | 3 |
-| LFE 10 dB sous la façade, entièrement copié sur elle | 5 |
+| LFE 10 dB sous la façade, à 30 % copié sur elle | 85 |
+| LFE sans rapport, aussi fort que la façade | 91 |
+| LFE 10 dB sous la façade, à 60 % copié sur elle | 44 |
+| LFE seul | 3 |
+| LFE sans rapport, 6 dB au-dessus de la façade | 82 |
+| LFE aussi fort que la façade, à 60 % copié sur elle | 10 |
+| LFE 10 dB sous la façade, entièrement copié sur elle | 7 |
 | LFE identique à la façade | 0 |
 | LFE identique mais en retard de 5 ms | 0 |
 
@@ -678,9 +686,8 @@ ignorées au démarrage, pour ne pas ramener les anciennes hypothèses.
 | Tolérance Medium | 2 dB | **sourcé** | la même en bandes d'octave, moins 1 dB (ST 202, note du § 6.3) [43] |
 | Tolérance Strong | 1 dB | **sourcé** | appariement de niveau des voies écran (ST 202 A.8) [43] |
 | Poids en retard, en avance | 1 ; 1 | **sourcé** | tout placement admis compte pleinement ; T/4 et T/2 à 100 Hz, T/2 jugé le pire, peu d'effet du sens [45] ; le calibrage aligne le sub sur le centre [9][42] sans dire combien de salles le ratent |
-| Plafond de dépendance au LFE | 1,00 | **sourcé** | la dépendance est la perte du downmix sans LFE, sans facteur ajouté ; le LFE ne porte pas le grave du programme [12][13] |
+| Plafond de dépendance au LFE | 1,00 | **sourcé** | la dépendance est la perte de détectabilité au repli sans LFE, sans facteur ajouté (OP-60 [51], Dolby [52], ISO 226 [14]) |
 | Dépendance au niveau : poids | 1 | **sourcé** | un sub à ±1–3 dB reste dans la tolérance du canal sub [42][43] : un système conforme comme un autre |
-| Infra-grave : fréquence, ordre du coupe-bas | 25 Hz ; 2 | **sourcé** | coupe-bas optionnel du LFE, 12 dB/octave (RP 2096-1 § 6) [42] |
 | Pires places : poids, part (Room Sim) | 0 ; 10 % | **sourcé** | une salle se juge sur la moyenne spatiale de sa zone d'écoute (ST 202 A.3.5) [43] ; Room Sim est hors du score |
 | Creux contre pics : marge (Room Sim) | 0 | **sourcé** | la tolérance ST 202 est symétrique (±3 dB) : un creux compte comme un pic. Un creux n'est détecté qu'à une taille plus grande [35], mesuré au-dessus de 63 Hz seulement |
 
@@ -704,17 +711,18 @@ Frequencies », *JAES* 45(3), 116–128 (1997), pour la marge creux / pics.
 | ATSC A/52 (AC-3, E-AC-3) [18], Dolby [13] | Le downmix deux canaux réunit tous les canaux sauf le LFE |
 | EBU Tech 3343 / UIT-R BS.1770 [19] | Le LFE est exclu de la mesure de sonie : un grave placé dans le LFE échappe au contrôle de loudness |
 | Netflix, spécifications de mixage [20] | Un stéréo fabriqué à la main peut inclure le LFE, replié entre −8 et −12 dB et filtré à 200 Hz ou moins |
-
+| Free TV Australia OP-60 [51] | Ce qui s'entend en 5.1 doit rester détectable dans le downmix 2.0 (hors éléments du seul LFE) ; les downmix ne contiennent pas le LFE |
+| Dolby, via TV Technology [52] | Ne pas envoyer d'information importante au seul LFE : tous les auditeurs ne l'entendent pas |
 | ISO 226:2023 [14] | Seuil d'audition : 78,1 dB SPL à 20 Hz, 68,7 dB à 25 Hz, 37,5 dB à 63 Hz ; applicable aux bandes de bruit d'un tiers d'octave ou plus étroites (note 1) |
 | Møller & Pedersen 2004 [25] | Sous 20 Hz environ, le son perd son caractère tonal ; le ressenti corporel (vibration) apparaît 20 à 25 dB au-dessus du seuil d'audition |
 | Mesures de téléviseurs et de petites enceintes [26] | Extension dans le grave : 60 Hz est déjà une bonne valeur pour un téléviseur ; les petits haut-parleurs coupent vers 150 Hz |
 
-Les premières vont dans le même sens : ce qui n'existe que dans le LFE peut manquer.
-Mesurer la dépendance par ce que perd la stéréo sans LFE est donc la traduction
-directe de ces textes. Aucune ne donne de seuil chiffré (« à partir de quelle
-part le LFE porte trop »), ni de statistique sur la proportion de spectateurs
-écoutant sans caisson. La dépendance est donc prise telle quelle (plafond 1,00,
-sans facteur), et le verdict (6 ter) demande qu'elle reste dans la tolérance.
+Elles vont dans le même sens : ce qui n'existe que dans le LFE peut manquer.
+Aucune ne donne de tolérance en dB pour le grave perdu au repli ; le seul
+critère chiffrable est la détectabilité d'OP-60, mesurée avec le seuil d'ISO
+226 (auditeur médian). La dépendance est donc la perte de détectabilité au
+repli sans LFE (3.6), sans facteur ajouté, et le verdict (6 ter) demande
+qu'aucune bande entendue ne devienne inaudible sans le LFE.
 
 Le repli manuel décrit par Netflix n'est pas simulé : à −10 dB, le LFE y arrive
 20 dB sous son niveau de salle, ce qui change peu le résultat.
@@ -1075,7 +1083,7 @@ sourcés :
 | Tolérance | 2 dB au niveau Medium, la référence (SMPTE ST 202, bandes d'octave [43]) | sourcé |
 | Ce qui compte | une valeur dont l'auditeur médian entend le grave (seuil ISO 226:2023 [14], auditeur médian ISO 28961 [27]) | sourcé |
 | Fenêtre | court terme de 3 s, mis à jour toutes les 0,1 s (EBU Tech 3341 [47]) | convention de mesure |
-| Règle | réussi seulement si **chaque** valeur court terme entendue reste dans la tolérance sur chaque système (score 100 une fois arrondi) | aucune agrégation ajoutée |
+| Règle | réussi seulement si **chaque** valeur court terme entendue reste dans la tolérance sur chaque système cinéma et bass management, et si aucune bande entendue ne devient inaudible au repli sans LFE (score 100 une fois arrondi) | aucune agrégation ajoutée ; repli : détectabilité, OP-60 [51], Dolby [52] |
 
 Aucune norme ne dit combien de temps un grave peut sortir de sa tolérance : il
 n'y a donc ni percentile, ni moyenne sur la bobine, ni plafond. (Une version
@@ -1461,6 +1469,14 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
 50. UIT-R BS.1548, *User requirements for audio coding systems for digital
     broadcasting* (bande passante : voies principales 20–20 000 Hz, LFE
     15–120 Hz).
+51. Free TV Australia, *Operational Practice OP-60: Multi-Channel Sound Track
+    Down-Mix and Up-Mix*, Issue 3, novembre 2014 (§ 4 : ce qui s'entend en 5.1
+    doit rester détectable dans le downmix 2.0, hors LFE ; § 14 : les downmix
+    ne contiennent pas le LFE).
+52. TV Technology, « What About the Sub-bass? », 22 mai 2007 (LFE de Dolby
+    Digital : « sending any critical information not just to the LFE
+    channel, since all consumers may not hear it » ; le LFE disparaît du
+    downmix stéréo).
 
 
 ## Niveau du LFE et réglages

@@ -541,6 +541,14 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
             return std::string ("<td class=\"n") + (out (db) ? " bad" : "") + "\">" + number (db, 1, true) + "</td>";
         };
 
+        // The downmix without LFE is judged on detectability: red only where a band heard becomes inaudible
+        const auto downmixCell = [&] (const ChainResult& c, int b)
+        {
+            const bool lost = c.bandRated[(size_t) b] > 0.0;
+            return std::string ("<td class=\"n") + (lost ? " bad" : "") + "\">" + number (c.bandChangeDb[(size_t) b], 1, true)
+                   + (lost ? T (" (inaudible)", " (inaudible)") : std::string()) + "</td>";
+        };
+
         d += "<table><tr><th>" + T ("Integrated score", "Score intégré") + "</th><th class=\"n\">" + number (t.robustness, 0)
              + "</th><th>" + T ("= 100 x (1 - interference) x (1 - LFE dependence) x (1 - level dependence)",
                                 "= 100 x (1 - interférence) x (1 - dépendance au LFE) x (1 - dépendance au niveau)") + "</th></tr>";
@@ -577,7 +585,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
             d += "<tr><td>" + std::string (bandNames[b]) + "</td><td class=\"n\">" + number (t.bandSplDb[(size_t) b], 1) + "</td><td class=\"n\">"
                  + number (100.0 * t.bandAudible[(size_t) b], 0) + " %</td><td class=\"n\">" + number (t.bandDoublingDb[(size_t) b], 1) + "</td><td class=\"n\">"
                  + number (band.screenDb, 1) + "</td><td class=\"n\">" + number (band.lfeDb, 1) + "</td>"
-                 + (stereo != nullptr ? cell (stereo->bandChangeDb[(size_t) b]) : std::string ("<td>-</td>"))
+                 + (stereo != nullptr ? downmixCell (*stereo, b) : std::string ("<td>-</td>"))
                  + "<td>" + (worst != nullptr ? escape (systemName (worst->name)) + ": " + number (worst->bandChangeDb[(size_t) b], 1, true) + " dB" : std::string ("-"))
                  + "</td></tr>";
         }
@@ -600,14 +608,16 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
             d += "<tr><td>" + escape (systemName (c.name)) + "</td>";
 
             for (int b = 0; b < ChainResult::numBands; ++b)
-                d += cell (c.bandChangeDb[(size_t) b]);
+                d += c.kind == ChainResult::Kind::stereo ? downmixCell (c, b) : cell (c.bandChangeDb[(size_t) b]);
 
             d += "<td class=\"n\">" + cost (c.penalty) + "</td></tr>";
         }
 
         d += "</table><p class=\"note\">" + T ("Changes against the mix as approved, in dB; in red, beyond the tolerance of ",
                                                "Écarts face au mix validé, en dB ; en rouge, au-delà de la tolérance de ")
-             + number (tolerance, 1) + " dB. " + T ("A band costs nothing within the tolerance, then in proportion to what goes beyond it, "
+             + number (tolerance, 1) + " dB; " + T ("for the downmix without LFE, where a band heard becomes inaudible (Free TV OP-60, detectability). ",
+                                                                       "pour le repli sans LFE, là où une bande entendue devient inaudible (Free TV OP-60, détectabilité). ")
+             + T ("A band costs nothing within the tolerance, then in proportion to what goes beyond it, "
                                                     "counted in doublings of loudness at its level, weighted by its share of the bass heard.",
                                                     "Une bande ne coûte rien dans la tolérance, puis en proportion de ce qui la dépasse, compté en "
                                                     "doublements de sonie à son niveau, pondéré par sa part du grave entendu.") + "</p>";

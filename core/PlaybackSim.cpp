@@ -1,4 +1,5 @@
 #include "PlaybackSim.h"
+#include "Verdict.h"
 #include "Loudness532.h"
 
 #include <algorithm>
@@ -532,14 +533,6 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
     Translation t;
     const double tolerance = tuning.toleranceDb[(size_t) level];
 
-    // What a conforming cinema is sure to play of each frequency: |H|^2 of the LFE high-pass that
-    // SMPTE RP 2096-1 allows (Butterworth, 25 Hz, 12 dB/octave by default)
-    const auto stereoRelevance = [this] (double hz)
-    {
-        const double x = std::pow (hz / std::max (tuning.infraHighPassHz, 1.0), 2.0 * std::max (tuning.infraHighPassOrder, 1));
-        return x / (1.0 + x);
-    };
-
     const auto& m = a.matrix;
     const auto n = a.grid.size();
 
@@ -601,7 +594,6 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
     // is logarithmic, so each point stands for a width proportional to its
     // frequency.
     double reference[numBands] = {}, referenceTotal = 0.0, weightTotal = 0.0, bandWeight[numBands] = {};
-    double smallSystems[numBands] = {};     // reference bass weighted by how much a small system would render it
     double screenTotal = 0.0, lfeTotal = 0.0, screenChannels = 0.0;
     std::vector<double> referencePower (n, 0.0);
 
@@ -620,7 +612,6 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         const double power = referencePower[g];
         reference[b] += hz * power;
         bandWeight[b] += hz;
-        smallSystems[b] += hz * power * stereoRelevance (hz);
         referenceTotal += hz * power;
         weightTotal += hz;
         screenTotal += hz * m.pF[g];
@@ -831,13 +822,27 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             const double heardBand = band[b] * audible (b, splOf (b, band[b]));
             const double share = std::max (heardReference[b] / (heardTotal + 1e-60),
                                            heardBand / (std::max (heardTotal, heardBand) + 1e-60));
-            const double rated = rateChange (chain.bandChangeDb[(size_t) b], tolerance, doubling[b]);
+            // The stereo downmix without LFE: judged on detectability, not on the tolerance. What
+            // is heard in multichannel should stay detectable in the downmix (Free TV Australia
+            // OP-60, 4); critical information is not sent to the LFE alone (Dolby, LFE usage). A
+            // band fails when the median listener hears it in the reference and no longer does
+            // without the LFE (ISO 226:2023 threshold, ISO 28961); it costs its share of the bass
+            // heard times the share of listeners who lose it. A band that stays detectable costs
+            // nothing, however much quieter.
+            if (isStereo)
+            {
+                const double heardBefore = t.bandAudible[(size_t) b];
+                // The real change, not the display limit of +/- 24 dB: a band with nothing left is gone
+                const double realChangeDb = 10.0 * std::log10 (std::max (band[b], 1e-300) / std::max (reference[b], 1e-300));
+                const double heardAfter = t.audibleAt (b, realChangeDb, tuning.thresholdSpreadDb, tuning.audibility);
+                const bool lost = heardBefore >= Verdict::heardGate && heardAfter < Verdict::heardGate;
+                chain.bandRated[(size_t) b] = lost ? heardBefore - heardAfter : 0.0;
+                chain.penalty += heardReference[b] / (heardTotal + 1e-60) * chain.bandRated[(size_t) b];
+                continue;
+            }
 
-            // In a stereo downmix, the very bottom of the spectrum does not
-            // count: it is felt in a cinema, not heard on the systems a
-            // downmix is played on.
-            const double relevance = isStereo && reference[b] > 0.0 ? smallSystems[b] / reference[b] : 1.0;
-            chain.penalty += share * rated * relevance;
+            const double rated = rateChange (chain.bandChangeDb[(size_t) b], tolerance, doubling[b]);
+            chain.penalty += share * rated;
         }
 
         // Zwicker model: the playback systems are rated on the loudness of the whole bass (the

@@ -521,14 +521,11 @@ void MainComponent::buildCards()
     {
         const auto db = [] (double v) { return juce::String (v, 1) + " dB"; };
         const auto plain = [] (double v) { return juce::String (v, 2); };
-        const auto hz = [] (double v) { return juce::String ((int) v) + " Hz"; };
         dTolSoft.format = dTolMedium.format = dTolStrong.format = db;
         dLate.format = dEarly.format = dCeiling.format = dLevelWeight.format = dWorstWeight.format = dDips.format = plain;
         dWorstShare.format = [] (double v) { return juce::String (juce::roundToInt (100.0 * v)) + " %"; };
-        dInfraHz.format = hz;
-        dInfraOrder.format = [] (double v) { return juce::String (juce::roundToInt (v)) + " (" + juce::String (6 * juce::roundToInt (v)) + " dB/oct)"; };
         const juce::String sectionTitles[] = { tr ("Tolerances (Soft, Medium, Strong)"), tr ("Cinema subwoofer off its place"), tr ("LFE dependence"),
-                                               tr ("Infra-bass (LFE high-pass)"),
+                                               juce::String(),      // no longer used (the infra-bass is judged by its audibility)
                                                tr ("Rooms (Room Sim)") };
 
         for (size_t i = 0; i < devSections.size(); ++i)
@@ -540,8 +537,6 @@ void MainComponent::buildCards()
 
         dTolSoft.setTooltip (tr ("How many dB a band may change on a playback system before it starts to count, at each level."));
         dCeiling.setTooltip (tr ("How much of the score a bass entirely in the LFE can take away. At 1.00 'LFE alone' scores near 2; about 0.80 puts it near 20."));
-        dInfraHz.setTooltip (tr ("The LFE dependence counts each band by what a high-pass of this corner and order lets through: "
-                                 "the bass a conforming cinema is sure to play."));
         dLevelWeight.setTooltip (tr ("How much the LFE level dependence counts in the score (1: as any playback system)."));
         dWorstWeight.setTooltip (tr ("Room Sim: room score = (1 - weight) x mean seat score + weight x score of the worst seats. "
                                  "0 is the plain mean."));
@@ -565,9 +560,6 @@ void MainComponent::buildCards()
                                             "at reception and must not carry the programme's bass (ITU-R BS.775, Dolby)."));
             dLevelWeight.setEvidence (true, tr ("Sourced: a subwoofer 1 to 3 dB off its level is within the 3 dB a calibrated cinema allows (SMPTE ST 202 6.3, "
                                                 "RP 2096-1 8.6); each case is rated as a playback system, weight 1."));
-            const auto infra = tr ("Sourced: the optional LFE high-pass of SMPTE RP 2096-1 (6): 25 Hz, 12 dB/octave (second order).");
-            dInfraHz.setEvidence (true, infra);
-            dInfraOrder.setEvidence (true, infra);
             const auto worst = tr ("Sourced: a room is judged on the spatial average of its listening area (SMPTE ST 202 A.3.5): weight 0. Room Sim is not in the score.");
             dWorstWeight.setEvidence (true, worst);
             dWorstShare.setEvidence (true, worst);
@@ -590,8 +582,6 @@ void MainComponent::buildCards()
             dLate.setValue (d.lateRelevance);
             dEarly.setValue (d.earlyRelevance);
             dCeiling.setValue (d.dependenceCeiling);
-            dInfraHz.setValue (d.infraHighPassHz);
-            dInfraOrder.setValue (d.infraHighPassOrder);
             dLevelWeight.setValue (d.levelDependenceWeight);
             dWorstWeight.setValue (d.roomWorstWeight);
             dWorstShare.setValue (d.roomWorstShare);
@@ -636,7 +626,6 @@ void MainComponent::buildCards()
             group (left, 0, { &dTolSoft, &dTolMedium, &dTolStrong });
             group (left, 1, { &dLate, &dEarly });
             group (left, 2, { &dCeiling, &dLevelWeight });
-            group (right, 3, { &dInfraHz, &dInfraOrder });
             group (right, 4, { &dWorstWeight, &dWorstShare, &dDips });
         };
         card.setDesignSize (780, 610);
@@ -1573,7 +1562,7 @@ void MainComponent::showListeningMenu()
 std::vector<LabelledSlider*> MainComponent::devSliders()
 {
     return { &dTolSoft, &dTolMedium, &dTolStrong, &dLate, &dEarly, &dCeiling,
-             &dInfraHz, &dInfraOrder, &dLevelWeight, &dWorstWeight, &dWorstShare, &dDips };
+             &dLevelWeight, &dWorstWeight, &dWorstShare, &dDips };
 }
 
 void MainComponent::applyDevSettings()
@@ -1583,8 +1572,6 @@ void MainComponent::applyDevSettings()
     t.lateRelevance = dLate.value();
     t.earlyRelevance = dEarly.value();
     t.dependenceCeiling = dCeiling.value();
-    t.infraHighPassHz = dInfraHz.value();
-    t.infraHighPassOrder = juce::roundToInt (dInfraOrder.value());
     t.levelDependenceWeight = dLevelWeight.value();
     t.roomWorstWeight = dWorstWeight.value();
     t.roomWorstShare = dWorstShare.value();
@@ -2062,7 +2049,7 @@ void MainComponent::loadState()
 
     {
         const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devCeiling",
-                               "devInfraHz", "devInfraOrder", "devLevelWeight", "devRoomWorstWeight", "devRoomWorstShare", "devDipAllowance" };
+                               "devLevelWeight", "devRoomWorstWeight", "devRoomWorstShare", "devDipAllowance" };
         int index = 0;
 
         for (auto* slider : devSliders())
@@ -2125,7 +2112,7 @@ void MainComponent::saveState()
 
     {
         const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devCeiling",
-                               "devInfraHz", "devInfraOrder", "devLevelWeight", "devRoomWorstWeight", "devRoomWorstShare", "devDipAllowance" };
+                               "devLevelWeight", "devRoomWorstWeight", "devRoomWorstShare", "devDipAllowance" };
         int index = 0;
 
         for (auto* slider : devSliders())
@@ -2133,7 +2120,7 @@ void MainComponent::saveState()
 
         settings->setValue ("devVersion", devSettingsVersion);
 
-        for (const char* gone : { "devInfraWeight", "devInfraLo", "devInfraHi", "devLevelRed" })
+        for (const char* gone : { "devInfraWeight", "devInfraLo", "devInfraHi", "devLevelRed", "devInfraHz", "devInfraOrder", "devHighPass" })
             settings->removeValue (gone);
     }
     settings->setValue ("inertia", inertia.value());

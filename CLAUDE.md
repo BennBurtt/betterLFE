@@ -22,6 +22,11 @@ tests `tests/EngineTests.cpp`). Documentation : `docs/ALGORITHME.md` (+ PDF), `d
   la référence), audibilité ISO 226:2023 (auditeur médian), fenêtre court terme de 3 s
   (convention de mesure EBU Tech 3341). Réussi seulement si chaque valeur court terme
   entendue reste dans la tolérance. Pas de percentile, de moyenne ni de plafond.
+- La tolérance ST 202 s'applique aux systèmes cinéma et bass management. Le repli stéréo
+  sans LFE est jugé sur la détectabilité (Free TV OP-60 § 4, Dolby : rien d'important dans
+  le seul LFE ; seuil ISO 226, auditeur médian) : une bande entendue doit rester entendue
+  sans le LFE. Pas de tolérance en dB au repli.
+- Aucun système avec coupe-bas cinéma (RP 2096-1) : ce que coupe une salle ne dépend pas du mix.
 
 ## Méthode de travail
 

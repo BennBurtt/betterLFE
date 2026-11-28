@@ -1276,10 +1276,8 @@ static void testPlaybackChains()
         check (c.penalty <= expected + 1e-9, "a system's penalty never exceeds its worst band", c.penalty);
     }
     {
-        // Infra-bass carried by the LFE alone is felt in a cinema, not heard in a
-        // downmix: the lower the tone, the less its absence counts.
-        double previous = -1.0;
-
+        // Detectability (Free TV OP-60, ISO 226): a tone heard only in the LFE disappears in the
+        // downmix: the dependence is the share of listeners who lose it, whatever its frequency
         for (double hz : { 20.0, 30.0, 40.0, 50.0, 70.0, 100.0 })
         {
             LfeEngine e (sampleRate, 1.0, 0.0);
@@ -1287,23 +1285,56 @@ static void testPlaybackChains()
             s.lfe = sine (hz, -20.0, 5.0);
             run (e, s);
             const auto t = sim.compute (e.result());
-            check (t.dependence >= previous - 1e-9, "dependence grows with frequency", t.dependence);
-            previous = t.dependence;
+            check (t.dependence > 0.95, "a tone heard only in the LFE is lost without it: full dependence", t.dependence);
+            std::printf ("  LFE alone, %3.0f Hz tone: dependence %.2f, robustness %.0f\n", hz, t.dependence, t.robustness);
+        }
 
-            // A 20 Hz tone alone in the LFE: the dependence counts it by what the RP 2096-1 high-pass lets
-            // through (29 % for a pure tone, a little more over the analysis bins)
-            if (hz <= 20.0)
-                check (t.dependence > 0.25 && t.dependence < 0.40, "20 Hz in the LFE alone: counted through the 25 Hz high-pass (about 30 %)", t.dependence);
+        // The same 20 Hz tone 40 dB lower is under the threshold (78 dB SPL at 20 Hz): nothing heard, nothing lost
+        {
+            LfeEngine e (sampleRate, 1.0, 0.0);
+            Scene s;
+            s.lfe = sine (20.0, -60.0, 5.0);
+            run (e, s);
+            const auto t = sim.compute (e.result());
+            check (t.dependence < 1e-9, "an LFE tone nobody hears costs no dependence", t.dependence);
+        }
 
-            // Above, the dependence follows |H|^2 of the same filter: 98 % at 70 Hz, 99.6 % at 100 Hz
-            if (hz >= 70.0)
+        // A gunshot mixed with its boom only in the LFE, the screen carrying only highs (2 kHz): the boom
+        // is heard, and the downmix without LFE has no bass left: it fails, even quiet
+        for (double lfeDb : { -30.0, -60.0 })
+        {
+            LfeEngine e (sampleRate, 1.0, 0.0);
+            Scene s;
+            s.c = sine (2000.0, -12.0, 8.0);
+            auto boom = noise (8.0, 9);
+            double a = 0.0, b = 0.0, hp = 0.0, rms = 0.0;
+            const double lo = 1.0 - std::exp (-2.0 * pi * 90.0 / sampleRate), hi = 1.0 - std::exp (-2.0 * pi * 25.0 / sampleRate);
+
+            for (auto& v : boom)
             {
-                const double x = std::pow (hz / PlaybackSimulator::infraHighPassHz, 4.0);
-                check (std::abs (t.dependence - PlaybackSimulator::dependenceCeiling * x / (1.0 + x)) < 0.01,
-                       "70 Hz and above: the dependence is what the RP 2096-1 high-pass lets through", t.dependence);
+                a += lo * (v - a); b += lo * (a - b); hp += hi * (b - hp);
+                v = (float) (b - hp);
+                rms += v * v;
             }
 
-            std::printf ("  LFE alone, %3.0f Hz tone: dependence %.2f, robustness %.0f\n", hz, t.dependence, t.robustness);
+            s.lfe = scaled (boom, std::pow (10.0, lfeDb / 20.0) / std::sqrt (rms / (double) boom.size()));
+            run (e, s);
+            const auto t = sim.compute (e.result(), PlaybackSimulator::Level::medium);
+            std::printf ("  boom only in the LFE at %.0f dBFS, screen 2 kHz only: dependence %.2f, score %.0f\n", lfeDb, t.dependence, t.robustness);
+            check (t.dependence > 0.8 && t.robustness < 20.0, "a boom only in the LFE, highs only on the screen: lost in the downmix, the score falls", t.robustness);
+        }
+
+        // An unrelated LFE 6 dB above the screen: the downmix loses level, but the screen's bass stays
+        // detectable: no dependence
+        {
+            LfeEngine e (sampleRate, 1.0, 0.0);
+            Scene s;
+            s.c = noise (8.0, 41);
+            s.lfe = scaled (noise (8.0, 42), std::pow (10.0, (6.0 - 10.0) / 20.0));
+            run (e, s);
+            const auto t = sim.compute (e.result());
+            check (t.dependence < 1e-9 && t.downmixChangeDb < -5.0, "an LFE above an audible screen: the downmix loses level, nothing becomes undetectable",
+                   t.downmixChangeDb);
         }
 
         // Audibility point by point: two tones in the same rating band (30-60 Hz), at the same
