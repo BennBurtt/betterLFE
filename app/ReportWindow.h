@@ -29,6 +29,23 @@ public:
 
         saveButton.setEnabled (false);
         cancelButton.setVisible (false);
+
+        // The analysis settings, shown and chosen here (the report states them)
+        levelBox.addItem (tr ("Soft (3 dB)"), 1);
+        levelBox.addItem (tr ("Medium (2 dB, reference)"), 2);
+        levelBox.addItem (tr ("Strong (1 dB)"), 3);
+        levelBox.setSelectedId (2, juce::dontSendNotification);
+        levelBox.setTooltip (tr ("Tolerance of the verdict (SMPTE ST 202). Medium is the reference."));
+        lfeGainBox.setToggleState (true, juce::dontSendNotification);
+        lfeGainBox.setTooltip (tr ("The LFE played 10 dB above a screen channel, as in a cinema (SMPTE RP 200). Off: taken as recorded."));
+        listeningBox.addItem ("85 dB(C) (SMPTE RP 200, cinema)", 85);
+        listeningBox.addItem ("82 dB(C)", 82);
+        listeningBox.addItem ("79 dB(C)", 79);
+        listeningBox.setSelectedId (85, juce::dontSendNotification);
+        listeningBox.setTooltip (tr ("Sound pressure of a screen channel playing -20 dBFS RMS: what is heard, and how loud."));
+
+        for (auto* c : { (juce::Component*) &levelBox, (juce::Component*) &lfeGainBox, (juce::Component*) &listeningBox })
+            addAndMakeVisible (*c);
         analyseButton.onClick = [this] { if (onAnalyse) onAnalyse(); };
         saveButton.onClick = [this] { if (onSave) onSave(); };
         cancelButton.onClick = [this] { if (onCancel) onCancel(); };
@@ -37,6 +54,10 @@ public:
     }
 
     std::function<void()> onAnalyse, onSave, onCancel;
+
+    int levelChoice() const             { return levelBox.getSelectedId() - 1; }        // 0 Soft, 1 Medium, 2 Strong
+    bool lfeGainChoice() const          { return lfeGainBox.getToggleState(); }
+    double listeningChoice() const      { return (double) listeningBox.getSelectedId(); }
 
     /** While the reels are analysed. */
     void showProgress (const juce::String& text, double fraction)
@@ -75,6 +96,12 @@ public:
     void resized() override
     {
         auto r = getLocalBounds();
+        auto settings = r.removeFromTop (40).reduced (10, 6);
+        levelBox.setBounds (settings.removeFromLeft (230));
+        settings.removeFromLeft (10);
+        lfeGainBox.setBounds (settings.removeFromLeft (130));
+        settings.removeFromLeft (10);
+        listeningBox.setBounds (settings.removeFromLeft (260));
         auto bar = r.removeFromTop (44).reduced (10, 8);
         analyseButton.setBounds (bar.removeFromLeft (150));
         bar.removeFromLeft (8);
@@ -94,6 +121,8 @@ private:
     juce::ProgressBar progressBar { progress };
     juce::TextButton analyseButton { tr ("Analyse files...") }, saveButton { tr ("Save the report...") }, cancelButton { tr ("Stop") };
     juce::WebBrowserComponent browser;
+    juce::ComboBox levelBox, listeningBox;
+    juce::ToggleButton lfeGainBox { tr ("LFE +10 dB") };
 };
 
 class ReportWindow : public juce::DocumentWindow

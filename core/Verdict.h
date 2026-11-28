@@ -8,10 +8,10 @@
 //   - a value counts when the median listener hears its bass (ISO 226:2023,
 //     the median otologically normal listener, ISO 28961); bass nobody hears
 //     cannot fail;
-//   - pass: every value that counts is 100 once rounded (99.5 or more), i.e.
-//     on every playback system of a conforming 3.1 cinema the bass stays
-//     within the tolerance at all times (SMPTE ST 202: 2 dB at the reference
-//     level Medium). No percentile, no averaging over the reel, no ceiling:
+//   - pass: every value that counts is 50 or more once rounded, i.e. on every
+//     playback system of a conforming 3.1 cinema the bass stays within the
+//     tolerance at all times (SMPTE ST 202: 2 dB at the reference level
+//     Medium, scored 50), and nothing heard becomes inaudible without the LFE. No percentile, no averaging over the reel, no ceiling:
 //     no standard says how long a bass may leave its tolerance.
 //
 // The integrated measurement (IntegratedBass) and the short-term statistics
@@ -28,7 +28,8 @@ class Verdict
 {
 public:
     static constexpr double heardGate = 0.5;            // a value counts when the median listener hears the bass (ISO 226 / ISO 28961)
-    static constexpr double passScore = 99.5;           // 100 once rounded: within the tolerance everywhere
+    static constexpr double passScore = 49.5;           // 50 once rounded: the tolerance (SMPTE ST 202) or the detectability limit
+    static constexpr double perfectScore = 74.5;        // under 75 (1 dB at Medium): within the norms, not perfect (orange)
 
     struct ShortTerm
     {

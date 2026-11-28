@@ -199,6 +199,28 @@ std::array<double, 28> PlaybackSimulator::bassThirdLevels (const double* powers,
     return levels;
 }
 
+double PlaybackSimulator::bandScore (double changeDb, double toleranceDb, double doublingDb)
+{
+    const double size = std::abs (changeDb), tol = std::max (toleranceDb, 1e-6);
+
+    if (size <= tol)
+        return 100.0 - 50.0 * size / tol;
+
+    return 50.0 * std::max (0.0, 1.0 - (size - tol) / std::max (doublingDb, 0.1));
+}
+
+double PlaybackSimulator::zwickerScore (double sone, double referenceSone, double toleranceUp, double toleranceDown, double& ratio)
+{
+    ratio = (sone + 1e-9) / (referenceSone + 1e-9);
+
+    if (referenceSone < 1e-4 && sone < 1e-4)
+        return 100.0;
+
+    const double doublings = std::log2 (ratio), size = std::abs (doublings);
+    const double tol = std::max (doublings >= 0.0 ? toleranceUp : toleranceDown, 1e-6);
+    return size <= tol ? 100.0 - 50.0 * size / tol : 50.0 * std::max (0.0, 1.0 - (size - tol));
+}
+
 double PlaybackSimulator::rateChange (double changeDb, double toleranceDb, double doublingDb)
 {
     return std::clamp ((std::abs (changeDb) - toleranceDb) / std::max (doublingDb, 0.1), 0.0, 1.0);
@@ -798,6 +820,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
         chain.changeDb = limited ((total + 1e-60) / (referenceTotal + 1e-60));
         chain.penalty = 0.0;
+        double chainScore = 100.0;     // the worst band heard (see bandScore)
         bool anyBand = false;
 
         for (int b = 0; b < numBands; ++b)
@@ -816,19 +839,15 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
                 chain.maxChangeDb = first ? chain.bandChangeDb[(size_t) b] : std::max (chain.maxChangeDb, chain.bandChangeDb[(size_t) b]);
             }
 
-            // What the band is worth: its share of the heard reference bass, or
-            // of this system's heard bass when the system has some where the
-            // reference had almost none (inaudible bass made audible by a boost)
-            const double heardBand = band[b] * audible (b, splOf (b, band[b]));
-            const double share = std::max (heardReference[b] / (heardTotal + 1e-60),
-                                           heardBand / (std::max (heardTotal, heardBand) + 1e-60));
+            // A band counts when the median listener hears it, in the reference or on this system
+            // (inaudible bass made audible by a boost) (ISO 226:2023, ISO 28961)
+            const bool counted = t.bandAudible[(size_t) b] >= Verdict::heardGate || audible (b, splOf (b, band[b])) >= Verdict::heardGate;
             // The stereo downmix without LFE: judged on detectability, not on the tolerance. What
             // is heard in multichannel should stay detectable in the downmix (Free TV Australia
             // OP-60, 4); critical information is not sent to the LFE alone (Dolby, LFE usage). A
             // band fails when the median listener hears it in the reference and no longer does
-            // without the LFE (ISO 226:2023 threshold, ISO 28961); it costs its share of the bass
-            // heard times the share of listeners who lose it. A band that stays detectable costs
-            // nothing, however much quieter.
+            // without the LFE (ISO 226:2023 threshold, ISO 28961). A band that stays detectable
+            // costs nothing, however much quieter.
             if (isStereo)
             {
                 const double heardBefore = t.bandAudible[(size_t) b];
@@ -836,23 +855,29 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
                 const double realChangeDb = 10.0 * std::log10 (std::max (band[b], 1e-300) / std::max (reference[b], 1e-300));
                 const double heardAfter = t.audibleAt (b, realChangeDb, tuning.thresholdSpreadDb, tuning.audibility);
                 const bool lost = heardBefore >= Verdict::heardGate && heardAfter < Verdict::heardGate;
-                chain.bandRated[(size_t) b] = lost ? heardBefore - heardAfter : 0.0;
-                chain.penalty += heardReference[b] / (heardTotal + 1e-60) * chain.bandRated[(size_t) b];
+
+                // A band that stays heard scores 100; a lost one 50 when the median listener just
+                // stops hearing it, down to 0 when nobody hears it any more
+                const double score = lost ? 50.0 * std::clamp (heardAfter / Verdict::heardGate, 0.0, 1.0) : 100.0;
+                chain.bandRated[(size_t) b] = (100.0 - score) / 100.0;
+                chainScore = std::min (chainScore, score);
                 continue;
             }
 
-            const double rated = rateChange (chain.bandChangeDb[(size_t) b], tolerance, doubling[b]);
-            chain.penalty += share * rated;
+            const double score = counted ? bandScore (chain.bandChangeDb[(size_t) b], tolerance, doubling[b]) : 100.0;
+            chain.bandRated[(size_t) b] = (100.0 - score) / 100.0;
+            chainScore = std::min (chainScore, score);
         }
+
+        chain.penalty = (100.0 - chainScore) / 100.0;
 
         // Zwicker model: the playback systems are rated on the loudness of the whole bass (the
         // stereo downmix keeps its band-by-band rating: its infra-bass weight is per band)
         if (t.zwicker && ! isStereo)
-            chain.penalty = zwickerRating (Loudness532::loudness (thirdLevels (thirds, 0.0), true), t.referenceSone,
-                                           toleranceUp, toleranceDown, chain.loudnessRatio);
-
-        // Scaled by how many listeners hear the bass at all
-        chain.penalty = std::min (chain.penalty, 1.0) * heardAtAll;
+            chain.penalty = heardAtAll >= Verdict::heardGate
+                              ? (100.0 - zwickerScore (Loudness532::loudness (thirdLevels (thirds, 0.0), true), t.referenceSone,
+                                                       toleranceUp, toleranceDown, chain.loudnessRatio)) / 100.0
+                              : 0.0;
 
         if (isStereo)
         {
@@ -861,9 +886,13 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             continue;
         }
 
-        if (chain.weight * chain.penalty > worst)
+        // The worst system; between equals (several at 0), the one that moves the bass most
+        if (chain.weight * chain.penalty > worst + 1e-9
+            || (chain.weight * chain.penalty > worst - 1e-9 && t.worstChain >= 0
+                && std::max (std::abs (chain.minChangeDb), std::abs (chain.maxChangeDb))
+                     > std::max (std::abs (t.chains[(size_t) t.worstChain].minChangeDb), std::abs (t.chains[(size_t) t.worstChain].maxChangeDb))))
         {
-            worst = chain.weight * chain.penalty;
+            worst = std::max (worst, chain.weight * chain.penalty);
             t.worstChain = (int) k;
         }
 
@@ -874,7 +903,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         for (int v = 0; v < numLevelSteps; ++v)
         {
             const double gain = std::pow (10.0, levelSteps[v] / 20.0);
-            double worstBand = 0.0, penalty = 0.0;
+            double worstBand = 0.0, score = 100.0;
 
             for (int b = 0; b < numBands; ++b)
             {
@@ -889,15 +918,15 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
                 const double expected = limited ((screenPart[b] + gain * gain * lfePart[b] + 1e-60) / (unrelated + 1e-60));
                 const double actual = limited ((moved + 1e-60) / (now + 1e-60));
                 const double difference = actual - expected;
-                const double rated = rateChange (difference, tolerance, doubling[b]);
-                penalty += heardReference[b] / (heardTotal + 1e-60) * rated;
+
+                if (t.bandAudible[(size_t) b] >= Verdict::heardGate || heard >= Verdict::heardGate)
+                    score = std::min (score, bandScore (difference, tolerance, doubling[b]));
 
                 if (heard * std::abs (difference) > std::abs (worstBand))
                     worstBand = heard * difference;
             }
 
-            penalty = std::min (penalty, 1.0) * heardAtAll;
-            levelWorst = std::max (levelWorst, chain.weight * penalty);
+            levelWorst = std::max (levelWorst, chain.weight * (100.0 - score) / 100.0);
             levelSum += std::abs (worstBand);
             ++t.levelScenarios;
 
@@ -915,8 +944,9 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
     // Two separate risks. Interaction: the worst that a playback system does
     // to the bass, since a mix is only as safe as its worst plausible outcome.
     // Dependence: how much of the bass exists only in the LFE.
+    // The score is the worst case: 50 is the tolerance (SMPTE ST 202) or the detectability limit
     t.interaction = std::clamp (worst, 0.0, 1.0);
-    t.robustness = 100.0 * (1.0 - t.interaction) * (1.0 - t.dependence) * (1.0 - tuning.levelDependenceWeight * t.levelDependence);
+    t.robustness = 100.0 * (1.0 - std::max ({ t.interaction, t.dependence, tuning.levelDependenceWeight * t.levelDependence }));
 
     computeOthers (a, t, level, lfeGain, reference, referenceTotal, doubling);
 

@@ -464,21 +464,28 @@ Avec le LFE à +10 dB, comme mesuré dans les fichiers de test : 93, 21 et 3
 Pour chaque système et chaque bande (20–30, 30–60, 60–90, 90–120 Hz) :
 
 1. `écart = niveau du système − niveau de la référence`, en dB, borné à ±24 dB.
-2. `pénalité de bande = borne((|écart| − T) / D, 0, 1)`, avec `T` la
-   tolérance du niveau choisi (voir 3.6) et `D` le nombre de dB qui double la
-   sonie dans cette bande, calculé par ISO 226 au niveau réel de la bande au
-   niveau d'écoute choisi (voir 3.2 ; vers 80 phones il vaut environ 5,0 ;
-   5,6 ; 6,4 ; 7,0 dans les quatre bandes, moins près du seuil). Zéro dans la
-   tolérance : une salle conforme peut faire cet écart (ST 202). Au-delà, ce
-   qui dépasse la tolérance est compté en doublements de sonie : 1 quand la
-   bande est entendue deux fois plus forte, ou deux fois plus faible, que ce
-   que la tolérance permet déjà. La tolérance n'est jamais réduite, même près
-   du seuil où quelques dB doublent déjà la sonie : la pénalité y monte
-   seulement plus vite. (Une version précédente coupait la tolérance à `D − 0,5`
-   dB près du seuil : une valeur sans source, retirée.)
-3. `pénalité du système = Σ part de la bande × pénalité de bande`, la part étant
-   celle de la bande dans le grave de la référence. Juger par bande évite
-   qu'une annulation à 40 Hz soit masquée par du niveau à 100 Hz.
+2. **Score de bande**, sur une échelle qui traduit la norme : `T` la tolérance
+   du niveau choisi (ST 202 ; Medium : 2 dB, voir 3.6), `D` le nombre de dB qui
+   double la sonie dans cette bande, calculé par ISO 226 au niveau réel de la
+   bande au niveau d'écoute choisi (voir 3.2 ; vers 80 phones il vaut environ
+   5,0 ; 5,6 ; 6,4 ; 7,0 dans les quatre bandes, moins près du seuil).
+
+   | Écart | Score |
+   |---|---|
+   | 0 dB | 100 |
+   | dans la tolérance | `100 − 50 × |écart| / T` (Medium : 1 dB = 75) |
+   | à la tolérance | 50 : la limite de la ST 202 |
+   | au-delà | `50 × (1 − (|écart| − T) / D)` : 0 un doublement de sonie au-delà |
+
+   Dans la tolérance, compter en dB ou en doublements de sonie donne la même
+   chose (le rapport écart / tolérance est le même) ; au-delà, la sonie décide
+   de la vitesse : près du seuil, où quelques dB doublent déjà la sonie, le
+   score tombe plus vite. Aucun chiffre ajouté : 50 est la tolérance, 0 un
+   doublement de sonie (ISO 226, ISO 532-1), le reste est leur interpolation.
+3. Une bande compte quand l'auditeur médian l'entend, dans le mix ou sur le
+   système (ISO 226, ISO 28961). **Score du système = la bande la plus basse**
+   (la ST 202 demande chaque bande dans la tolérance) : une annulation à 40 Hz
+   n'est jamais masquée par du niveau à 100 Hz.
 
 ### 3.5 bis Au choix : la sonie de Zwicker (ISO 532-1)
 
@@ -534,9 +541,16 @@ le dit, pour la continuité), pas celles de 2023.
 
 ### 3.6 Score
 
-Trois risques, multipliés :
+Le pire cas de trois risques :
 
-`robustesse = 100 × (1 − interaction) × (1 − dépendance) × (1 − dépendance au niveau)`
+`robustesse = min (score du pire système cinéma ou bass management, score du repli sans LFE, score du pire sub décalé de 1 à 3 dB)`
+
+**Refusé sous 50** : hors de la tolérance ST 202 quelque part, ou une bande
+entendue qui devient inaudible sans le LFE. **Orange sous 75** : dans les
+normes, pas parfait (plus de la moitié de la tolérance). Le repli sans LFE
+(détectabilité) : une bande qui reste entendue vaut 100 ; une bande perdue vaut
+50 quand l'auditeur médian cesse juste de l'entendre, 0 quand plus personne ne
+l'entend (50 × part des auditeurs qui l'entendent encore ÷ 50 %).
 
 **Interaction** : la plus forte valeur de `pertinence × pénalité` parmi les
 systèmes cinéma et bass management. C'est le pire cas, pas une moyenne : un mix
@@ -624,26 +638,29 @@ Les repères ne dépendent pas du niveau de sévérité : LFE identique à la fa
 
 | Score | Sens |
 |---|---|
-| 100 | Aucun système ne déplace le grave de façon audible, et il ne repose pas sur le LFE |
-| 50 | Dangereux mais passable : sur le pire système, le grave sort de la tolérance d'un demi-doublement de sonie (environ 3 dB de plus au-dessus de 40 phones, moins près du seuil) |
-| 0–5 | Tout le grave est dans le LFE : la salle seule en décide |
-| 0 | Un système plausible annule le grave, ou le rend deux fois plus fort |
+| 100 | Aucun écart sur aucun système, rien de perdu sans le LFE |
+| 75 | 1 dB d'écart au niveau Medium : la moitié de la tolérance (dessous : orange) |
+| 50 | La tolérance de la ST 202, ou une bande sur le point de devenir inaudible sans le LFE (dessous : refusé) |
+| 0 | Un doublement de sonie au-delà de la tolérance, ou une bande que plus personne n'entend sans le LFE |
 
-Vérifiées par les tests, sur bruit blanc à −20 dBFS, au niveau Strong, écoute à 85 dB(C) avec audibilité (dans ce bruit, la bande 20–30 Hz est sous le seuil et ne compte pas) :
+Vérifiées par les tests, sur bruit blanc à −20 dBFS, au niveau Strong (1 dB), écoute à 85 dB(C) avec audibilité :
 
 | Mix | Robustesse |
 |---|---|
 | Façade seule, LFE muet | 100 |
-| LFE sans rapport avec la façade, 10 dB sous elle à l'écoute | 100 |
-| LFE 10 dB sous la façade, à 30 % copié sur elle | 85 |
-| LFE sans rapport, aussi fort que la façade | 91 |
-| LFE 10 dB sous la façade, à 60 % copié sur elle | 44 |
-| LFE seul | 3 |
-| LFE sans rapport, 6 dB au-dessus de la façade | 82 |
-| LFE aussi fort que la façade, à 60 % copié sur elle | 10 |
-| LFE 10 dB sous la façade, entièrement copié sur elle | 7 |
+| LFE sans rapport avec la façade, 10 dB sous elle à l'écoute | 72 (interférence de hasard sur 8 s de bruit) |
+| LFE 10 dB sous la façade, à 30 % copié sur elle | 39 |
+| LFE sans rapport, aussi fort que la façade | 38 |
+| LFE 10 dB sous la façade, à 60 % copié sur elle | 7 |
+| LFE seul | 0 |
+| LFE sans rapport, 6 dB au-dessus de la façade | 27 |
+| LFE aussi fort que la façade, à 60 % copié sur elle | 0 |
+| LFE 10 dB sous la façade, entièrement copié sur elle | 0 |
 | LFE identique à la façade | 0 |
 | LFE identique mais en retard de 5 ms | 0 |
+
+Le même mix (LFE 10 dB sous la façade, à 60 % copié) : Soft 47, Medium 27,
+Strong 7.
 
 Même 10 dB sous la façade, un LFE entièrement copié sur elle fait varier le
 grave de près de 6 dB entre un sub en polarité et un sub inversé. Ce bruit de
@@ -1086,7 +1103,7 @@ sourcés :
 | Tolérance | 2 dB au niveau Medium, la référence (SMPTE ST 202, bandes d'octave [43]) | sourcé |
 | Ce qui compte | une valeur dont l'auditeur médian entend le grave (seuil ISO 226:2023 [14], auditeur médian ISO 28961 [27]) | sourcé |
 | Fenêtre | court terme de 3 s, mis à jour toutes les 0,1 s (EBU Tech 3341 [47]) | convention de mesure |
-| Règle | réussi seulement si **chaque** valeur court terme entendue reste dans la tolérance sur chaque système cinéma et bass management, et si aucune bande entendue ne devient inaudible au repli sans LFE (score 100 une fois arrondi) | aucune agrégation ajoutée ; repli : détectabilité, OP-60 [51], Dolby [52] |
+| Règle | réussi seulement si **chaque** valeur court terme reste à 50 ou plus (une fois arrondie) : dans la tolérance sur chaque système cinéma et bass management, et aucune bande entendue inaudible au repli sans LFE. Orange sous 75 : dans les normes, pas parfait | aucune agrégation ajoutée ; repli : détectabilité, OP-60 [51], Dolby [52] |
 
 Aucune norme ne dit combien de temps un grave peut sortir de sa tolérance : il
 n'y a donc ni percentile, ni moyenne sur la bobine, ni plafond. (Une version

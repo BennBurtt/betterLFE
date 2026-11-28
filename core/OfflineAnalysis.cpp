@@ -471,8 +471,8 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
          "@media print{body{background:#fff;padding:0}.card{box-shadow:none;border:1px solid #ddd;page-break-inside:avoid}}"
          "</style></head><body><main>";
     h += "<h1>" + escape (title) + "</h1>";
-    h += "<p class=\"note\">" + T ("Bass robustness: 100 = the bass holds on every playback system; under 50 it does not. "
-                                   "Timecode ", "Robustesse du grave : 100 = le grave tient sur tous les systèmes de lecture ; sous 50, il ne tient pas. "
+    h += "<p class=\"note\">" + T ("Bass robustness: 100 = no change on any playback system; 75 = 1 dB at Medium (under it, orange: within the norms, not perfect); 50 = the tolerance of SMPTE ST 202, or a band about to become inaudible without the LFE (under it, red: refused); 0 = a doubling of loudness past the tolerance. "
+                                   "Timecode ", "Robustesse du grave : 100 = aucun écart sur aucun système de lecture ; 75 = 1 dB en Medium (dessous, orange : dans les normes, pas parfait) ; 50 = la tolérance de la SMPTE ST 202, ou une bande sur le point de devenir inaudible sans le LFE (dessous, rouge : refusé) ; 0 = un doublement de sonie au-delà de la tolérance. "
                                    "Timecode ") + Timecode::name (rate) + ".</p>";
 
     // A playback system's name, in the report's language
@@ -677,6 +677,8 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         h += "<section class=\"card\">";
         h += "<table><tr><th>" + T ("Programme verdict", "Verdict du programme") + "</th>" + verdictCell (programme) + "<td>"
              + T ("tolerance ", "tolérance ") + reels.front().verdictLevel + " (" + number (tolerance, 0) + " dB), "
+             + (reels.front().lfeGainDb > 0.0 ? T ("LFE +10 dB, ", "LFE +10 dB, ") : T ("LFE as recorded, ", "LFE tel qu'enregistré, "))
+             + T ("listening at ", "écoute à ") + number (reels.front().tuning.listeningLevelDbC, 0) + " dB(C), "
              + duration (programme.gatedSeconds) + T (" of bass heard, lowest short-term score ", " de grave entendu, score court terme le plus bas ")
              + number (programme.score, 0) + T ("; integrated score (information) ", " ; score intégré (information) ") + number (programme.integratedScore, 0)
              + "</td></tr></table>";

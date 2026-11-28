@@ -1274,6 +1274,14 @@ void MainComponent::startOfflineAnalysis (std::vector<ReelSource> reels)
     rs.tuning = simulator.tuning;
     rs.level = currentLevel();
     rs.lfeGainDb = lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0;
+
+    // The analysis window's own settings, when it is open
+    if (reportWindow != nullptr)
+    {
+        rs.level = (PlaybackSimulator::Level) juce::jlimit (0, 2, reportWindow->view.levelChoice());
+        rs.lfeGainDb = reportWindow->view.lfeGainChoice() ? lfeInBandGainDb : 0.0;
+        rs.tuning.listeningLevelDbC = reportWindow->view.listeningChoice();
+    }
     rs.windowSeconds = windowSeconds();
     rs.rules = eventLog.rules;
     rs.rules.minMatch = tMatch.value();
@@ -1897,10 +1905,11 @@ void MainComponent::timerCallback()
 
                 const auto colourFor = [] (double loss)
                 {
-                    return loss >= 0.5 ? juce::Colour (0xffff6b5b) : loss >= 0.2 ? juce::Colour (0xffffa24a) : juce::Colour (0xffffd166);
+                    // Under 50: out of the norms (red); under 75: within them, not perfect (orange)
+                    return loss > 0.5 ? juce::Colour (0xffff6b5b) : loss > 0.25 ? juce::Colour (0xffffa24a) : juce::Colour (0xff7fd18b);
                 };
 
-                if (heard < 0.3)
+                if (heard < 0.5)       // under the median listener's threshold (ISO 226, ISO 28961)
                 {
                     reasons.push_back ({ tr ("Bass barely heard at ") + juce::String ((int) listeningDbC)
                                              + tr (" dB(C): little to judge. The Phase Alert shows the phase whatever the level."),
@@ -1912,15 +1921,30 @@ void MainComponent::timerCallback()
                     std::vector<Factor> factors;
                     const auto percent = [] (double v) { return juce::String (juce::roundToInt (100.0 * v)) + " %"; };
 
-                    factors.push_back ({ t.dependence, tr ("Bass leans on the LFE: it carries ") + percent (t.lfeShare)
-                                                           + tr (" of the bass; a fold-down without the LFE loses ")
-                                                           + juce::String (juce::jmax (0.0, -t.downmixChangeDb), 1) + " dB" });
+                    // The LFE dependence: the bands that become inaudible without the LFE (detectability)
+                    {
+                        const char* bandNames[] = { "20-30 Hz", "30-60 Hz", "60-90 Hz", "90-120 Hz" };
+                        juce::StringArray lost;
 
+                        for (const auto& c : t.chains)
+                            if (c.kind == ChainResult::Kind::stereo)
+                                for (int b = 0; b < ChainResult::numBands; ++b)
+                                    if (c.bandRated[(size_t) b] > 0.0)
+                                        lost.add (bandNames[b]);
+
+                        factors.push_back ({ t.dependence, tr ("Without the LFE, inaudible: ") + lost.joinIntoString (", ")
+                                                               + tr ("; the LFE carries ") + percent (t.lfeShare) + tr (" of the bass") });
+                    }
+
+                    // The worst system, by its band that moves most
                     juce::String worst;
 
                     if (t.worstChain >= 0 && (size_t) t.worstChain < t.chains.size())
-                        worst = tr (juce::String (t.chains[(size_t) t.worstChain].name)) + " ("
-                                + (t.chains[(size_t) t.worstChain].changeDb >= 0.0 ? "+" : "") + juce::String (t.chains[(size_t) t.worstChain].changeDb, 1) + " dB)";
+                    {
+                        const auto& c = t.chains[(size_t) t.worstChain];
+                        const double db = std::abs (c.minChangeDb) > std::abs (c.maxChangeDb) ? c.minChangeDb : c.maxChangeDb;
+                        worst = tr (juce::String (c.name)) + " (" + (db >= 0.0 ? "+" : "") + juce::String (db, 1) + " dB)";
+                    }
 
                     factors.push_back ({ t.interaction, tr ("LFE and screen interfere") + (worst.isNotEmpty() ? tr (": worst on ") + worst : juce::String()) });
                     factors.push_back ({ simulator.tuning.levelDependenceWeight * t.levelDependence,
@@ -1929,7 +1953,7 @@ void MainComponent::timerCallback()
                     std::sort (factors.begin(), factors.end(), [] (const Factor& x, const Factor& y) { return x.loss > y.loss; });
 
                     for (const auto& f : factors)
-                        if (f.loss >= 0.08 && reasons.size() < 2)
+                        if (f.loss > 0.0 && reasons.size() < 2)
                             reasons.push_back ({ f.text, colourFor (f.loss) });
                 }
             }

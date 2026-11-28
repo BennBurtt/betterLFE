@@ -560,8 +560,9 @@ void SpectrumPlot::paint (juce::Graphics& g)
     // Robustness score: large, behind the curves, always there
     {
         const float size = juce::jlimit (60.0f, 220.0f, area.getHeight() * 0.55f);
+        // 75 and more: green; 50 to 75: within the norms, not perfect (orange); under 50: refused (red)
         const auto colour = score < 0.0 ? juce::Colour (0xff808080)
-                                        : juce::Colour (0xffff3a2a).interpolatedWith (juce::Colour (0xff3ddc84), (float) (score / 100.0));
+                                        : score >= 74.5 ? juce::Colour (0xff3ddc84) : score >= 49.5 ? juce::Colour (0xffffa24a) : juce::Colour (0xffff3a2a);
         auto box = area.withSizeKeepingCentre (size * 2.4f, size * 1.25f);
 
         g.setColour (colour.withAlpha (0.20f));
@@ -1096,8 +1097,8 @@ void Card::resized()
 //==============================================================================
 juce::Colour ChainsView::colourFor (double penalty)
 {
-    if (penalty >= 0.5)    return juce::Colour (0xffc0392b);   // heard as clearly louder or quieter
-    if (penalty >= 0.15)   return juce::Colour (0xffb9770e);
+    if (penalty > 0.505)   return juce::Colour (0xffc0392b);   // under 50: out of the tolerance (refused)
+    if (penalty > 0.255)   return juce::Colour (0xffb9770e);   // under 75: within the norms, not perfect
     return juce::Colour (0xff2e6b4a);
 }
 

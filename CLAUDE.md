@@ -20,8 +20,11 @@ tests `tests/EngineTests.cpp`). Documentation : `docs/ALGORITHME.md` (+ PDF), `d
   sa référence ; ne jamais lui inventer de seuil, même en « remarque ».
 - Le verdict ne repose que sur des chiffres sourcés : tolérance SMPTE ST 202 (Medium, 2 dB,
   la référence), audibilité ISO 226:2023 (auditeur médian), fenêtre court terme de 3 s
-  (convention de mesure EBU Tech 3341). Réussi seulement si chaque valeur court terme
-  entendue reste dans la tolérance. Pas de percentile, de moyenne ni de plafond.
+  (convention de mesure EBU Tech 3341). Échelle : 100 = aucun écart, 50 = la tolérance
+  (refusé dessous), 75 = la moitié de la tolérance (orange dessous : dans les normes, pas
+  parfait), 0 = un doublement de sonie au-delà (ISO 226 / 532-1) ; le score est le pire
+  cas (système, bande). Réussi seulement si chaque valeur court terme entendue reste à 50
+  ou plus. Pas de percentile, de moyenne ni de plafond.
 - La tolérance ST 202 s'applique aux systèmes cinéma et bass management. Le repli stéréo
   sans LFE est jugé sur la détectabilité (Free TV OP-60 § 4, Dolby : rien d'important dans
   le seul LFE ; seuil ISO 226, auditeur médian) : une bande entendue doit rester entendue

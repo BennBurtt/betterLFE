@@ -328,6 +328,15 @@ public:
         tolerance is kept whole and the penalty rises faster beyond it. */
     static double rateChange (double changeDb, double toleranceDb, double doublingDb);
 
+    /** A band's score: 100 for no change, 50 at the tolerance (SMPTE ST 202: refused under it),
+        linear in dB between; beyond, down to 0 at a doubling (or halving) of loudness past the
+        tolerance (ISO 226:2023, ISO 532-1). Inside the tolerance the loudness scale makes no
+        difference (the change over the tolerance is the same in dB or in doublings). */
+    static double bandScore (double changeDb, double toleranceDb, double doublingDb);
+
+    /** The same on the Zwicker loudness of the whole bass (doublings of sone, tolerance in doublings). */
+    static double zwickerScore (double sone, double referenceSone, double toleranceUp, double toleranceDown, double& ratio);
+
     static double zwickerRating (double sone, double referenceSone, double toleranceUp, double toleranceDown, double& ratio);
 
     /** Loudness (sone, diffuse field) of the reference bass, and the tolerance in doublings of loudness up and down. */

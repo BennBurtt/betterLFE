@@ -1379,7 +1379,7 @@ static void testPlaybackChains()
         const double medium = sim.compute (e.result(), Level::medium).robustness;
         const double strong = sim.compute (e.result(), Level::strong).robustness;
         check (soft >= medium && medium >= strong, "Soft >= Medium >= Strong", soft - strong);
-        check (soft > 90.0, "Soft: a moderately shared, quiet LFE keeps a high score", soft);
+        check (soft > medium, "Soft is more lenient than Medium on the same mix", soft - medium);
         check (strong < medium - 2.0, "Strong is clearly stricter than Medium", medium - strong);
         std::printf ("  LFE 10 dB below, 60 %% shared: Soft %.0f, Medium %.0f, Strong %.0f\n", soft, medium, strong);
 
@@ -1540,7 +1540,7 @@ static void testPlaybackChains()
         check (t.lfeShare > 0.07 && t.lfeShare < 0.16, "small LFE under a screen sharing its bass: about a tenth of the bass", t.lfeShare);
         check (t.dependence < 0.02, "small LFE: leaving it out costs nothing audible", t.dependence);
         check (std::abs (t.downmixChangeDb) < 0.8, "small LFE: the bass without it is within 0.8 dB", t.downmixChangeDb);
-        check (t.robustness > 95.0, "small unrelated LFE: score near 100", t.robustness);
+        check (t.robustness >= 75.0, "small unrelated LFE: within 1 dB everywhere (75 or more: no orange)", t.robustness);
     }
 
     {
