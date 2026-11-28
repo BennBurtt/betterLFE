@@ -1148,15 +1148,6 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
         return nullptr;
     };
 
-    const auto highPassed = [&t] (bool inverted) -> const ChainResult*
-    {
-        for (const auto& c : t.chains)
-            if (c.kind == ChainResult::Kind::cinema && c.subHighPass && c.inverted == inverted)
-                return &c;
-
-        return nullptr;
-    };
-
     const auto home = [&t] (double corner, bool encoder) -> const ChainResult*
     {
         for (const auto& c : t.chains)
@@ -1285,8 +1276,7 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
                                                 + " m\n(" + (ms > 0.0 ? "+" : "-") + juce::String (std::abs (ms), 1) + " ms)");
 
     // The five placements, then the subwoofer in place with the optional 25 Hz high-pass (SMPTE RP 2096-1)
-    distances.add (tr ("0 m, high-pass 25 Hz"));
-    table (distances, { rowLabels[0], rowLabels[1] }, [&] (int r, int c) { return c < 5 ? cinema (delays[c], r == 1) : highPassed (r == 1); });
+    table (distances, { rowLabels[0], rowLabels[1] }, [&] (int r, int c) { return cinema (delays[c], r == 1); });
 
     const double corners[] = { 60.0, 80.0, 100.0 };
     table ({ "60 Hz", "80 Hz", "100 Hz", tr ("Stereo, no LFE") }, { rowLabels[2], rowLabels[3] },

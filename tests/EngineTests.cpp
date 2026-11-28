@@ -1143,7 +1143,7 @@ static void testPlaybackChains()
         for (const auto& c : t.chains)
             worst = std::max (worst, std::abs (c.changeDb));
 
-        check (t.chains.size() == 19, "19 systems: 10 cinema, 2 cinema with the 25 Hz high-pass, 6 bass managed, stereo", (double) t.chains.size());
+        check (t.chains.size() == 17, "17 systems: 10 cinema, 6 bass managed, stereo (no high-passed cinema: not the mix's doing)", (double) t.chains.size());
         check (cinema (t, 0.0, false).weight == 1.0 && cinema (t, 0.0, true).weight == 1.0, "on time counts fully, either polarity", 0.0);
         check (home (t, 80.0, false).weight == 1.0, "bass managed counts fully", home (t, 80.0, false).weight);
         check (worst < 0.05, "screen alone: every system within 0.05 dB of the reference", worst);
@@ -1291,19 +1291,9 @@ static void testPlaybackChains()
             previous = t.dependence;
 
             // A 20 Hz tone alone in the LFE: the dependence counts it by what the RP 2096-1 high-pass lets
-            // through (29 % for a pure tone, a little more over the analysis bins), and a cinema whose
-            // subwoofer has the optional 25 Hz high-pass (RP 2096-1) plays it 4 to 5 dB down (5.4 dB for a pure 20 Hz tone, less over the analysis bins)
+            // through (29 % for a pure tone, a little more over the analysis bins)
             if (hz <= 20.0)
-            {
-                double highPassed = 0.0;
-
-                for (const auto& c : t.chains)
-                    if (c.subHighPass && ! c.inverted)
-                        highPassed = c.changeDb;
-
-                check (t.dependence > 0.25 && t.dependence < 0.40 && highPassed < -3.5 && highPassed > -6.0 && t.robustness < 70.0,
-                       "20 Hz in the LFE alone: counted through the 25 Hz high-pass (about 30 %), which takes 4 to 5 dB off", highPassed);
-            }
+                check (t.dependence > 0.25 && t.dependence < 0.40, "20 Hz in the LFE alone: counted through the 25 Hz high-pass (about 30 %)", t.dependence);
 
             // Above, the dependence follows |H|^2 of the same filter: 98 % at 70 Hz, 99.6 % at 100 Hz
             if (hz >= 70.0)
@@ -1478,8 +1468,8 @@ static void testPlaybackChains()
                "a quieter listening level hears less of the bass", quietRoom.compute (middle).robustness);
 
         // LFE level dependence: every cinema and bass-managed system, at every subwoofer level
-        check (sim.compute (loud).levelScenarios == 18 * PlaybackSimulator::numLevelSteps,
-               "level dependence rated for each of the 18 cinema and home systems at each subwoofer level", sim.compute (loud).levelScenarios);
+        check (sim.compute (loud).levelScenarios == 16 * PlaybackSimulator::numLevelSteps,
+               "level dependence rated for each of the 16 cinema and home systems at each subwoofer level", sim.compute (loud).levelScenarios);
     }
     {
         // The bass in L and R, a quieter centre, and an LFE that is the centre
@@ -2480,7 +2470,7 @@ static void testTimeDomainReference()
 
     std::printf ("  %d band changes compared over %d readings. 30-120 Hz: largest difference of the mean %+.2f dB (%s), one reading scatters %.2f dB "
                  "at most (1 sigma). 20-30 Hz: %.2f dB, %.2f dB\n", compared, readings, worst, worstName.c_str(), scatter, worstLow, scatterLow);
-    check (compared == 4 * 18 && std::abs (worst) < 0.25,
+    check (compared == 4 * 16 && std::abs (worst) < 0.25,
            "30-120 Hz: every cinema and bass-managed system matches its time-domain reference within 0.25 dB, per band (no bias)", worst);
     check (worstLow < 0.35, "20-30 Hz: within 0.35 dB, deep cancellations included (-8 dB read -7.8)", worstLow);
     check (scatter < 0.7 && scatterLow < 1.0, "one reading scatters less than 0.7 dB per band (1 sigma), 1.0 dB at 20-30 Hz, with the 1.5 s averaging",

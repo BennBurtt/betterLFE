@@ -574,17 +574,8 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             t.chains.push_back (c);
         }
 
-    // The subwoofer in place, with the optional high-pass under 25 Hz (RP 2096-1)
-    for (bool inverted : { false, true })
-    {
-        ChainResult c;
-        c.kind = ChainResult::Kind::cinema;
-        c.inverted = inverted;
-        c.subHighPass = true;
-        c.weight = tuning.highPassRelevance;
-        c.name = inverted ? "cinema, sub high-passed at 25 Hz, inverted" : "cinema, sub high-passed at 25 Hz";
-        t.chains.push_back (c);
-    }
+    // No system with the optional subwoofer high-pass under 25 Hz (RP 2096-1): what a cinema cuts is
+    // not the mix's doing, and no mix can prevent it (the filter stays available, subHighPass).
 
     for (bool encoder : { false, true })
         for (double corner : { 60.0, 80.0, 100.0 })

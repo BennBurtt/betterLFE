@@ -28,13 +28,13 @@ const std::vector<ConformanceVector>& Conformance::vectors()
         { "13_transients_lfe_6ms_early",       E::fail,            0.0, 2.0 },
         { "14_transients_inverted",            E::fail,            0.0, 2.0 },
         { "15_transients_very_quiet",          E::nothingToJudge, 100.0, 0.0 },
-        { "16_transients_low_boom_under_bed",  E::fail,           28.0, 2.0 },
+        { "16_transients_low_boom_under_bed",  E::fail,           41.8, 2.0 },
         { "17_level_calibration",              E::fail,           21.2, 2.0 },
         { "18_silence",                        E::nothingToJudge, 100.0, 0.0 },
         { "19_music_kick_in_lfe_12ms_late",    E::fail,            5.0, 2.0 },
         { "20_music_kick_in_lfe_inverted",     E::fail,            0.0, 2.0 },
         { "21_music_kick_not_in_lfe",          E::fail,            6.3, 2.0 },
-        { "22_unlike_lfe_send_200ms_late",     E::fail,           36.3, 2.0 },
+        { "22_unlike_lfe_send_200ms_late",     E::fail,           36.6, 2.0 },
     };
 
     return table;

@@ -269,7 +269,7 @@ public:
 
         // Cinema subwoofer with the optional high-pass under 25 Hz (12 dB/octave, SMPTE RP
         // 2096-1 6): allowed in a conforming cinema, so it counts as any other system.
-        double highPassRelevance = 1.0;
+        double highPassRelevance = 1.0;     // unused: the high-passed cinema systems are not simulated
 
         // Loudness model. false: each band rated by the dB that double its loudness (ISO 226:2023
         // and the sone / phon relation of ISO 532-1). true: the whole bass rated by its loudness in

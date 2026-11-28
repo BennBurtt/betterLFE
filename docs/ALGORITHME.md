@@ -390,11 +390,10 @@ celui de l'affichage et de la Phase Alert.
 | Famille | Cas | Nombre |
 |---|---|---|
 | Cinéma | sub trop près ou trop loin de 0,9 m et 1,7 m (soit ±2,5 et ±5 ms à 343 m/s), ou en place × polarité normale ou inversée | 10 |
-| Cinéma, sub coupé sous 25 Hz | sub en place, dans les deux polarités, avec le coupe-bas optionnel de 12 dB/octave sous 25 Hz que permet la SMPTE RP 2096-1 [42] (Butterworth 2ᵉ ordre à 25 Hz sur le LFE). Un infra-grave qui n'existe que dans le LFE y perd 4 à 5 dB à 20 Hz | 2 |
 | Bass management | canaux d'écran croisés vers le sub (Linkwitz-Riley 4ᵉ ordre) à 60, 80, 100 Hz, LFE passe-bas 120 Hz ; avec et sans passe-bas raide à 120 Hz tenant lieu de filtre d'encodeur. Le grave d'écran redirigé vers le sub garde son niveau (gain 1, recombiné en passe-tout) ; seul le canal LFE reçoit le +10 dB, comme le distingue la SMPTE RP 200 [9] | 6 |
 | Stéréo | le mix sans son LFE, comme dans tout downmix deux canaux. Seul le LFE est retiré : la façade reste sommée comme dans la référence, pour que la façon dont L, C et R se replient (qui ne dépend pas du LFE) ne compte pas comme une perte | 1 |
 
-**Dépendance au niveau du sub (« LFE level dependence »).** Chacun des 18
+**Dépendance au niveau du sub (« LFE level dependence »).** Chacun des 16
 systèmes cinéma et bass management est recalculé avec son sub réglé à ±1, ±2
 et ±3 dB : la tolérance du canal sub d'un cinéma étalonné (ST 202 § 6.3,
 RP 2096-1 § 8.6 [42][43]). Au-delà, la salle n'est plus conforme et n'est pas
@@ -412,7 +411,7 @@ est le pire cas (comme l'interaction), et entre au score avec un poids de 1 :
 un sub dans sa tolérance est un système de lecture conforme comme un autre.
 
 La valeur affichée est la **moyenne** de l'écart sur tous les cas calculés
-(18 systèmes × 6 niveaux, la bande la plus touchée de chaque cas), avec le
+(16 systèmes × 6 niveaux, la bande la plus touchée de chaque cas), avec le
 **maximum** entre parenthèses.
 
 Un écart négatif est une annulation qui s'installe, un écart positif un grave
@@ -551,7 +550,6 @@ conforme, comme une tolérance.
 |---|---|---|
 | Cinéma, sub à 0 ms (les deux polarités) | 1 | RP 200 A.4, RP 2096-1 7.11 [9][42] |
 | Cinéma, sub en retard ou en avance (±2,5 et ±5 ms) | 1 | T/4 et T/2 à 100 Hz, Mouterde et coll. [45] |
-| Cinéma, sub coupé sous 25 Hz (les deux polarités) | 1 | coupe-bas optionnel, RP 2096-1 § 6 [42] |
 | Bass management (les six cas) | 1 | |
 
 **Dépendance** : la pénalité de la stéréo sans LFE, sans facteur ajouté,
@@ -564,13 +562,16 @@ optionnel du LFE de la RP 2096-1 [42] : 25 Hz, 12 dB/octave (Butterworth
 2ᵉ ordre), soit `|H|² = x / (1 + x)` avec `x = (f / 25)⁴`. C'est le grave
 qu'un cinéma conforme joue à coup sûr : 29 % à 20 Hz, 50 % à 25 Hz, 87 % à
 40 Hz, 98 % à 70 Hz. Une sinusoïde de 20 Hz seule dans le LFE coûte donc peu
-en dépendance ; elle coûte en revanche dans les cinémas qui ont ce coupe-bas,
-où elle perd 4 à 5 dB (interaction).
+en dépendance.
+
+**Pas de cinéma avec ce coupe-bas parmi les systèmes.** La RP 2096-1 permet à
+une salle de couper son sub sous 25 Hz, mais ce qu'une salle coupe ne dépend pas
+du mix et aucun mix ne peut l'empêcher : ce cas n'est pas simulé.
 
 | Grave présent uniquement dans le LFE | Dépendance | Score |
 |---|---|---|
-| Sinusoïde à 20 Hz | 0,32 | 8 (le coupe-bas de 25 Hz lui retire 4,4 dB) |
-| 30 Hz | 0,67 | 28 |
+| Sinusoïde à 20 Hz | 0,32 | 68 |
+| 30 Hz | 0,67 | 33 |
 | 40 Hz | 0,87 | 13 |
 | 50 Hz | 0,94 | 6 |
 | 70 Hz | 0,98 | 2 |
@@ -655,7 +656,7 @@ de cinéma plus fort, les mêmes mix remontent.
 | Filtre d'encodeur (Butterworth 8ᵉ ordre à 120 Hz) | Coupure « extrêmement raide » à 120 Hz [43] ; le filtre LFE de Dolby Digital Plus n'est pas public |
 | Écarts de niveau du sub (±1, ±2, ±3 dB) | Tolérance du canal sub [42][43] ; au-delà, la salle n'est plus conforme et n'est pas simulée |
 | Étendue des défauts de salle (±5 ms, polarité) | Le calibrage vise un sub en polarité et en phase avec le centre [9][42] ; ni ST 202 ni RP 2096-1 ne donnent de tolérance de délai. Mouterde et coll. 2024 [45] (écoute de 23 experts, façade et subs L-Acoustics) : un décalage de T/6 (T : période à la coupure) reste jugé bon, la qualité est au plus bas vers T/2 ; la perte spectrale ne dépend presque pas du sens. À 100 Hz (T = 10 ms), ±2,5 ms vaut T/4 et ±5 ms T/2 : l'étendue simulée va jusqu'au pire cas de l'étude, dans les deux sens |
-| Coupe-bas du sub sous 25 Hz | RP 2096-1 [42] (optionnel, 12 dB/octave) : permis dans un cinéma conforme, donc compté comme tout autre système (pertinence 1). Le même filtre pondère l'infra-grave de la dépendance |
+| Coupe-bas du sub sous 25 Hz | RP 2096-1 [42] (optionnel, 12 dB/octave) : pas simulé, ce qu'une salle coupe ne dépend pas du mix. Le même filtre pondère l'infra-grave de la dépendance |
 | Pertinences des systèmes (toutes à 1), dépendance sans facteur (1,00), poids de la dépendance au niveau (1) | Règle de tolérance : tout ce qu'une norme admet compte pleinement, le score garde le pire. Aucune pondération par la fréquence des défauts, faute de statistique publiée |
 | Acoustique de la salle (modes, places) | Hors des systèmes électriques et **hors du score** ; montrée à part par Room Sim (modèle modal) |
 | Voies prises en compte | L, C, R et LFE seulement (3.1) ; les autres voies n'ont pas de grave utile en pratique (3.4 bis) |
@@ -677,7 +678,6 @@ ignorées au démarrage, pour ne pas ramener les anciennes hypothèses.
 | Tolérance Medium | 2 dB | **sourcé** | la même en bandes d'octave, moins 1 dB (ST 202, note du § 6.3) [43] |
 | Tolérance Strong | 1 dB | **sourcé** | appariement de niveau des voies écran (ST 202 A.8) [43] |
 | Poids en retard, en avance | 1 ; 1 | **sourcé** | tout placement admis compte pleinement ; T/4 et T/2 à 100 Hz, T/2 jugé le pire, peu d'effet du sens [45] ; le calibrage aligne le sub sur le centre [9][42] sans dire combien de salles le ratent |
-| Poids avec le coupe-bas 25 Hz | 1 | **sourcé** | coupe-bas optionnel admis dans un cinéma conforme (RP 2096-1 § 6) [42] |
 | Plafond de dépendance au LFE | 1,00 | **sourcé** | la dépendance est la perte du downmix sans LFE, sans facteur ajouté ; le LFE ne porte pas le grave du programme [12][13] |
 | Dépendance au niveau : poids | 1 | **sourcé** | un sub à ±1–3 dB reste dans la tolérance du canal sub [42][43] : un système conforme comme un autre |
 | Infra-grave : fréquence, ordre du coupe-bas | 25 Hz ; 2 | **sourcé** | coupe-bas optionnel du LFE, 12 dB/octave (RP 2096-1 § 6) [42] |
@@ -1230,10 +1230,10 @@ travaille sur des spectres et inter-spectres moyennés, sans refiltrer
 l'audio. Il est vérifié contre l'inverse : le même mix (43,7 s de grave
 5–160 Hz ; C et LFE en partie communs, LFE 2,5 ms en retard, L et R
 indépendants) joué dans chaque système en vrais filtres (biquads : Linkwitz-
-Riley, Butterworth d'ordre 8, coupe-bas de 25 Hz), vrais retards en
+Riley, Butterworth d'ordre 8), vrais retards en
 échantillons, polarité et gain de +10 dB, puis la puissance de chaque bande
-lue sur une seule FFT du signal entier. Sur les 18 systèmes cinéma et bass
-management et les quatre bandes (72 comparaisons), l'écart moyen entre les
+lue sur une seule FFT du signal entier. Sur les 16 systèmes cinéma et bass
+management et les quatre bandes (64 comparaisons), l'écart moyen entre les
 deux est de 0,13 dB au plus de 30 à 120 Hz, 0,30 dB de 20 à 30 Hz (une
 annulation de −8,07 dB y est lue −7,77) : ni biais notable, ni erreur de
 convention (le sub en avance de 2,5 ms recale bien un LFE en retard de
@@ -1471,7 +1471,7 @@ d'écran, comme en salle [9]. Décochée, il est pris tel qu'enregistré.
 
 **Panneau « Dev ».** Les paramètres du score y restent réglables, pour
 l'étude : tolérances des trois niveaux, poids d'un sub en retard ou en avance
-et du coupe-bas de 25 Hz, plafond de la dépendance au LFE, fréquence et ordre
+plafond de la dépendance au LFE, fréquence et ordre
 du coupe-bas qui pondère l'infra-grave, poids de la dépendance au niveau, et
 pour Room Sim le poids des pires places et la marge des creux. Toutes leurs
 valeurs par défaut sont sourcées (3.8 ter) ; « Valeurs par défaut » les remet.

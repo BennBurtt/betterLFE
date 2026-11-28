@@ -523,7 +523,7 @@ void MainComponent::buildCards()
         const auto plain = [] (double v) { return juce::String (v, 2); };
         const auto hz = [] (double v) { return juce::String ((int) v) + " Hz"; };
         dTolSoft.format = dTolMedium.format = dTolStrong.format = db;
-        dLate.format = dEarly.format = dHighPass.format = dCeiling.format = dLevelWeight.format = dWorstWeight.format = dDips.format = plain;
+        dLate.format = dEarly.format = dCeiling.format = dLevelWeight.format = dWorstWeight.format = dDips.format = plain;
         dWorstShare.format = [] (double v) { return juce::String (juce::roundToInt (100.0 * v)) + " %"; };
         dInfraHz.format = hz;
         dInfraOrder.format = [] (double v) { return juce::String (juce::roundToInt (v)) + " (" + juce::String (6 * juce::roundToInt (v)) + " dB/oct)"; };
@@ -543,7 +543,6 @@ void MainComponent::buildCards()
         dInfraHz.setTooltip (tr ("The LFE dependence counts each band by what a high-pass of this corner and order lets through: "
                                  "the bass a conforming cinema is sure to play."));
         dLevelWeight.setTooltip (tr ("How much the LFE level dependence counts in the score (1: as any playback system)."));
-        dHighPass.setTooltip (tr ("How much the cinema chains with the optional 25 Hz high-pass on the LFE count."));
         dWorstWeight.setTooltip (tr ("Room Sim: room score = (1 - weight) x mean seat score + weight x score of the worst seats. "
                                  "0 is the plain mean."));
         dWorstShare.setTooltip (tr ("Which seats count as the worst ones: this share of the seats, at least one."));
@@ -562,7 +561,6 @@ void MainComponent::buildCards()
                                    "RP 2096-1 7.11), without saying how often rooms miss it, so no system is weighted down.");
             dLate.setEvidence (true, place);
             dEarly.setEvidence (true, place);
-            dHighPass.setEvidence (true, tr ("Sourced: the high-pass under 25 Hz (12 dB/octave) is allowed in a conforming cinema (SMPTE RP 2096-1 6): it counts as any other system."));
             dCeiling.setEvidence (true, tr ("Sourced: the dependence is what the downmix without LFE loses, with no factor added (1). The LFE is optional "
                                             "at reception and must not carry the programme's bass (ITU-R BS.775, Dolby)."));
             dLevelWeight.setEvidence (true, tr ("Sourced: a subwoofer 1 to 3 dB off its level is within the 3 dB a calibrated cinema allows (SMPTE ST 202 6.3, "
@@ -591,7 +589,6 @@ void MainComponent::buildCards()
             dTolStrong.setValue (d.toleranceDb[2]);
             dLate.setValue (d.lateRelevance);
             dEarly.setValue (d.earlyRelevance);
-            dHighPass.setValue (d.highPassRelevance);
             dCeiling.setValue (d.dependenceCeiling);
             dInfraHz.setValue (d.infraHighPassHz);
             dInfraOrder.setValue (d.infraHighPassOrder);
@@ -637,7 +634,7 @@ void MainComponent::buildCards()
             };
 
             group (left, 0, { &dTolSoft, &dTolMedium, &dTolStrong });
-            group (left, 1, { &dLate, &dEarly, &dHighPass });
+            group (left, 1, { &dLate, &dEarly });
             group (left, 2, { &dCeiling, &dLevelWeight });
             group (right, 3, { &dInfraHz, &dInfraOrder });
             group (right, 4, { &dWorstWeight, &dWorstShare, &dDips });
@@ -1575,7 +1572,7 @@ void MainComponent::showListeningMenu()
 //==============================================================================
 std::vector<LabelledSlider*> MainComponent::devSliders()
 {
-    return { &dTolSoft, &dTolMedium, &dTolStrong, &dLate, &dEarly, &dHighPass, &dCeiling,
+    return { &dTolSoft, &dTolMedium, &dTolStrong, &dLate, &dEarly, &dCeiling,
              &dInfraHz, &dInfraOrder, &dLevelWeight, &dWorstWeight, &dWorstShare, &dDips };
 }
 
@@ -1585,7 +1582,6 @@ void MainComponent::applyDevSettings()
     t.toleranceDb = { { dTolSoft.value(), dTolMedium.value(), dTolStrong.value() } };
     t.lateRelevance = dLate.value();
     t.earlyRelevance = dEarly.value();
-    t.highPassRelevance = dHighPass.value();
     t.dependenceCeiling = dCeiling.value();
     t.infraHighPassHz = dInfraHz.value();
     t.infraHighPassOrder = juce::roundToInt (dInfraOrder.value());
@@ -2065,7 +2061,7 @@ void MainComponent::loadState()
     zwickerToggle.setToggleState (settings->getBoolValue ("zwickerLoudness", false), juce::dontSendNotification);
 
     {
-        const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devHighPass", "devCeiling",
+        const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devCeiling",
                                "devInfraHz", "devInfraOrder", "devLevelWeight", "devRoomWorstWeight", "devRoomWorstShare", "devDipAllowance" };
         int index = 0;
 
@@ -2128,7 +2124,7 @@ void MainComponent::saveState()
     settings->setValue ("zwickerLoudness", zwickerToggle.getToggleState());
 
     {
-        const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devHighPass", "devCeiling",
+        const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devCeiling",
                                "devInfraHz", "devInfraOrder", "devLevelWeight", "devRoomWorstWeight", "devRoomWorstShare", "devDipAllowance" };
         int index = 0;
 
