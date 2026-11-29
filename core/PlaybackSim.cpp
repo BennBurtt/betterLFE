@@ -622,7 +622,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
     // is logarithmic, so each point stands for a width proportional to its
     // frequency.
     double reference[numBands] = {}, referenceTotal = 0.0, weightTotal = 0.0, bandWeight[numBands] = {};
-    double screenTotal = 0.0, lfeTotal = 0.0, screenChannels = 0.0;
+    double screenTotal = 0.0, lfeTotal = 0.0, screenChannels = 0.0, screenBand[numBands] = {}, lfeBand[numBands] = {};
     std::vector<double> referencePower (n, 0.0);
 
     for (size_t g = 0; g < n; ++g)
@@ -638,6 +638,8 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
         const double lfe = lfeGain2 * m.pLfe[g];
         const double power = referencePower[g];
+        screenBand[b] += hz * m.pF[g];
+        lfeBand[b] += hz * lfe;
         reference[b] += hz * power;
         bandWeight[b] += hz;
         referenceTotal += hz * power;
@@ -673,6 +675,8 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         return tuning.listeningLevelDbC + (10.0 * std::log10 (rms + 1e-30) - referenceDbfs);
     };
 
+    double lfeHeardSum[numBands] = {}, lfeHeardWeight[numBands] = {};
+
     // Audibility point by point. At each grid point, the level of the
     // reference over one auditory filter around it (ERB, Glasberg & Moore
     // 1990: 24.7 (4.37 f / 1000 + 1) Hz, 27 Hz at 25 Hz), against the
@@ -700,7 +704,26 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         const double rms = (weight > 0.0 ? sum / weight : 0.0) * erb * a.windowSeconds / 3.0;     // Hann window
         const double level = tuning.listeningLevelDbC + (10.0 * std::log10 (rms + 1e-30) - referenceDbfs);
         t.audibilityProfile[(size_t) b].push_back ({ hz * referencePower[g], hz, level });
+
+        // The LFE alone, the same way
+        double lfeSum = 0.0;
+
+        for (size_t k = 0; k < n; ++k)
+            if (std::abs (a.grid[k] - hz) <= 0.5 * erb)
+                lfeSum += a.grid[k] * lfeGain2 * m.pLfe[k];
+
+        const double lfeRms = (weight > 0.0 ? lfeSum / weight : 0.0) * erb * a.windowSeconds / 3.0;
+        const double lfeLevel = tuning.listeningLevelDbC + (10.0 * std::log10 (lfeRms + 1e-30) - referenceDbfs);
+        lfeHeardSum[b] += hz * lfeGain2 * m.pLfe[g] * audibleShare (hz, lfeLevel, tuning.thresholdSpreadDb);
+        lfeHeardWeight[b] += hz * lfeGain2 * m.pLfe[g];
     }
+
+    for (int b = 0; b < numBands; ++b)
+        if (lfeHeardWeight[b] > 0.0)
+            t.lfeHeard = std::max (t.lfeHeard, lfeHeardSum[b] / lfeHeardWeight[b]);
+
+    if (! tuning.audibility)
+        t.lfeHeard = weightTotal > 0.0 && lfeTotal / weightTotal > silencePower ? 1.0 : 0.0;
 
     // Share of listeners who hear a band at a given level; 1 when audibility is off
     const auto audible = [&] (int b, double splDb)
@@ -1024,6 +1047,34 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
         if (screen * scale > 1e-18 && lfe * scale > 1e-18)
             o.amount = std::clamp (1.0 - std::abs (o.screenDb - o.lfeDb) / overlapWindowDb, 0.0, 1.0);
+    }
+
+    // Nothing in the LFE: in every band, the LFE alone is not heard by the median listener
+    // (ISO 226:2023, ISO 28961) and, in whatever phase, it cannot move the screen's bass by
+    // more than the expanded uncertainty of the measurement (the most an amplitude ratio r adds
+    // or takes: 20 log10 (1 + r) dB). There is then no LFE / screen relation to judge: no score
+    // (the readings above stay for display).
+    bool lfeCounts = false;
+
+    for (int b = 0; b < numBands && ! lfeCounts; ++b)
+    {
+        if (lfeBand[b] <= 0.0)
+            continue;
+
+        const double heardAlone = lfeHeardWeight[b] > 0.0 ? lfeHeardSum[b] / lfeHeardWeight[b] : 0.0;
+        const double ratio = std::sqrt (lfeBand[b] / std::max (screenBand[b], 1e-300));
+        const double mostDb = 20.0 * std::log10 (1.0 + ratio);
+        const bool bandHeard = t.bandAudible[(size_t) b] >= Verdict::heardGate;
+        lfeCounts = (tuning.audibility ? heardAlone >= Verdict::heardGate : lfeBand[b] / std::max (bandWeight[b], 1e-300) > silencePower)
+                    || (bandHeard && mostDb >= expandedUncertaintyDb (b, false));
+    }
+
+    if (! lfeCounts)
+    {
+        t.noLfe = true;
+        t.hasBass = false;
+        t.robustness = t.robustnessUpper = t.robustnessLower = 100.0;
+        t.interaction = t.dependence = t.levelDependence = 0.0;
     }
 
     return t;

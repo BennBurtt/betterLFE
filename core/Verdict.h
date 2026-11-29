@@ -52,6 +52,7 @@ public:
     struct Result
     {
         bool hasBass = false;       // false: no bass heard, nothing to judge
+        bool noLfe = false;         // nothing to judge because there is no LFE (Translation::noLfe)
         bool pass = true;           // every value at 50 or more as measured
         bool inconclusive = false;  // values under 50, none proven out of tolerance with the uncertainty
         double score = 100.0;       // the lowest short-term score that counts

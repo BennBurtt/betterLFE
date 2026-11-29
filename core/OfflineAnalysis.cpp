@@ -144,6 +144,7 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
         return w;
     };
     Verdict verdict (evalSeconds);
+    double noLfeSeconds = 0.0;      // bass, but nothing in the LFE: no score
 
 
     const auto evaluate = [&]
@@ -161,6 +162,7 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
 
         log.observe (now, evalSeconds, EventLog::observation (alerts, t, snap.events));
         verdict.add (t.robustness, t.robustnessUpper, t.robustnessLower, t.hasBass, t.bassHeard, t.bassSplDb);
+        noLfeSeconds += t.noLfe ? evalSeconds : 0.0;
         r.integratedBass.add (snap.analysis, t, evalSeconds);
 
 
@@ -300,6 +302,7 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
     r.lfeGainDb = settings.lfeGainDb;
     // The verdict: every short-term value heard within the tolerance; the integrated result for information
     r.verdict = r.shortTermStats;
+    r.verdict.noLfe = ! r.verdict.hasBass && noLfeSeconds > 0.0;
     r.verdict.integratedScore = judge (r.integratedBass, settings.tuning, settings.level, settings.lfeGainDb, r.integrated, &r.integratedBands).score;
     r.verdictBlockSeconds = evalSeconds;
     r.verdictLevel = settings.level == PlaybackSimulator::Level::soft ? "Soft" : settings.level == PlaybackSimulator::Level::medium ? "Medium" : "Strong";
@@ -435,6 +438,7 @@ Verdict::Result OfflineAnalyzer::programmeVerdict (const std::vector<ReelReport>
 
     Translation t;
     auto v = Verdict::evaluate (shortTerm, block);
+    v.noLfe = ! v.hasBass && std::any_of (reels.begin(), reels.end(), [] (const ReelReport& r) { return r.verdict.noLfe; });
 
     if (! reels.empty())
         v.integratedScore = judge (all, reels.front().tuning, reels.front().level, reels.front().lfeGainDb, t, bands).score;
@@ -558,7 +562,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
     const auto verdictCell = [&T] (const Verdict::Result& v)
     {
         if (! v.hasBass)
-            return "<td>" + T ("no bass to judge", "pas de grave à juger") + "</td>";
+            return "<td>" + (v.noLfe ? T ("no LFE: nothing to judge", "pas de LFE : rien à juger") : T ("no bass to judge", "pas de grave à juger")) + "</td>";
 
         if (v.pass)
             return "<td class=\"pass\">" + T ("PASS", "RÉUSSI") + "</td>";

@@ -1137,6 +1137,17 @@ précédente empruntait ces règles à la sonie, EBU R 128 et Tech 3342 : retir�
 ces chiffres n'ont pas de source pour le grave.) Le rapport donne le temps hors
 tolérance et le score court terme le plus bas.
 
+**Pas de LFE, rien à juger.** SubGUARD juge la relation entre l'écran et le
+LFE : sans LFE, il n'y a pas de score (« pas de LFE : rien à juger », en
+direct et dans le rapport). Le LFE compte pour « rien » quand, dans chaque
+bande, l'auditeur médian ne l'entend pas seul (seuil ISO 226:2023 [14],
+ISO 28961 [27], point par point comme la référence) et qu'il ne peut pas,
+quelle que soit sa phase, déplacer le grave entendu de l'écran de plus que
+l'incertitude élargie de la mesure (au plus 20 log10 (1 + r) dB pour un
+rapport d'amplitude r). Un LFE inaudible seul mais qui annule un grave
+d'écran entendu (une copie inversée, par exemple) n'est donc pas « rien » :
+son effet s'entend, il est jugé.
+
 **L'incertitude de mesure.** Une lecture court terme est une estimation : sur
 un bruit, elle s'écarte de la vraie valeur de 0,85 dB (1 σ) de 20 à 30 Hz, où
 la fenêtre compte peu de points, et de 0,54 dB au plus au-dessus. Décider d'une

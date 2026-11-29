@@ -1348,7 +1348,8 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
         worst = tr ("; worst system: ") + tr (juce::String (c.name)) + " (" + (c.changeDb >= 0.0 ? "+" : "") + juce::String (c.changeDb, 1) + " dB)";
     }
 
-    line (readLabels[0], t.hasBass ? juce::String (juce::roundToInt (t.robustness)) + tr (" / 100 (interaction x LFE dependence)") : none,
+    line (readLabels[0], t.hasBass ? juce::String (juce::roundToInt (t.robustness)) + tr (" / 100 (interaction x LFE dependence)")
+                                   : t.noLfe ? tr ("no LFE: nothing to judge") : none,
           t.hasBass && t.robustness < 50.0);
     line (readLabels[1], t.hasBass ? juce::String (juce::roundToInt (100.0 * (1.0 - t.interaction))) + " / 100" + worst : none,
           t.hasBass && t.interaction > 0.5);

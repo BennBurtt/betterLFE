@@ -1934,6 +1934,9 @@ static void testRooms()
             for (const auto& room : r.rooms)
                 mean[index] += room.roomScore / (double) r.rooms.size();
 
+            if (r.rooms.empty())
+                mean[index] = 100.0;        // nothing heard, nothing in the LFE: nothing to judge, no fault
+
             ++index;
         }
 
@@ -3094,6 +3097,29 @@ namespace wavbuild
     }
 }
 
+static void testNoLfe()
+{
+    std::printf ("no LFE: nothing to judge\n");
+    const auto run = [] (double lfeAmount, double sign)
+    {
+        const auto bass = noise (6.0, 41);
+        LfeEngine e (sampleRate, 1.0, 0.0);
+        Scene s;
+        s.c = bass;
+        s.lfe = scaled (bass, sign * lfeAmount);
+        ::run (e, s);
+        PlaybackSimulator sim;
+        return sim.compute (e.result());
+    };
+
+    const auto silent = run (0.0, 1.0), faint = run (1e-4, 1.0), inverted = run (0.1, -1.0);
+    std::printf ("  LFE silent: %s; -80 dB faint copy: %s; copy 10 dB under the screen, inverted: robustness %.0f (LFE heard alone %.2f)\n",
+                 silent.noLfe ? "no score" : "scored", faint.noLfe ? "no score" : "scored", inverted.robustness, inverted.lfeHeard);
+    check (silent.noLfe && ! silent.hasBass, "an empty LFE: nothing to judge", silent.robustness);
+    check (faint.noLfe, "an LFE that is not heard and cannot move the screen's bass: nothing to judge", faint.lfeHeard);
+    check (! inverted.noLfe && inverted.hasBass, "an LFE that cancels heard screen bass is judged", inverted.robustness);
+}
+
 static void testChannelMetadata()
 {
     using namespace wavbuild;
@@ -3193,6 +3219,7 @@ int main()
     testDeliverables();
     testStageAlignment();
     testChannelMetadata();
+    testNoLfe();
 
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

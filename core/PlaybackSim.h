@@ -113,7 +113,13 @@ struct Translation
 {
     static constexpr double bandEdges[4] = { 30.0, 60.0, 90.0, 120.0 };     // overlap bands
 
-    bool hasBass = false;               // false: silence, nothing below is meaningful
+    bool hasBass = false;               // false: silence, or no LFE heard (noLfe): nothing to score
+    // The LFE alone, as heard: the share of listeners who hear it in its most audible band
+    // (ISO 226:2023 threshold, median listener ISO 28961, point by point as the reference).
+    // noLfe: the LFE is not heard alone and cannot move a heard band by more than the
+    // measurement's uncertainty (PlaybackSim.cpp): no LFE / screen relation to judge, no score.
+    double lfeHeard = 0.0;
+    bool noLfe = false;
     bool zwicker = false;               // rated with the Zwicker loudness model (ISO 532-1) rather than band by band
     double referenceSone = 0.0;         // Zwicker model: loudness of the reference bass (sone, diffuse field)
 
