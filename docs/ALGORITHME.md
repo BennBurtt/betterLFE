@@ -1323,8 +1323,8 @@ dire qu'une implémentation, ou une nouvelle version, mesure comme la
 référence.
 
 - **Les signaux** : les 22 signaux de test (`core/TestSignals.cpp`), écrits
-  en WAV par `subguard_testfiles` ou joués dans l'app (« Signaux de test
-  SubGUARD »). Chacun est précédé d'une seconde de silence.
+  en WAV par `subguard_testfiles` (hors de la compilation de l'app). Chacun
+  est précédé d'une seconde de silence.
 - **Les valeurs attendues** : `core/Conformance.cpp`, une ligne par signal :
   verdict (réussi, non concluant, échoué, rien à juger) et score intégré (stable, au
   contraire de la valeur court terme la plus basse), à ±1 point (98,9, le fichier 16)

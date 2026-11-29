@@ -7,7 +7,6 @@
 #include "AudioInput.h"
 #include "ChannelFormats.h"
 #include "Widgets.h"
-#include "TestView.h"
 #include "LogView.h"
 #include "StageView.h"
 #include "OfflineJob.h"
@@ -111,9 +110,6 @@ private:
     void refreshDeviceList();
     void updateStatus (const juce::String& error = {});
 
-    /** The built-in test signals as the input (the "SubGUARD test signals" device), or back to the audio devices. */
-    void useTestSource (bool on);
-    static constexpr int testDeviceId = 10000;      // its entry in the input device list
     double windowSeconds() const;
     void loadState();
     void saveState();
@@ -153,13 +149,10 @@ private:
     RoomSimResult roomResult;
     juce::TextButton roomButton { tr ("Room Sim") };
     bool roomMode = false;
-    TestView testView;
-    juce::TextButton testButton { tr ("Test") };
-    bool testMode = false;
     LogView logView;
     juce::TextButton logButton { tr ("Log") };
     bool logMode = false;
-    void showMode (int mode);       // 0 the analyzer, 1 Room Sim, 3 Test, 4 Log, 5 Stage
+    void showMode (int mode);       // 0 the analyzer, 1 Room Sim, 4 Log, 5 Stage
 
     // Stage: the subwoofer / screen alignment of the room, measured with a microphone
     StageView stageView;

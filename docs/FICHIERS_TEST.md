@@ -1,10 +1,11 @@
 # Fichiers de test 5.1
 
 Le générateur `subguard_testfiles` écrit 22 fichiers WAV et mesure chacun avec le
-moteur d'analyse. `./build_mac.sh` les crée dans `test-files/` (environ 300 Mo,
-hors git), avec un `README.txt` qui reprend ce tableau.
+moteur d'analyse. Il n'est plus lancé à la compilation : `cmake --build build
+--target subguard_testfiles`, puis `subguard_testfiles <dossier>` (environ
+300 Mo, hors git), avec un `README.txt` qui reprend ce tableau.
 
-- Les mêmes signaux sont dans l'app : périphérique d'entrée « Signaux de test SubGUARD » (carte Source), puis onglet Test.
+- Pour les analyser : Fichier > Analyser des fichiers (l'onglet Test et le périphérique « Signaux de test SubGUARD » ont été retirés de l'app).
 - Format : 48 kHz, 24 bits, 5.1 dans l'ordre L R C LFE Ls Rs. Choisir « 5.1 ITU » dans l'app.
 - Chaque fichier commence par une seconde de silence. Le lire en boucle donne une lecture plus stable.
 - Réglages supposés : écoute à 85 dB(C), contrôle des transitoires allumé (panneau « Transients »), niveau « Medium » (la référence), les deux polarités, case « LFE +10 dB » cochée.

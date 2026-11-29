@@ -392,20 +392,7 @@ namespace
               "(Bharitkar, Robinson et Poulain 2016 ; Toole et Olive), environ 2,6 dB de plus sous 63 Hz, 2,2 dB à 125 Hz ; "
               "0 : un creux compte comme un pic." },
             { "x2", "x2" },
-            // Test tab
-            { "Test", "Test" }, { "Test signals", "Signaux de test" }, { "SubGUARD test signals", "Signaux de test SubGUARD" },
-            { "The built-in test signals: choose \"SubGUARD test signals\" as the input device, then click a signal.",
-              "Les signaux de test intégrés : choisir « Signaux de test SubGUARD » comme périphérique d'entrée, puis cliquer un signal." },
-            { "Use the test signals as input", "Utiliser les signaux de test comme entrée" },
-            { "Same as choosing \"SubGUARD test signals\" as the input device in Source.",
-              "Comme choisir « Signaux de test SubGUARD » comme périphérique d'entrée dans Source." },
             { "Stop", "Arrêter" },
-            { "Input: the test signals. Click a signal to play it; it loops. Level Strong, LFE +10 dB checked, as measured.",
-              "Entrée : les signaux de test. Cliquer un signal pour le jouer, en boucle. Niveau Strong, LFE +10 dB coché, comme pour les mesures." },
-            { "To hear them: Source > input device > \"SubGUARD test signals\" (or the button below).",
-              "Pour les écouter : Source > périphérique d'entrée > « Signaux de test SubGUARD » (ou le bouton ci-dessous)." },
-            { "The analysis: score, alerts, transients", "L'analyse : score, alertes, transitoires" },
-            { "Built-in test signals, 48 kHz (Test tab)", "Signaux de test intégrés, 48 kHz (onglet Test)" },
             // Menus
             { "File", "Fichier" },
             { "Mix", "Mix" },

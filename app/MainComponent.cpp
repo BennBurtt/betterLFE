@@ -117,15 +117,6 @@ MainComponent::MainComponent (const LaunchOptions& launchOptions)
     roomButton.onClick = [this] { showMode (roomButton.getToggleState() ? 1 : 0); };
     addAndMakeVisible (roomButton);
 
-    // Test: the built-in test signals, played as an input
-    addChildComponent (testView);
-    testButton.setClickingTogglesState (true);
-    testButton.setTooltip (tr ("The built-in test signals: choose \"SubGUARD test signals\" as the input device, then click a signal."));
-    testButton.onClick = [this] { showMode (testButton.getToggleState() ? 3 : 0); };
-    addAndMakeVisible (testButton);
-    testView.onPlay = [this] (int index) { analysis.playTest (index); };
-    testView.onUseTestSource = [this] { useTestSource (true); };
-
     // Stage: the room's subwoofer / screen alignment, with a microphone
     addChildComponent (stageView);
     stageButton.setClickingTogglesState (true);
@@ -255,7 +246,7 @@ void MainComponent::buildCards()
     {
         applyFormat();
 
-        if (! restoring && ! options.demoSignal && ! analysis.isTestSource())
+        if (! restoring && ! options.demoSignal)
             selectDevice (deviceBox.getText());
     };
 
@@ -265,13 +256,6 @@ void MainComponent::buildCards()
         if (restoring || deviceBox.getSelectedId() <= 0)
             return;
 
-        if (deviceBox.getSelectedId() == testDeviceId)
-        {
-            useTestSource (true);
-            return;
-        }
-
-        useTestSource (false);
         selectDevice (deviceBox.getText());
     };
 
@@ -805,7 +789,7 @@ void MainComponent::resized()
 
         left.push_back ({ &roomButton, roomButton.getButtonText(), 14.0f });
 
-        for (juce::TextButton* b : { &testButton, &logButton, &stageButton, &analyseFilesButton })
+        for (juce::TextButton* b : { &logButton, &stageButton, &analyseFilesButton })
             left.push_back ({ b, b->getButtonText(), 6.0f });
 
         right.push_back ({ &listeningButton, listeningButton.getButtonText(), 0.0f });
@@ -844,13 +828,11 @@ void MainComponent::resized()
     roomViewport.setBounds (area);
     roomViewport.setVisible (roomMode);
     layoutRoomView();
-    testView.setBounds (area);
-    testView.setVisible (testMode);
     logView.setBounds (area);
     logView.setVisible (logMode);
     stageView.setBounds (area);
     stageView.setVisible (stageMode);
-    const bool analyzer = ! roomMode && ! testMode && ! logMode && ! stageMode;
+    const bool analyzer = ! roomMode && ! logMode && ! stageMode;
     spectrum.setVisible (analyzer);
     // The transients' detection strip: only when the check is on (and so computed)
     const bool showTransients = analyzer && transientToggle.getToggleState();
@@ -887,13 +869,6 @@ void MainComponent::openDevices()
     deviceManager.initialise (16, 0, saved.get(), true);
     refreshDeviceList();
 
-    // The test signals were the input last time: again
-    if (auto* settings = properties.getUserSettings(); settings != nullptr && settings->getBoolValue ("testSource", false))
-    {
-        useTestSource (true);
-        return;
-    }
-
     if (auto* device = deviceManager.getCurrentAudioDevice())
         selectDevice (device->getName());       // enables exactly the channels the format needs
     else
@@ -913,9 +888,7 @@ void MainComponent::refreshDeviceList()
     const auto current = deviceManager.getAudioDeviceSetup().inputDeviceName;
     deviceBox.clear (juce::dontSendNotification);
     deviceBox.addItemList (names, 1);
-    deviceBox.addSeparator();
-    deviceBox.addItem (tr ("SubGUARD test signals"), testDeviceId);      // built in: see the Test tab
-    deviceBox.setSelectedId (analysis.isTestSource() ? testDeviceId : names.indexOf (current) + 1, juce::dontSendNotification);
+    deviceBox.setSelectedId (names.indexOf (current) + 1, juce::dontSendNotification);
 }
 
 void MainComponent::selectDevice (const juce::String& name)
@@ -937,27 +910,9 @@ void MainComponent::selectDevice (const juce::String& name)
     updateStatus (deviceManager.setAudioDeviceSetup (setup, true));
 }
 
-void MainComponent::useTestSource (bool on)
-{
-    if (on == analysis.isTestSource())
-        return;
-
-    analysis.setTestSource (on);
-
-    if (on)
-        deviceManager.closeAudioDevice();       // the signals are made inside the app
-
-    if (auto* settings = properties.getUserSettings())
-        settings->setValue ("testSource", on);
-
-    refreshDeviceList();
-    updateStatus();
-}
-
 void MainComponent::showMode (int mode)
 {
     roomMode = mode == 1;
-    testMode = mode == 3;
     logMode = mode == 4;
     stageMode = mode == 5;
     logButton.setToggleState (logMode, juce::dontSendNotification);
@@ -966,7 +921,6 @@ void MainComponent::showMode (int mode)
     if (stageMode)
         refreshStageDevices();
     roomButton.setToggleState (roomMode, juce::dontSendNotification);
-    testButton.setToggleState (testMode, juce::dontSendNotification);
 
     resized();
 }
@@ -1005,7 +959,7 @@ void MainComponent::startStageMeasurement (const StageView::Choice& c)
     if (stageRun != nullptr)
         return;
 
-    if (analysis.isTestSource() || deviceManager.getCurrentAudioDevice() == nullptr)
+    if (deviceManager.getCurrentAudioDevice() == nullptr)
     {
         stageView.setStatus (tr ("Choose your audio interface as the input device (Source) first."), false);
         return;
@@ -1454,12 +1408,6 @@ void MainComponent::updateStatus (const juce::String& error)
     juce::String text;
     auto colour = theme::text;
 
-    if (analysis.isTestSource() && error.isEmpty())
-    {
-        statusLabel.setText (tr ("Built-in test signals, 48 kHz (Test tab)"), juce::dontSendNotification);
-        statusLabel.setColour (juce::Label::textColourId, juce::Colour (0xff7ed957));
-        return;
-    }
 
     if (error.isNotEmpty())
     {
@@ -1624,9 +1572,6 @@ void MainComponent::timerCallback()
     const double nowSeconds = juce::Time::getMillisecondCounterHiRes() * 0.001;
     const double dt = juce::jlimit (0.001, 0.25, nowSeconds - lastTick);
     lastTick = nowSeconds;
-
-    if (testMode)
-        testView.setState (analysis.isTestSource(), analysis.playingTest(), analysis.testSeconds());
 
     stageTick (dt);
 

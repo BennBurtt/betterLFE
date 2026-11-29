@@ -23,8 +23,9 @@ target_link_libraries(subguard_core PUBLIC Threads::Threads)
 add_executable(engine_tests EXCLUDE_FROM_ALL tests/EngineTests.cpp)
 target_link_libraries(engine_tests PRIVATE subguard_core)
 
-# Writes the 5.1 test files and what the engine reads on each of them.
-add_executable(subguard_testfiles tools/TestFiles.cpp)
+# Writes the 5.1 test files and what the engine reads on each of them (not built with the app:
+# cmake --build build --target subguard_testfiles).
+add_executable(subguard_testfiles EXCLUDE_FROM_ALL tools/TestFiles.cpp)
 target_link_libraries(subguard_testfiles PRIVATE subguard_core)
 
 # -------------------------------------------------------------------- app
@@ -63,7 +64,6 @@ if(SUBGUARD_BUILD_APP)
         app/Main.cpp
         app/MainComponent.cpp
         app/Widgets.cpp
-        app/TestView.cpp
         app/LogView.cpp
         app/StageView.cpp
         app/Lang.cpp)

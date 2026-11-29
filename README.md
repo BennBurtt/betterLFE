@@ -29,11 +29,9 @@ build/SubGuard_artefacts/Release/SubGuard.app/Contents/MacOS/SubGuard --demo
 
 Le logo et l'icône sont dans `assets/`.
 
-Le script crée aussi 22 fichiers de test 5.1 dans `test-files/`, avec ce que
-l'app doit afficher pour chacun : voir [`docs/FICHIERS_TEST.md`](docs/FICHIERS_TEST.md).
-
-Les 36 signaux sont aussi **dans l'app** : onglet **Test**, après avoir choisi
-« Signaux de test SubGUARD » comme périphérique d'entrée dans la carte Source.
+Les 22 fichiers de test 5.1 ne sont plus créés à la compilation. Pour les
+écrire (environ 300 Mo) : `cmake --build build --target subguard_testfiles`, puis
+lancer `subguard_testfiles` avec un dossier ; voir [`docs/FICHIERS_TEST.md`](docs/FICHIERS_TEST.md).
 
 ## Organisation
 

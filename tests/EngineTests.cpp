@@ -1984,16 +1984,11 @@ static void testSignals()
     std::printf ("built-in test signals\n");
     const auto& scenes = TestSignals::all();
     std::set<std::string> names;
-    int translated = 0;
 
     for (const auto& scene : scenes)
-    {
         names.insert (scene.file);
-        translated += ! scene.titleFr.empty() && ! scene.lookForFr.empty() ? 1 : 0;
-    }
 
-    check (scenes.size() == 22 && names.size() == scenes.size() && translated == 22,
-           "22 test signals, each named once, each with its French text", (double) translated);
+    check (scenes.size() == 22 && names.size() == scenes.size(), "22 test signals, each named once", (double) names.size());
 
     // The same signal twice: the same samples (a file and the app's built-in signal are the same sound)
     double worst = 0.0, energy = 0.0;

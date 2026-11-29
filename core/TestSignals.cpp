@@ -5,7 +5,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <random>
 
@@ -93,35 +92,6 @@ namespace
 
     //==========================================================================
 
-    // French titles and what to look for, by file name
-    const std::map<std::string, std::pair<std::string, std::string>>& frenchTexts()
-    {
-        static const std::map<std::string, std::pair<std::string, std::string>> texts {
-            { "01_clean_mix", { "Mix propre : l'écran porte le grave, LFE sans rapport et 10 dB dessous", "Score proche de 100 (vers 94), aucune alerte." } },
-            { "02_lfe_copies_centre", { "Le LFE est une copie du centre, aussi fort à l'écoute", "Score 0, enceinte C en alerte, heat-map ambre, courbe C à +1." } },
-            { "03_lfe_inverted_copy", { "Le LFE est le centre en polarité inversée", "Score 0, heat-map rouge, courbe C à -1 ; alerte aussi en mode « Out of phase only »." } },
-            { "04_lfe_copy_5ms_late", { "Le LFE est une copie du centre, 5 ms en retard", "Score bas ; la courbe C passe de +1 en bas à -1 vers 100 Hz." } },
-            { "05_lfe_only", { "Tout le grave dans le LFE, écran muet", "Score 0 : le grave repose entièrement sur le LFE, le repli sans LFE n'en garde rien. Aucune alerte de phase." } },
-            { "06_lfe_6dB_above_screen", { "LFE sans rapport, 6 dB au-dessus de l'écran", "Score vers 20 : le repli sans LFE perd plus que la tolérance (LFE vers +6 dB face à l'écran). Aucune alerte de phase." } },
-            { "07_lfe_equal_unrelated", { "LFE sans rapport, aussi fort que l'écran", "Score vers 45 : la moitié du grave repose sur le LFE (le repli la perd) et l'interférence de hasard." } },
-            { "08_lfe_partly_shared", { "LFE 10 dB sous le centre, copié à 60 % sur lui", "Score vers 45 ; courbe C vers +0,6." } },
-            { "09_per_channel", { "L en phase avec le LFE, R hors phase, C sans rapport", "Enceinte L en ambre, R en rouge, C au repos. Le score reste vers 70 : ce que L ajoute, R le retire." } },
-            { "10_overlap_60_120", { "Écran et LFE forts et sans rapport", "Marques de recouvrement ambre sous 60-90 et 90-120 Hz." } },
-            { "11_transients_aligned", { "Kicks au centre, LFE au même instant", "Bandeau Transients : « Aligned, in phase »." } },
-            { "12_transients_lfe_12ms_late", { "Kicks au centre, LFE 12 ms en retard", "Bandeau Transients : « LFE late 12.0 ms »." } },
-            { "13_transients_lfe_6ms_early", { "Kicks au centre, LFE 6 ms en avance", "Bandeau Transients : « LFE early 6.0 ms »." } },
-            { "14_transients_inverted", { "Kicks au centre, LFE au même instant, polarité inversée", "Bandeau Transients : « Aligned, polarity inverted »." } },
-            { "15_transients_very_quiet", { "Comme le 12, 60 dB plus bas", "« LFE late 12.0 ms », comme à plein niveau. La Phase Alert s'allume comme au 12 (elle ne dépend pas du niveau), mais le score reste près de 100 : à ce niveau, ce grave ne s'entend pas : rien à juger." } },
-            { "16_transients_low_boom_under_bed", { "Booms à 28 Hz au centre sous un fond 60-180 Hz plus fort ; boom du LFE 8 ms en retard", "« LFE late » vers 8 à 10 ms avec un ± large, ou « timing not measurable »." } },
-            { "17_level_calibration", { "Sinusoïdes : 40 Hz à -20 dBFS dans le LFE, 80 Hz à -20 dBFS au centre, 8 Hz à -30 dBFS dans le LFE", "Au curseur : LFE -20,0 dB à 40 Hz, LCR -23,0 dB à 80 Hz, LFE -30,0 dB à 8 Hz." } },
-            { "18_silence", { "Silence numérique", "Score 100 (rien à juger), rien ne bouge." } },
-            { "19_music_kick_in_lfe_12ms_late", { "Musique : basse, kick et charleston ; le LFE porte la basse et le kick, 12 ms en retard", "Bandeau Transients : « LFE late » vers 12 ms à chaque kick." } },
-            { "20_music_kick_in_lfe_inverted", { "Même musique ; kick du LFE à l'heure, polarité inversée", "« Aligned, polarity inverted »." } },
-            { "21_music_kick_not_in_lfe", { "Même musique ; le LFE ne porte que la basse", "Les attaques du mix sont comptées, aucune n'est dans le LFE." } },
-            { "22_unlike_lfe_send_200ms_late", { "Kick au-dessus de 60 Hz au centre ; le LFE répond par un coup à 30 Hz, 200 ms plus tard", "« LFE attack late » vers 200 ms." } },
-        };
-        return texts;
-    }
 }
 
 const std::vector<TestScene>& TestSignals::all()
@@ -137,7 +107,7 @@ const std::vector<TestScene>& TestSignals::all()
         const auto add = [&out] (std::string file, std::string title, std::string lookFor, double seconds,
                                  std::function<std::function<Frame (double)>()> make)
         {
-            out.push_back ({ std::move (file), std::move (title), std::move (lookFor), {}, {}, seconds, std::move (make) });
+            out.push_back ({ std::move (file), std::move (title), std::move (lookFor), seconds, std::move (make) });
         };
     
         add ("01_clean_mix", "Clean mix: screen channels carry the bass, LFE unrelated and 10 dB below them",
@@ -331,20 +301,6 @@ const std::vector<TestScene>& TestSignals::all()
                  };
              });
     
-        // French titles and what to look for
-        const auto& french = frenchTexts();
-
-        for (auto& s : out)
-        {
-            const auto it = french.find (s.file);
-
-            if (it != french.end())
-            {
-                s.titleFr = it->second.first;
-                s.lookForFr = it->second.second;
-            }
-        }
-
         return out;
     }();
 
