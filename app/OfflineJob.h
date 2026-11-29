@@ -9,6 +9,7 @@
 
 #include "ChannelFormats.h"
 #include "Lang.h"
+#include "../core/ChannelGuess.h"
 #include "../core/ChannelMetadata.h"
 #include "../core/DeliverableChecks.h"
 #include "../core/OfflineAnalysis.h"
@@ -138,8 +139,50 @@ struct ReelSource
             // when the file declares none.
             const bool french = currentLanguage() == Language::french;
             const auto declared = ChannelMetadata::decide (ChannelMetadata::read (f.getFullPathName().toStdString(), n), n, french);
-            const bool fromFile = declared.settled;
+            bool fromFile = declared.settled;
             const bool proposed = ! declared.settled && ! declared.conflict.empty();
+
+            // What each channel carries (core/ChannelGuess), over the first three minutes: the LFE has
+            // almost nothing above 120 Hz, L and R are the most alike pair, C the most alike to L + R
+            ChannelGuess::Result guessed;
+            juce::String evidence;
+
+            if (n >= 4)
+            {
+                ChannelGuess guess (n, reader->sampleRate);
+                const auto total = (juce::int64) std::min ((double) reader->lengthInSamples, 180.0 * reader->sampleRate);
+                juce::AudioBuffer<float> block (n, 8192);
+                std::vector<float> interleaved ((size_t) n * 8192);
+
+                for (juce::int64 at = 0; at < total; at += 8192)
+                {
+                    const int count = (int) std::min ((juce::int64) 8192, total - at);
+                    reader->read (&block, 0, count, at, true, true);
+
+                    for (int i = 0; i < count; ++i)
+                        for (int c = 0; c < n; ++c)
+                            interleaved[(size_t) i * (size_t) n + (size_t) c] = block.getSample (c, i);
+
+                    guess.add (interleaved.data(), count);
+                }
+
+                guessed = guess.result (french);
+                evidence = tr ("From what each channel carries: ") + juce::String (guessed.why) + "\n";
+
+                for (size_t c = 0; c < guessed.channels.size(); ++c)
+                    evidence += tr ("ch. ") + juce::String ((int) c + 1) + ": " + juce::String (guessed.channels[c].rmsDb, 1) + " dBFS, "
+                                + juce::String (juce::roundToInt (100.0 * guessed.channels[c].lowShare)) + tr (" % under 120 Hz") + "\n";
+            }
+
+            // The declaration must agree with the content; if not, the user decides, with both in view
+            if (fromFile && guessed.confident && ! ChannelGuess::agrees (guessed, declared.channel))
+            {
+                fromFile = false;
+                map = guessed.proposal;
+                r.assumed = true;
+                r.why = tr ("The file's ") + juce::String (declared.source) + tr (" and its content disagree. Proposed: what the content shows.\n") + evidence;
+                r.channels = juce::String (n) + tr (" channels, assigned by hand");
+            }
 
             // The channels' names: the chosen format's, else the WAV order
             {
@@ -163,25 +206,38 @@ struct ReelSource
                 r.labels.push_back (names);
             }
 
-            if (fromFile)
+            if (r.assumed)
+            {
+                // Declaration and content disagree: settled above, the user is asked
+            }
+            else if (fromFile)
             {
                 map = declared.channel;
-                r.channels = tr ("channels from the file's ") + juce::String (declared.source);
+                r.channels = tr ("channels from the file's ") + juce::String (declared.source)
+                             + (guessed.confident ? tr (", confirmed by their content") : juce::String());
             }
             else if (proposed)
             {
-                // Two declarations in the file disagree: the first proposed, the user decides
-                map = declared.channel;
+                // Two declarations in the file disagree: the content proposes, the user decides
+                map = guessed.confident ? guessed.proposal : declared.channel;
                 r.assumed = true;
-                r.why = tr ("The file's metadata disagree: ") + juce::String (declared.conflict);
+                r.why = tr ("The file's metadata disagree: ") + juce::String (declared.conflict) + "\n" + evidence;
+                r.channels = juce::String (n) + tr (" channels, assigned by hand");
+            }
+            else if (n >= 4 && guessed.confident)
+            {
+                // The file names no channel: the content proposes, the user confirms
+                map = guessed.proposal;
+                r.assumed = true;
+                r.why = tr ("The file does not say which channel is which (no ADM, iXML or channel mask). Proposed from the content:\n") + evidence;
                 r.channels = juce::String (n) + tr (" channels, assigned by hand");
             }
             else if (n == (int) format.channels.size() && n > 2)
             {
-                // The file names no channel: the chosen format is only a proposal
+                // The file names no channel and the content is not clear: the chosen format is only a proposal
                 map = format.analysisIndices();
                 r.assumed = true;
-                r.why = tr ("The file does not say which channel is which (no ADM, iXML or channel mask). Proposed: the order of ") + format.name + ".";
+                r.why = tr ("The file does not say which channel is which (no ADM, iXML or channel mask). Proposed: the order of ") + format.name + ".\n" + evidence;
                 r.channels = juce::String (n) + tr (" channels, assigned by hand");
             }
             else if (n == 1)

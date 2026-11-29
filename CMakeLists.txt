@@ -14,7 +14,7 @@ endif()
 
 # ----------------------------------------------------------------- engine
 # Portable analysis engine, no dependencies.
-add_library(subguard_core STATIC core/LfeEngine.cpp core/TransientDetector.cpp core/PlaybackSim.cpp core/Loudness532.cpp core/AnalysisRunner.cpp core/RoomSim.cpp core/TestSignals.cpp core/Timecode.cpp core/EventLog.cpp core/OfflineAnalysis.cpp core/Verdict.cpp core/Integrated.cpp core/MooreLoudness.cpp core/Conformance.cpp core/ChannelMetadata.cpp core/DeliverableChecks.cpp core/StageAlignment.cpp)
+add_library(subguard_core STATIC core/LfeEngine.cpp core/TransientDetector.cpp core/PlaybackSim.cpp core/Loudness532.cpp core/AnalysisRunner.cpp core/RoomSim.cpp core/TestSignals.cpp core/Timecode.cpp core/EventLog.cpp core/OfflineAnalysis.cpp core/Verdict.cpp core/Integrated.cpp core/MooreLoudness.cpp core/Conformance.cpp core/ChannelGuess.cpp core/ChannelMetadata.cpp core/DeliverableChecks.cpp core/StageAlignment.cpp)
 target_include_directories(subguard_core PUBLIC core)
 find_package(Threads REQUIRED)
 target_link_libraries(subguard_core PUBLIC Threads::Threads)

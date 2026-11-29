@@ -1116,6 +1116,21 @@ CSV et une EDL par bobine). Les contrôles dont le seuil est une hypothèse
      voies dans l'ordre des bits). Sans masque, le fichier ne déclare rien :
      aucune disposition par défaut n'est supposée.
 
+  **Contrôle par le contenu** (`core/ChannelGuess`, sur les trois premières
+  minutes) : le LFE ne porte rien au-dessus de 120 Hz (UIT-R BS.775 [12]), c'est
+  la voie qui a presque toute son énergie sous 120 Hz ; L et R sont la paire la
+  plus semblable (corrélation), à moins de 6 dB l'une de l'autre ; C est, parmi
+  les autres, la plus semblable à L + R. La proposition est « claire » quand le
+  LFE dépasse 80 % sous 120 Hz avec 30 points d'avance et que la paire L / R a
+  0,1 de corrélation d'avance (seuils d'une proposition, hypothèse : ils ne
+  touchent pas le verdict). Si la déclaration du fichier et le contenu clair ne
+  concordent pas (le LFE ailleurs, ou une autre paire L / R), l'app demande,
+  avec les deux sous les yeux : niveau de chaque voie et sa part sous 120 Hz.
+  Sans déclaration, le contenu propose et l'app demande confirmation. Sur les
+  deux extraits de Tapestry (5.1), le contenu retrouve le masque du fichier :
+  LFE à 92–94 % sous 120 Hz (la voie suivante 40–51 %), L / R corrélées à
+  0,79–0,87.
+
   Une déclaration ne compte que si elle nomme L, C, R et le LFE une fois
   chacun. Si deux déclarations complètes se contredisent (par exemple des
   noms iXML en ordre film et un masque en ordre WAV), l'app ne choisit pas :

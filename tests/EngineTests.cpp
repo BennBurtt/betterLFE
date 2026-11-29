@@ -9,6 +9,7 @@
 #include "Timecode.h"
 #include "Verdict.h"
 #include "Conformance.h"
+#include "../core/ChannelGuess.h"
 #include "../core/ChannelMetadata.h"
 #include "../core/MooreLoudness.h"
 #include "../core/AlertTracker.h"
@@ -3261,6 +3262,42 @@ static void testMooreLoudness()
     check (after300 > 0.55 * steady && after300 < 0.8 * steady, "a 300 ms hole lowers the long-term loudness by a third at most (release 751 ms)", after300 / steady);
 }
 
+// ---------------------------------------------------------------------------
+// Which channel is which, from what each one carries (core/ChannelGuess)
+static void testChannelGuess()
+{
+    std::printf ("channel order from the content\n");
+    // Six channels in an unusual order: ch. 1 Ls, 2 C, 3 LFE, 4 R, 5 L, 6 Rs
+    const int n = 6, frames = 48000 * 8;
+    std::mt19937 rng (7);
+    std::normal_distribution<double> d (0.0, 0.1);
+    std::vector<float> x ((size_t) n * frames);
+    double low = 0.0, low2 = 0.0, low3 = 0.0, low4 = 0.0;
+    const double a = 1.0 - std::exp (-2.0 * 3.14159265358979 * 80.0 / 48000.0);
+
+    for (int i = 0; i < frames; ++i)
+    {
+        const double common = d (rng), sideL = d (rng), sideR = d (rng), centre = d (rng), sl = d (rng), sr = d (rng), sub = d (rng);
+        low += a * (sub - low); low2 += a * (low - low2); low3 += a * (low2 - low3); low4 += a * (low3 - low4);
+        float* f = &x[(size_t) i * n];
+        f[0] = (float) (0.5 * sl);
+        f[1] = (float) (0.6 * common + 0.8 * centre);
+        f[2] = (float) (20.0 * low4);
+        f[3] = (float) (0.8 * common + 0.5 * sideR);
+        f[4] = (float) (0.8 * common + 0.5 * sideL);
+        f[5] = (float) (0.5 * sr);
+    }
+
+    ChannelGuess g (n, 48000.0);
+    g.add (x.data(), frames);
+    const auto r = g.result (false);
+    std::printf ("  %s\n", r.why.c_str());
+    const bool pair = (r.proposal[0] == 4 && r.proposal[2] == 3) || (r.proposal[0] == 3 && r.proposal[2] == 4);
+    check (r.confident && r.proposal[3] == 2 && pair && r.proposal[1] == 1, "LFE, the L / R pair and C found from the content, in any order", 0.0);
+    check (ChannelGuess::agrees (r, { { 4, 1, 3, 2 } }) && ! ChannelGuess::agrees (r, { { 0, 2, 1, 3 } }),
+           "a declaration that puts the LFE elsewhere disagrees with the content", 0.0);
+}
+
 int main()
 {
     testFilterDesign();
@@ -3291,6 +3328,7 @@ int main()
     testChannelMetadata();
     testNoLfe();
     testMooreLoudness();
+    testChannelGuess();
 
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
