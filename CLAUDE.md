@@ -24,7 +24,8 @@ tests `tests/EngineTests.cpp`). Documentation : `docs/ALGORITHME.md` (+ PDF), `d
   la référence) traduite en sonie par le modèle (référence déplacée de ±2 dB). Échelle : 100 =
   aucun écart, 50 = la tolérance (refusé dessous), 75 = la moitié (orange dessous : dans les
   normes, pas parfait), 0 = un doublement de sonie au-delà ; le score est le pire cas (système,
-  repli). Réussi si chaque valeur entendue reste à 50 ou plus. Règle de décision avec
+  repli, sub décalé de 1 à 3 dB). Le juge « sub décalé » et le test « pas de LFE » sont encore au
+  modèle par bande (ISO 226) : à passer sur l'oreille avec l'accord de l'utilisateur. Réussi si chaque valeur entendue reste à 50 ou plus. Règle de décision avec
   l'incertitude de mesure (accord de l'utilisateur ; JCGM 106 / ISO 14253-1, U = 2 σ mesuré :
   2,7 dB à 20–30 Hz, 1,7 dB au-dessus) : échoué seulement si une valeur reste sous 50 avec U en sa
   faveur ; sous 50 sans preuve = non concluant. Pas de percentile, de moyenne ni de plafond.

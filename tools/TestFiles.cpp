@@ -81,7 +81,7 @@ namespace
     struct Reading
     {
         bool hasBass = false;
-        double robustness = 0, interaction = 0, dependence = 0, balanceDb = 0;
+        double balanceDb = 0;                        // the LFE against the screen (the score comes from the reel analysis)
         std::array<double, 3> correlation {};       // L, C, R: mean over 30-100 Hz
         std::array<double, 3> alert {};             // speaker indicator levels
         std::string transients = "none";
@@ -101,7 +101,7 @@ namespace
         std::vector<float> four (block * 4);
         std::vector<double> delays, attackDelays;
         int mixAttacks = 0, inLfe = 0, inverted = 0;
-        double scoreSum = 0, interactionSum = 0, dependenceSum = 0, balanceSum = 0;
+        double balanceSum = 0;
         std::array<double, 3> correlationSum {}, alertSum {};
         int averaged = 0;
 
@@ -151,12 +151,7 @@ namespace
                 r.hasBass = r.hasBass || t.hasBass;
 
                 if (t.hasBass)
-                {
-                    scoreSum += t.robustness;
-                    interactionSum += t.interaction;
-                    dependenceSum += t.dependence;
                     balanceSum += t.lfeBalanceDb;
-                }
 
                 for (size_t c = 0; c < 3; ++c)
                 {
@@ -179,9 +174,6 @@ namespace
         }
 
         const double n = std::max (averaged, 1);
-        r.robustness = scoreSum / n;
-        r.interaction = interactionSum / n;
-        r.dependence = dependenceSum / n;
         r.balanceDb = balanceSum / n;
 
         for (size_t c = 0; c < 3; ++c)
@@ -236,11 +228,13 @@ int main (int argc, char** argv)
     std::fprintf (readme, "SubGUARD test files\n===================\n\n"
                           "48 kHz, 24-bit, 5.1 in the order L R C LFE Ls Rs: choose the format \"5.1 ITU\" in the app.\n"
                           "Each file starts with one second of silence. Loop a file for a steadier read-out.\n"
-                          "Default settings assumed: transient check switched on (Transients panel), level Strong, both polarities, LFE +10 dB box checked.\n"
-                          "\"Measured\" is what the analysis engine itself reads at the end of the file.\n"
-                          "\"Verdict\" is the file analysed as a reel (File > Analyse files): pass when every short-term value heard stays within the tolerance; the integrated score is given for information.\n\n");
+                          "Default settings assumed: listening at 85 dB(C), transient check switched on (Transients panel), level Medium (the reference), both polarities, LFE +10 dB box checked.\n"
+                          "\"Score\" is the file analysed as a reel (File > Analyse files), the same calculation as the live display: the mean and the lowest short-term score,\n"
+                          "then each judge's mean score (playback systems, downmix without LFE, subwoofer 1 to 3 dB off).\n"
+                          "\"Verdict\": pass when every short-term value heard stays within the tolerance; fail when one leaves it even with the uncertainty in its favour;\n"
+                          "inconclusive in between. The integrated score is given for information.\n\n");
 
-    std::printf ("%-36s %6s %6s %6s %7s   %-17s %s\n", "file", "score", "inter", "depen", "LFE dB", "corr L / C / R", "transients");
+    std::printf ("%-36s %9s %7s %7s %7s %7s   %-17s %s\n", "file", "mean/low", "systems", "downmix", "sub", "LFE dB", "corr L / C / R", "transients");
 
     for (const auto& scene : scenes)
     {
@@ -265,27 +259,31 @@ int main (int argc, char** argv)
         const auto& vectors = Conformance::vectors();
         const auto expected = std::find_if (vectors.begin(), vectors.end(), [&] (const ConformanceVector& v) { return v.file == scene.file; });
         char verdict[200];
-        std::snprintf (verdict, sizeof (verdict), "%s, integrated (information) %.1f%s", ! reel.verdict.hasBass ? "nothing to judge" : reel.verdict.pass ? "PASS" : "FAIL",
+        std::snprintf (verdict, sizeof (verdict), "%s, integrated (information) %.1f%s",
+                       ! reel.verdict.hasBass ? "nothing to judge (score 100)" : reel.verdict.pass ? "PASS" : reel.verdict.inconclusive ? "INCONCLUSIVE" : "FAIL",
                        reel.verdict.integratedScore,
                        expected == vectors.end() ? " (no conformance vector)"
                                                  : (Conformance::meets (reel, *expected) ? " (meets its conformance vector)" : " (DOES NOT MEET its conformance vector)"));
 
-        char score[16] = "--", detail[160] = "";
+        // The score as the report (and the live display) work it out: the reel's short-term values
+        char score[32] = "100", detail[200] = "nothing to judge";
+        const auto judge = [] (double cost) { return 100.0 * (1.0 - std::clamp (cost, 0.0, 1.0)); };
 
-        if (m.hasBass)
+        if (reel.verdict.hasBass)
         {
-            std::snprintf (score, sizeof (score), "%.0f", m.robustness);
-            std::snprintf (detail, sizeof (detail), "interaction %.0f / 100, LFE dependence %.0f / 100, LFE %+.1f dB against the screen",
-                           100.0 * (1.0 - m.interaction), 100.0 * (1.0 - m.dependence), m.balanceDb);
+            std::snprintf (score, sizeof (score), "%.0f/%.0f", reel.robustnessMean, reel.robustnessMin);
+            std::snprintf (detail, sizeof (detail), "playback systems %.0f, downmix without LFE %.0f, subwoofer 1 to 3 dB off %.0f; LFE %+.1f dB against the screen",
+                           judge (reel.meanInteraction), judge (reel.meanDependence), judge (reel.meanLevelDependence), m.balanceDb);
         }
 
-        std::printf ("%-36s %6s %6.0f %6.0f %+7.1f   %+.2f %+.2f %+.2f  %s  [%s]\n", scene.file.c_str(), score,
-                     100.0 * (1.0 - m.interaction), 100.0 * (1.0 - m.dependence), m.balanceDb,
+        std::printf ("%-36s %9s %7.0f %7.0f %7.0f %+7.1f   %+.2f %+.2f %+.2f  %s  [%s]\n", scene.file.c_str(), score,
+                     reel.verdict.hasBass ? judge (reel.meanInteraction) : 100.0, reel.verdict.hasBass ? judge (reel.meanDependence) : 100.0,
+                     reel.verdict.hasBass ? judge (reel.meanLevelDependence) : 100.0, m.balanceDb,
                      m.correlation[0], m.correlation[1], m.correlation[2], m.transients.c_str(), verdict);
 
-        std::fprintf (readme, "%s.wav\n  %s\n  Look for: %s\n  Verdict: %s\n  Measured: score %s%s%s\n            correlation L %+.2f, C %+.2f, R %+.2f; speaker alerts L %.0f %%, C %.0f %%, R %.0f %%\n"
+        std::fprintf (readme, "%s.wav\n  %s\n  Look for: %s\n  Verdict: %s\n  Score (mean/lowest): %s%s%s\n            correlation L %+.2f, C %+.2f, R %+.2f; speaker alerts L %.0f %%, C %.0f %%, R %.0f %%\n"
                               "            transients: %s\n            peak level %.1f dBFS\n\n",
-                      scene.file.c_str(), scene.title.c_str(), scene.lookFor.c_str(), verdict, score, m.hasBass ? "; " : "", detail,
+                      scene.file.c_str(), scene.title.c_str(), scene.lookFor.c_str(), verdict, score, "; ", detail,
                       m.correlation[0], m.correlation[1], m.correlation[2],
                       100.0 * m.alert[0], 100.0 * m.alert[1], 100.0 * m.alert[2], m.transients.c_str(),
                       20.0 * std::log10 (m.peak + 1e-12));

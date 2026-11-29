@@ -1212,12 +1212,12 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
         g.setColour (colourFor (chain->penalty));
         g.fillRoundedRectangle (box, 3.0f);
 
-        // The mean over 20-120 Hz, and under it the band that moves most down and most up
+        // The change the ear hears (the one scored), and under it the band that moves most down and most up
         const auto inner = box.reduced (3.0f, 2.0f);
         auto top = inner.withHeight (inner.getHeight() * 0.56f), bottom = inner.withTrimmedTop (inner.getHeight() * 0.56f);
         g.setColour (juce::Colours::white);
         g.setFont (uiFont (13.0f, true));
-        g.drawFittedText (dbText (chain->changeDb) + " dB", top.toNearestInt(), juce::Justification::centredBottom, 1, 0.75f);
+        g.drawFittedText (dbText (t.moore ? chain->heardChangeDb : chain->changeDb) + " dB", top.toNearestInt(), juce::Justification::centredBottom, 1, 0.75f);
         g.setColour (juce::Colours::white.withAlpha (0.85f));
         g.setFont (uiFont (11.0f));
         g.drawFittedText (dbText (chain->minChangeDb) + " / " + dbText (chain->maxChangeDb), bottom.toNearestInt(), juce::Justification::centredTop, 1, 0.75f);
@@ -1263,7 +1263,8 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
     };
 
     area.removeFromTop (paragraph (tr ("Bass on each playback system against the mix as approved (cinema, sub on time, in polarity), 20-120 Hz. "
-                                       "In each box: the mean, then the band that moves most down and most up"),
+                                       "In each box: the change the ear hears (Moore, in dB of the tolerance scale), the one scored; under it, for "
+                                       "information, the band that moves most down and most up"),
                                    uiFont (12.0f, true), theme::dimText, area.getWidth(), juce::Justification::topLeft, area));
     area.removeFromTop (6.0f);
 
@@ -1317,8 +1318,8 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
     }
 
     // Read-outs: a label column, the value wrapped as needed
-    const juce::String readLabels[] = { tr ("Robustness"), tr ("  from interaction"), tr ("  from LFE dependence (audible)"),
-                                        tr ("LFE level dependence"), tr ("Loudness model") };
+    const juce::String readLabels[] = { tr ("Robustness"), tr ("  playback systems"), tr ("  downmix without LFE"),
+                                        tr ("  subwoofer 1 to 3 dB off"), tr ("Loudness model") };
     float readWidth = 0.0f;
 
     for (const auto& label : readLabels)
@@ -1340,78 +1341,36 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
         g.drawFittedText (value, row.toNearestInt(), juce::Justification::centredLeft, 4, 0.9f);
     };
 
+    // The three judges, as the report gives them: each its score (100 nothing, 50 the tolerance) and what it reads
+    const auto signedDb = [] (double db) { return (db >= 0.0 ? "+" : "") + juce::String (db, 1) + " dB"; };
+    const auto scoreOf = [] (double cost) { return juce::String (juce::roundToInt (100.0 * (1.0 - juce::jlimit (0.0, 1.0, cost)))) + " / 100"; };
     juce::String worst;
 
-    if (t.hasBass && t.worstChain >= 0 && t.interaction > 0.02)
+    if (t.hasBass && t.worstChain >= 0)
     {
         const auto& c = t.chains[(size_t) t.worstChain];
-        worst = tr ("; worst system: ") + tr (juce::String (c.name)) + " (" + (c.changeDb >= 0.0 ? "+" : "") + juce::String (c.changeDb, 1) + " dB)";
+        worst = tr ("; worst: ") + tr (juce::String (c.name)) + tr (", bass heard ") + signedDb (t.moore ? c.heardChangeDb : c.changeDb);
     }
 
-    line (readLabels[0], t.hasBass ? juce::String (juce::roundToInt (t.robustness)) + tr (" / 100 (interaction x LFE dependence)")
+    line (readLabels[0], t.hasBass ? juce::String (juce::roundToInt (t.robustness)) + tr (" / 100 (the lowest of the three judges)")
                                    : t.noLfe ? tr ("no LFE: nothing to judge") : none,
-          t.hasBass && t.robustness < 50.0);
-    line (readLabels[1], t.hasBass ? juce::String (juce::roundToInt (100.0 * (1.0 - t.interaction))) + " / 100" + worst : none,
-          t.hasBass && t.interaction > 0.5);
-    line (readLabels[2], t.hasBass ? juce::String (juce::roundToInt (100.0 * (1.0 - t.dependence)))
-                                       + tr (" / 100; LFE ") + (t.lfeBalanceDb >= 0.0 ? "+" : "") + juce::String (t.lfeBalanceDb, 1)
-                                       + tr (" dB against the screen, carries ") + juce::String (juce::roundToInt (100.0 * t.lfeShare))
-                                       + tr (" % of the bass")
+          t.hasBass && t.robustness < 49.5);
+    line (readLabels[1], t.hasBass ? scoreOf (t.interaction) + worst : none, t.hasBass && t.interaction > 0.505);
+    line (readLabels[2], t.hasBass ? scoreOf (t.dependence) + tr ("; bass heard ") + signedDb (t.downmixChangeDb)
+                                       + tr ("; LFE ") + signedDb (t.lfeBalanceDb) + tr (" against the screen, carries ")
+                                       + juce::String (juce::roundToInt (100.0 * t.lfeShare)) + tr (" % of the bass")
                                    : none,
-          t.hasBass && t.lfeBalanceDb > PlaybackSimulator::balanceWarningDb);
+          t.hasBass && t.dependence > 0.505);
+    line (readLabels[3], t.hasBass ? scoreOf (t.levelDependence) + tr ("; the bass moves ") + signedDb (t.levelScoredDb)
+                                       + tr (" more than expected (worst case)")
+                                   : none,
+          t.hasBass && t.levelDependence > 0.505);
 
     // Which loudness model rated the playback systems
-    line (readLabels[4], t.zwicker ? tr ("Zwicker, ISO 532-1 (whole bass, diffuse field): reference ") + juce::String (t.referenceSone, 2) + " sone"
+    line (readLabels[4], t.moore ? tr ("Moore et al., ISO 532-3: the whole bass as heard (long-term loudness)")
+                       : t.zwicker ? tr ("Zwicker, ISO 532-1 (whole bass, diffuse field): reference ") + juce::String (t.referenceSone, 2) + " sone"
                                    : tr ("ISO 226 and ISO 532-1, band by band"),
           false);
-
-    // Level dependence: one box, the stronger its colour the more a subwoofer
-    // set off its level would move the bass beyond what is expected
-    {
-        auto row = area.removeFromTop (26.0f);
-        g.setColour (theme::dimText);
-        g.setFont (uiFont (12.5f));
-        g.drawFittedText (readLabels[3], row.removeFromLeft (readWidth).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-
-        const double severity = t.hasBass ? juce::jlimit (0.0, 1.0, t.levelDependence) : 0.0;
-        const auto quiet = juce::Colour (0xff2a2a2a), lightOrange = juce::Colour (0xffffb347), orange = juce::Colour (0xffff8a00),
-                   red = juce::Colour (0xffe0261b);
-        juce::Colour fill = quiet;
-
-        if (severity > 0.05)
-            fill = severity < 0.3 ? quiet.interpolatedWith (lightOrange, (float) (0.25 + 1.5 * severity))
-                 : severity < 0.9 ? lightOrange.interpolatedWith (orange, (float) ((severity - 0.3) / 0.6)).interpolatedWith (red, (float) juce::jmax (0.0, (severity - 0.6) / 0.6))
-                                  : red;
-
-        auto box = row.removeFromLeft (std::min (240.0f, row.getWidth())).reduced (1.5f);
-        g.setColour (fill);
-        g.fillRoundedRectangle (box, 3.0f);
-
-        juce::String text = none, note;
-
-        if (t.hasBass)
-        {
-            const double dev = t.levelDeviationDb;
-            text = tr ("mean ") + juce::String (t.levelMeanDb, 1) + tr (" dB  (max ") + (dev >= 0.0 ? "+" : "") + juce::String (dev, 1) + ")";
-
-            if (severity <= 0.05)
-                note = tr ("over all systems and subwoofer levels: the bass moves no more than it should");
-            else
-                note = dev < 0.0 ? tr ("over all systems and subwoofer levels: cancellation risk when the subwoofer is off its level")
-                                 : tr ("over all systems and subwoofer levels: boost risk when the subwoofer is off its level");
-        }
-
-        g.setColour (severity > 0.3 ? juce::Colours::white : theme::text);
-        g.setFont (uiFont (12.5f, severity > 0.3));
-        g.drawFittedText (text, box.toNearestInt(), juce::Justification::centred, 1, 0.8f);
-
-        // The explanation under it, as wide as the values
-        if (note.isNotEmpty())
-        {
-            auto noteArea = area.withTrimmedLeft (readWidth);
-            area.removeFromTop (paragraph (note, uiFont (11.5f), theme::dimText, noteArea.getWidth(), juce::Justification::topLeft, noteArea));
-        }
-    }
 
     // Opposition of phase on the screen: its own corner. Cinema does not see it (each channel has its
     // own speaker); any sum does (fold-down, PA, phone, small speakers). Shown, not in the score:

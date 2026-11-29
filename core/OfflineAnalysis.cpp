@@ -10,31 +10,6 @@ namespace subguard
 
 namespace
 {
-    // The bands the downmix without LFE makes inaudible: the share of the bass heard is the band's
-    // power (from its level) times the share of listeners who hear it, as the simulator weights it
-    std::vector<ReelReport::Why::Lost> lostBands (const Translation& t)
-    {
-        std::vector<ReelReport::Why::Lost> lost;
-
-        for (const auto& c : t.chains)
-            if (c.kind == ChainResult::Kind::stereo)
-            {
-                double heard[ChainResult::numBands] = {}, total = 0.0;
-
-                for (int b = 0; b < ChainResult::numBands; ++b)
-                {
-                    heard[b] = std::pow (10.0, t.bandSplDb[(size_t) b] / 10.0) * t.bandAudible[(size_t) b];
-                    total += heard[b];
-                }
-
-                for (int b = 0; b < ChainResult::numBands; ++b)
-                    if (c.bandRated[(size_t) b] > 0.0)
-                        lost.push_back ({ b, heard[b] / (total + 1e-300), c.bandRated[(size_t) b] });
-            }
-
-        return lost;
-    }
-
     std::string number (double v, int decimals, bool sign = false)
     {
         char text[32];
@@ -137,8 +112,6 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
         w.downmixChangeDb = t.downmixChangeDb;
         w.levelMeanDb = t.levelMeanDb;
         w.levelScoredDb = t.levelScoredDb;
-
-        w.lost = lostBands (t);
 
         if (t.worstChain >= 0 && (size_t) t.worstChain < t.chains.size() && t.interaction > 0.0)
         {
@@ -497,9 +470,9 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
          "</style></head><body><main>";
     h += "<h1>" + escape (title) + "</h1>";
     h += "<p class=\"note\">" + T ("Bass robustness, as the ear hears it (loudness model of Moore et al., ISO 532-3): 100 = no change on any playback system; 75 = 1 dB at Medium (under it, orange: within the norms, not perfect); 50 = the tolerance of SMPTE ST 202, on any playback system or in the downmix without LFE (under it, red: refused); 0 = a doubling of loudness past the tolerance. "
-                                   "Decision (ISO 14253-1, JCGM 106): each value is also read with every band moved by its expanded measurement uncertainty (k = 2: 2.7 dB at 20-30 Hz, 1.5 dB above). FAIL: a value under 50 even with the uncertainty in its favour (non-conformity proven); INCONCLUSIVE: values under 50 as measured, none proven; PASS: every value at 50 or more. "
+                                   "Decision (ISO 14253-1, JCGM 106): each value is also read with what the ear hears moved by the expanded measurement uncertainty, one way and the other (k = 2: 2.7 dB at 20-30 Hz, 1.7 dB above). FAIL: a value under 50 even with the uncertainty in its favour (non-conformity proven); INCONCLUSIVE: values under 50 as measured, none proven; PASS: every value at 50 or more. "
                                    "Timecode ", "Robustesse du grave, telle que l'oreille l'entend (modèle de sonie de Moore et al., ISO 532-3) : 100 = aucun écart sur aucun système de lecture ; 75 = 1 dB en Medium (dessous, orange : dans les normes, pas parfait) ; 50 = la tolérance de la SMPTE ST 202, sur un système de lecture ou au repli sans LFE (dessous, rouge : refusé) ; 0 = un doublement de sonie au-delà de la tolérance. "
-                                   "Décision (ISO 14253-1, JCGM 106) : chaque valeur est aussi lue avec chaque bande décalée de son incertitude de mesure élargie (k = 2 : 2,7 dB de 20 à 30 Hz, 1,5 dB au-dessus). ÉCHOUÉ : une valeur sous 50 même avec l'incertitude en sa faveur (non-conformité prouvée) ; NON CONCLUANT : des valeurs sous 50 mesurées, aucune prouvée ; RÉUSSI : chaque valeur à 50 ou plus. "
+                                   "Décision (ISO 14253-1, JCGM 106) : chaque valeur est aussi lue avec ce que l'oreille entend décalé de l'incertitude de mesure élargie, dans un sens et dans l'autre (k = 2 : 2,7 dB de 20 à 30 Hz, 1,7 dB au-dessus). ÉCHOUÉ : une valeur sous 50 même avec l'incertitude en sa faveur (non-conformité prouvée) ; NON CONCLUANT : des valeurs sous 50 mesurées, aucune prouvée ; RÉUSSI : chaque valeur à 50 ou plus. "
                                    "Timecode ") + Timecode::name (rate) + ".</p>";
 
     // A playback system's name, in the report's language
@@ -537,16 +510,12 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
                                + (w.band >= 0 ? ", " + number (w.changeDb, 1) + T (" dB at ", " dB à ") + bandNames[w.band]
                                               : T (", the bass heard ", ", grave entendu ") + (w.changeDb >= 0.0 ? "+" : "") + number (w.changeDb, 1) + " dB") });
 
+        // The downmix without LFE, judged as the systems are (ST 202 tolerance, the ear): what the ear
+        // hears it lose or gain, in dB of the tolerance scale
         if (w.dependence > 0.0)
-        {
-            std::string bands;
-            for (const auto& l : w.lost)
-                bands += (bands.empty() ? "" : ", ") + std::string (bandNames[l.band]);
-
             parts.push_back ({ scoreOf (w.dependence),
-                               T ("downmix without the LFE: a sound heard only in the LFE is lost", "repli sans LFE : un son entendu seulement dans le LFE se perd")
-                               + (bands.empty() ? std::string() : " (" + bands + ")") });
-        }
+                               T ("downmix without the LFE, the bass heard ", "repli sans LFE, grave entendu ")
+                               + (w.downmixChangeDb >= 0.0 ? "+" : "") + number (w.downmixChangeDb, 1) + " dB" });
 
         if (w.levelDependence > 0.0)
             parts.push_back ({ scoreOf (w.levelDependence),
@@ -573,7 +542,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
             return T ("none", "aucune");
 
         if (i >= d && i >= l)
-            return T ("interference", "interférence") + (r.systems.empty() ? std::string() : " (" + escape (systemName (r.systems.front().name)) + ")");
+            return T ("playback systems", "systèmes de lecture") + (r.systems.empty() ? std::string() : " (" + escape (systemName (r.systems.front().name)) + ")");
 
         return d >= l ? T ("downmix without LFE", "repli sans LFE") : T ("subwoofer level", "niveau du sub");
     };
@@ -634,8 +603,8 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
              + "</td></tr></table>";
 
         // Band by band
-        d += "<table><tr><th>" + T ("Band", "Bande") + "</th><th>" + T ("Bass (dB SPL)", "Grave (dB SPL)") + "</th><th>" + T ("Heard by", "Entendu par")
-             + "</th><th>" + T ("dB per doubling", "dB par doublement") + "</th><th>" + T ("Screen L+C+R", "Écran L+C+R") + "</th><th>"
+        d += "<table><tr><th>" + T ("Band", "Bande") + "</th><th>" + T ("Bass (dB SPL)", "Grave (dB SPL)") + "</th><th>" + T ("Heard by (ISO 226 threshold)", "Entendu par (seuil ISO 226)")
+             + "</th><th>" + T ("Screen L+C+R", "Écran L+C+R") + "</th><th>"
              + T ("LFE as heard", "LFE à l'écoute") + "</th><th>" + T ("Fold-down without LFE", "Repli sans LFE") + "</th><th>"
              + T ("Worst system here", "Pire système ici") + "</th></tr>";
 
@@ -655,7 +624,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
 
             const auto& band = bands[(size_t) b];
             d += "<tr><td>" + std::string (bandNames[b]) + "</td><td class=\"n\">" + number (t.bandSplDb[(size_t) b], 1) + "</td><td class=\"n\">"
-                 + number (100.0 * t.bandAudible[(size_t) b], 0) + " %</td><td class=\"n\">" + number (t.bandDoublingDb[(size_t) b], 1) + "</td><td class=\"n\">"
+                 + number (100.0 * t.bandAudible[(size_t) b], 0) + " %</td><td class=\"n\">"
                  + number (band.screenDb, 1) + "</td><td class=\"n\">" + number (band.lfeDb, 1) + "</td>"
                  + (stereo != nullptr ? downmixCell (*stereo, b) : std::string ("<td>-</td>"))
                  + "<td>" + (worst != nullptr ? escape (systemName (worst->name)) + ": " + number (worst->bandChangeDb[(size_t) b], 1, true) + " dB" : std::string ("-"))
@@ -852,7 +821,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
             if (! r.systems.empty())
             {
                 h += "<table><tr><th>" + T ("Worst playback system", "Pire système de lecture") + "</th><th>" + T ("Time as the worst", "Temps en pire cas")
-                     + "</th><th>" + T ("Largest change", "Plus grand écart") + "</th></tr>";
+                     + "</th><th>" + T ("Largest change heard", "Plus grand écart entendu") + "</th></tr>";
 
                 for (size_t i = 0; i < r.systems.size() && i < 6; ++i)
                 {

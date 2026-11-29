@@ -316,10 +316,6 @@ void MainComponent::buildCards()
         if (reportWindow != nullptr)
             reportWindow->view.setChoices (listeningDbC, lfeGainToggle.getToggleState());
     };
-    zwickerToggle.setTooltip (tr ("Off: each band rated by the dB that double its loudness (ISO 226:2023, ISO 532-1 sone / phon). "
-                                  "On: the whole bass rated by its loudness in sone, Zwicker method of ISO 532-1 (diffuse field): "
-                                  "one more loudness calculation per playback system and per Room Sim seat. The stereo downmix keeps the band rating."));
-    zwickerToggle.onClick = [this] { applyDevSettings(); };
     header.setAnimationEnabled (false);       // a still picture: nothing moves in the corner of the eye
 
     inertia.format = [] (double v) { return juce::String ((int) v) + "%"; };
@@ -346,10 +342,7 @@ void MainComponent::buildCards()
     }
     decay.format = [] (double v) { return juce::String (v, 2) + " s"; };
 
-    scoreSpeed.format = [] (double v) { return v <= 0.0 ? juce::String (tr ("0 (fast)")) : juce::String (v, 2); };
-    scoreSpeed.setTooltip (tr ("0: the score follows the mix as it does now. Towards 1: more and more inertia, up to about ten seconds."));
-
-    for (auto* slider : { &inertia, &integration, &decay, &scoreSpeed })
+    for (auto* slider : { &inertia, &integration, &decay })
         slider->refresh();
 
     const auto percentAnd = [] (double percent, double ms)
@@ -416,12 +409,10 @@ void MainComponent::buildCards()
         historySample = {};
         historyClock = 0.0;
 
-        for (auto& filter : readoutInertia)
-            filter.reset();
-
-        chainInertia.clear();
-        slowScore = -1.0;
         displayedScore = -1;
+        lastScoreCount = -1;
+        logSeconds = 0.0;
+        logEvents.clear();
 
         analysis.requestReset();
         shownFacade.clear();
@@ -541,8 +532,8 @@ void MainComponent::buildCards()
             devSections[i].setColour (juce::Label::textColourId, juce::Colour (0xff7fb8ea));
         }
 
-        dTolSoft.setTooltip (tr ("How many dB a band may change on a playback system before it starts to count, at each level."));
-        dCeiling.setTooltip (tr ("How much of the score a bass entirely in the LFE can take away. At 1.00 'LFE alone' scores near 2; about 0.80 puts it near 20."));
+        dTolSoft.setTooltip (tr ("The ST 202 tolerance at each level, in dB: the ear (Moore) hears the reference moved by it, which sets 50 on the score."));
+        dCeiling.setTooltip (tr ("How much of the downmix's score counts (1: as a playback system, the ST 202 tolerance as the ear hears it)."));
         dLevelWeight.setTooltip (tr ("How much the LFE level dependence counts in the score (1: as any playback system)."));
         dWorstWeight.setTooltip (tr ("Room Sim: room score = (1 - weight) x mean seat score + weight x score of the worst seats. "
                                  "0 is the plain mean."));
@@ -562,8 +553,9 @@ void MainComponent::buildCards()
                                    "RP 2096-1 7.11), without saying how often rooms miss it, so no system is weighted down.");
             dLate.setEvidence (true, place);
             dEarly.setEvidence (true, place);
-            dCeiling.setEvidence (true, tr ("Sourced: the dependence is what the downmix without LFE loses, with no factor added (1). The LFE is optional "
-                                            "at reception and must not carry the programme's bass (ITU-R BS.775, Dolby)."));
+            dCeiling.setEvidence (false, tr ("Hypothesis (the user's choice): the downmix without LFE is judged by the ST 202 tolerance as a playback system, "
+                                            "with no factor (1); the standard is written for the room. The LFE is optional at reception and must not "
+                                            "carry the programme's bass (ITU-R BS.775, Dolby)."));
             dLevelWeight.setEvidence (true, tr ("Sourced: a subwoofer 1 to 3 dB off its level is within the 3 dB a calibrated cinema allows (SMPTE ST 202 6.3, "
                                                 "RP 2096-1 8.6); each case is rated as a playback system, weight 1."));
             const auto worst = tr ("Sourced: a room is judged on the spatial average of its listening area (SMPTE ST 202 A.3.5): weight 0. Room Sim is not in the score.");
@@ -702,7 +694,7 @@ void LoudnessTable::paint (juce::Graphics& g)
 
     g.setColour (juce::Colour (0xff7fb8ea));
     g.setFont (uiFont (12.5f, true));
-    g.drawText (tr ("Bass playing now, at the listening level"), area.removeFromTop (18.0f), juce::Justification::centredLeft);
+    g.drawText (tr ("Bass playing now, at the listening level (ISO 226, for information)"), area.removeFromTop (18.0f), juce::Justification::centredLeft);
 
     // A header row, then one row per band
     const juce::String headers[] = { tr ("Band"), tr ("Level"), tr ("Loudness"), tr ("dB to double it") };
@@ -1861,52 +1853,37 @@ void MainComponent::timerCallback()
         info.sessionSeconds = snapshot.globalSeconds;
         auto& t = info.translation;
 
+        // Everything the score is made of is shown as the analysis thread worked it out, the values
+        // the offline report reads: no display smoothing on any of them (score, judges, systems)
         if (! t.hasBass)
-        {
-            for (auto& filter : readoutInertia)
-                filter.reset();
-
-            chainInertia.clear();
-            slowScore = -1.0;
-            // No bass (or no LFE): nothing goes wrong, 100; "--" only while the averages fill
-            displayedScore = snapshot.scored ? 100 : -1;
-        }
+            displayedScore = snapshot.scored ? 100 : -1;     // no bass (or no LFE): 100; "--" while the averages fill
         else
-        {
-            // The score shown is the value the analysis thread worked out, the one the offline
-            // verdict reads: no display smoothing on it, the live number and the report agree
-            slowScore = t.robustness;
-
-            t.robustness = slowScore;
-            t.interaction = readoutInertia[1].update (t.interaction, dt);
-            t.dependence = readoutInertia[2].update (t.dependence, dt);
-            t.lfeBalanceDb = readoutInertia[3].update (t.lfeBalanceDb, dt);
-            t.lfeShare = readoutInertia[4].update (t.lfeShare, dt);
-            t.levelDependence = readoutInertia[5].update (t.levelDependence, dt);
-            chainInertia.resize (t.chains.size() * 2);
-
-            for (size_t k = 0; k < t.chains.size(); ++k)
-            {
-                t.chains[k].changeDb = chainInertia[k * 2].update (t.chains[k].changeDb, dt);
-                t.chains[k].penalty = chainInertia[k * 2 + 1].update (t.chains[k].penalty, dt);
-            }
-
             displayedScore = juce::roundToInt (t.robustness);
-        }
 
-        // Event log: one observation per analysis step, stamped with the timecode
+        // Event log: one observation per new score (every 0.1 s of audio), as the offline analysis
+        // does, stamped with the timecode
         if (fresh)
         {
+            logSeconds += snapshot.audioSeconds;
+            logEvents.insert (logEvents.end(), snapshot.events.begin(), snapshot.events.end());
+        }
+
+        if (fresh && snapshot.scoreCount != lastScoreCount)
+        {
+            lastScoreCount = snapshot.scoreCount;
             double now = 0.0;
             juce::String source;
 
-            if (logClock (now, source))
+            if (snapshot.scored && logClock (now, source))
             {
-                const auto x = EventLog::observation (alerts, t, snapshot.events);
+                const auto x = EventLog::observation (alerts, t, logEvents);
                 eventLog.rules.minMatch = tMatch.value();
                 eventLog.rules.french = currentLanguage() == Language::french;
-                eventLog.observe (now, snapshot.audioSeconds, x);
+                eventLog.observe (now, logSeconds, x);
             }
+
+            logSeconds = 0.0;
+            logEvents.clear();
         }
 
         if (cards[chainsCard].isVisible() && ! displayFrozen)
@@ -2063,7 +2040,6 @@ void MainComponent::loadState()
     fpsBox.setSelectedId (settings->getIntValue ("fps", 60), juce::dontSendNotification);
     windowBox.setSelectedId (settings->getIntValue ("window", 2), juce::dontSendNotification);
     lfeGainToggle.setToggleState (settings->getBoolValue ("lfeGainEverywhere", true), juce::dontSendNotification);
-    zwickerToggle.setToggleState (settings->getBoolValue ("zwickerLoudness", false), juce::dontSendNotification);
 
     {
         const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devCeiling",
@@ -2086,7 +2062,6 @@ void MainComponent::loadState()
     // Medium is the reference: a level saved before it was (key "alertSensitivity") is not brought back
     levelButtons[(size_t) juce::jlimit (0, 2, settings->getIntValue ("level", 2) - 1)].setToggleState (true, juce::dontSendNotification);
     decay.setValue (settings->getDoubleValue ("decay", 1.0));
-    scoreSpeed.setValue (settings->getDoubleValue ("scoreSpeed", 0.0));
 
 
     setListeningLevel (settings->getDoubleValue ("listeningLevel", settings->getDoubleValue ("devListening", 85.0)));
@@ -2126,7 +2101,6 @@ void MainComponent::saveState()
     settings->setValue ("fps", fpsBox.getSelectedId());
     settings->setValue ("window", windowBox.getSelectedId());
     settings->setValue ("lfeGainEverywhere", lfeGainToggle.getToggleState());
-    settings->setValue ("zwickerLoudness", zwickerToggle.getToggleState());
 
     {
         const char* keys[] = { "devTolSoft", "devTolMedium", "devTolStrong", "devLate", "devEarly", "devCeiling",
@@ -2146,7 +2120,6 @@ void MainComponent::saveState()
     settings->setValue ("level", (int) currentLevel() + 1);
     settings->removeValue ("alertSensitivity");
     settings->setValue ("decay", decay.value());
-    settings->setValue ("scoreSpeed", scoreSpeed.value());
 
     settings->removeValue ("roomSelection");
     settings->removeValue ("roomPro");

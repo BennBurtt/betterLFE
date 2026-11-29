@@ -5,17 +5,17 @@
 //   - the score is read every 0.1 s on spectra averaged over the equivalent
 //     of 3 s (LfeEngine Settings::tauSimulation, the short-term window of
 //     EBU Tech 3341, a measurement convention);
-//   - a value counts when the median listener hears its bass (ISO 226:2023,
-//     the median otologically normal listener, ISO 28961); bass nobody hears
+//   - a value counts when the median listener hears its bass (the threshold of
+//     the ear, Moore's model; the median listener, ISO 28961); bass nobody hears
 //     cannot fail;
 //   - the limit: 50 once rounded, i.e. on every playback system of a
-//     conforming 3.1 cinema the bass stays within the tolerance (SMPTE ST 202:
-//     2 dB at the reference level Medium, scored 50), and nothing heard becomes
-//     inaudible without the LFE. No percentile, no averaging over the reel, no
+//     conforming 3.1 cinema, and in the downmix without LFE (a hypothesis, the
+//     user's choice), the bass heard stays within the tolerance (SMPTE ST 202:
+//     2 dB at the reference level Medium, scored 50). No percentile, no averaging over the reel, no
 //     ceiling: no standard says how long a bass may leave its tolerance;
 //   - the decision rule, with the measurement uncertainty (JCGM 106:2012,
-//     ISO 14253-1:2017): each value is also read with each band moved by its
-//     expanded uncertainty U (k = 2, PlaybackSimulator::expandedUncertaintyDb),
+//     ISO 14253-1:2017): each value is also read with what the ear hears moved by
+//     its expanded uncertainty U (k = 2, PlaybackSimulator::expandedUncertaintyDb),
 //     toward conformity (upper) and away from it (lower). Fail: non-conformity
 //     proven, a value under 50 even with U toward conformity (guarded
 //     rejection, JCGM 106 8.3.3). Pass: every value at 50 or more as measured
@@ -38,8 +38,8 @@ namespace subguard
 class Verdict
 {
 public:
-    static constexpr double heardGate = 0.5;            // a value counts when the median listener hears the bass (ISO 226 / ISO 28961)
-    static constexpr double passScore = 49.5;           // 50 once rounded: the tolerance (SMPTE ST 202) or the detectability limit
+    static constexpr double heardGate = 0.5;            // a value counts when the median listener hears the bass (the ear's threshold, ISO 28961)
+    static constexpr double passScore = 49.5;           // 50 once rounded: the tolerance (SMPTE ST 202)
     static constexpr double perfectScore = 74.5;        // under 75 (1 dB at Medium): within the norms, not perfect (orange)
 
     struct ShortTerm

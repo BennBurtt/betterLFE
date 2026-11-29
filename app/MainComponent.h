@@ -223,8 +223,7 @@ private:
     std::array<juce::TextButton, 3> levelButtons;       // Soft, Medium, Strong
     juce::ToggleButton lfeGainToggle { tr ("LFE +10 dB (theatre level)") },
                        peakHoldToggle { tr ("Peak hold") }, tiltToggle { tr ("Bass tilt (old display)") },
-                       levelWeightToggle { tr ("Weigh by level balance") },
-                       zwickerToggle { tr ("Zwicker loudness, ISO 532-1 (CPU intensive)") };
+                       levelWeightToggle { tr ("Weigh by level balance") };
     LabelledSlider inertia { tr ("Inertia:"), 0, 100, 1, 50 }, integration { tr ("Integration:"), 0.5, 5.0, 0.1, 2.0 },
                    decay { tr ("Decay:"), 0.1, 4.0, 0.05, 1.0 };
     juce::ToggleButton transientToggle { tr ("Transient check on") };
@@ -235,7 +234,6 @@ private:
                    tHold { tr ("Display time:"), 1, 20, 0.5, 4 };
     juce::TextButton transientDefaultsButton { tr ("Defaults") };
     ChainsView chainsView;
-    LabelledSlider scoreSpeed { tr ("Score speed:"), 0, 1, 0.05, 0 };
 
     // Dev panel: every choice of the score, adjustable
     // (grouped under section titles, so the captions stay short)
@@ -260,7 +258,9 @@ private:
     double listeningDbC = 85.0;
     void setListeningLevel (double dbC);
     void showListeningMenu();
-    double slowScore = -1.0;        // the score after the extra "Score speed" smoothing; negative: not started
+    long long lastScoreCount = -1;  // the last score the event log observed
+    double logSeconds = 0.0;        // audio since the log's last observation
+    std::vector<subguard::TransientEvent> logEvents;    // attacks since the log's last observation
     void updateSpeakers();
 
     double lastTick = 0.0;
@@ -268,8 +268,6 @@ private:
     int displayedScore = -1;
 
     // Display inertia of every number and curve shown
-    std::array<Inertia, 6> readoutInertia;              // score, interaction, dependence, LFE balance, LFE share, level dependence
-    std::vector<Inertia> chainInertia;                  // two per playback system: dB and penalty
     std::array<std::vector<Inertia>, 3> curveInertia;   // correlation curves
     HistoryStrip::Sample historySample;
     // Per speaker group of the header (LR, centre, wide, side, rear, top)

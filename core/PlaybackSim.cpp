@@ -996,7 +996,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         chain.changeDb = limited ((total + 1e-60) / (referenceTotal + 1e-60));
         chain.penalty = 0.0;
         double chainScore = 100.0;     // the worst band heard (see bandScore)
-        double chainUpper = 100.0, chainLower = 100.0;     // the same, each band moved by U (ISO 14253-1)
+        double chainUpper = 100.0, chainLower = 100.0;     // the same, read with U toward and against conformity (ISO 14253-1)
         bool anyBand = false;
 
         for (int b = 0; b < numBands; ++b)
@@ -1018,12 +1018,10 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             // A band counts when the median listener hears it, in the reference or on this system
             // (inaudible bass made audible by a boost) (ISO 226:2023, ISO 28961)
             const bool counted = t.bandAudible[(size_t) b] >= Verdict::heardGate || audible (b, splOf (b, band[b])) >= Verdict::heardGate;
-            // The stereo downmix without LFE: judged on detectability, not on the tolerance. What
-            // is heard in multichannel should stay detectable in the downmix (Free TV Australia
-            // OP-60, 4); critical information is not sent to the LFE alone (Dolby, LFE usage). A
-            // band fails when the median listener hears it in the reference and no longer does
-            // without the LFE (ISO 226:2023 threshold, ISO 28961). A band that stays detectable
-            // costs nothing, however much quieter.
+            // The stereo downmix without LFE, band model only (the ear switched off, a study mode):
+            // judged on detectability. What is heard in multichannel should stay detectable in the
+            // downmix (Free TV Australia OP-60, 4). With the ear (the default), the downmix is judged
+            // by the ST 202 tolerance as the systems are, below, and these ratings are replaced.
             if (isStereo)
             {
                 const double heardBefore = t.bandAudible[(size_t) b];
@@ -1206,7 +1204,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
     // Two separate risks. Interaction: the worst that a playback system does
     // to the bass, since a mix is only as safe as its worst plausible outcome.
     // Dependence: how much of the bass exists only in the LFE.
-    // The score is the worst case: 50 is the tolerance (SMPTE ST 202) or the detectability limit
+    // The score is the worst case: 50 is the tolerance (SMPTE ST 202)
     t.interaction = std::clamp (worst, 0.0, 1.0);
     t.robustness = 100.0 * (1.0 - std::max ({ t.interaction, t.dependence, tuning.levelDependenceWeight * t.levelDependence }));
     t.robustnessUpper = 100.0 * (1.0 - std::max ({ std::clamp (worstUpper, 0.0, 1.0), dependenceUpper,
