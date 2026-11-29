@@ -1268,6 +1268,7 @@ void MainComponent::startOfflineAnalysis (std::vector<ReelSource> reels)
     // The same settings as the live analysis
     ReelSettings rs;
     rs.engine = engineSettings;
+    rs.engine.mute = { { false, false, false } };      // the monitoring mutes are for listening, never for the file's analysis
     rs.engine.tauCorrelation = integration.value();
     rs.transients = currentTransientSettings();
     rs.alert = alertOptions();
@@ -1301,6 +1302,7 @@ void MainComponent::openReportWindow()
         reportWindow->view.onAnalyse = [this] { analyseFiles(); };
         reportWindow->view.onSave = [this] { saveReport(); };
         reportWindow->view.onCancel = [this] { if (offlineJob != nullptr) offlineJob->signalThreadShouldExit(); };
+        reportWindow->view.setChoices ((int) currentLevel(), lfeGainToggle.getToggleState(), simulator.tuning.listeningLevelDbC);
     }
 
     reportWindow->setVisible (true);
@@ -1837,8 +1839,9 @@ void MainComponent::timerCallback()
         }
         else
         {
-            t.robustness = readoutInertia[0].update (t.robustness, dt);
-
+            // The score shown is the short-term value itself (3 s, EBU Tech 3341), the one the
+            // verdict reads offline: no display smoothing on it, so that the live number and the
+            // report agree. Score speed (Dev, off by default) is the only option that slows it.
             // Score speed: an extra, plain smoothing on top, up to about ten seconds
             if (scoreSpeed.value() > 0.0 && slowScore >= 0.0)
                 slowScore += (1.0 - std::exp (-dt / (10.0 * scoreSpeed.value() * scoreSpeed.value()))) * (t.robustness - slowScore);
@@ -1859,9 +1862,7 @@ void MainComponent::timerCallback()
                 t.chains[k].penalty = chainInertia[k * 2 + 1].update (t.chains[k].penalty, dt);
             }
 
-            // The number on screen only changes once it has really moved
-            if (displayedScore < 0 || std::abs (t.robustness - displayedScore) >= 1.5)
-                displayedScore = juce::roundToInt (t.robustness);
+            displayedScore = juce::roundToInt (t.robustness);
         }
 
         // Event log: one observation per analysis step, stamped with the timecode

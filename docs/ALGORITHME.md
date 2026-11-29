@@ -949,8 +949,14 @@ décroissance de l'alerte et le maintien des crêtes.
 
 ### Inertie d'affichage
 
-Les chiffres et les courbes affichés (score, tableau des systèmes, niveaux,
-courbes de corrélation) passent par un filtre qui regarde depuis combien de
+Le score n'y passe pas : le chiffre affiché en direct est la valeur court
+terme elle-même (3 s), celle que lit le verdict hors ligne, arrondie, sans
+lissage ni hystérésis (seul « Score speed », dans Dev et coupé par défaut, le
+ralentit). Le direct et le rapport donnent donc le même chiffre au même
+instant, avec les mêmes réglages ; la fenêtre d'analyse part des réglages du
+direct (niveau, LFE +10 dB, niveau d'écoute) et ne reprend jamais les
+sourdines d'écoute. Les autres chiffres et courbes affichés (tableau des
+systèmes, niveaux, courbes de corrélation) passent par un filtre qui regarde depuis combien de
 temps la valeur reste du même côté de ce qui est affiché :
 
 - elle repasse sans cesse de part et d'autre (elle papillonne) : le filtre est

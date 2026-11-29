@@ -59,6 +59,16 @@ public:
     bool lfeGainChoice() const          { return lfeGainBox.getToggleState(); }
     double listeningChoice() const      { return (double) listeningBox.getSelectedId(); }
 
+    /** Starts from the live settings, so that the report and the live score are read alike. */
+    void setChoices (int level, bool lfeGain, double listeningDbC)
+    {
+        levelBox.setSelectedId (juce::jlimit (0, 2, level) + 1, juce::dontSendNotification);
+        lfeGainBox.setToggleState (lfeGain, juce::dontSendNotification);
+
+        if (const int id = juce::roundToInt (listeningDbC); listeningBox.indexOfItemId (id) >= 0)
+            listeningBox.setSelectedId (id, juce::dontSendNotification);
+    }
+
     /** While the reels are analysed. */
     void showProgress (const juce::String& text, double fraction)
     {
