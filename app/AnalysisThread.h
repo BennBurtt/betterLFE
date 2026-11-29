@@ -12,6 +12,8 @@
 #include <juce_core/juce_core.h>
 
 #include <atomic>
+#include <cstring>
+#include <type_traits>
 #include <functional>
 #include <cmath>
 #include <memory>
@@ -65,6 +67,21 @@ public:
         rebuildWanted = true;
     }
 
+    /** The score's settings (the same as the offline analysis uses). */
+    void setScoring (const AnalysisRunner::Scoring& s)
+    {
+        static_assert (std::is_trivially_copyable<AnalysisRunner::Scoring>::value, "compared byte by byte");
+        std::lock_guard<std::mutex> lock (runnerLock);
+
+        if (std::memcmp (&scoring, &s, sizeof (s)) == 0)
+            return;         // unchanged: the ear goes on
+
+        scoring = s;
+
+        if (current != nullptr)
+            current->setScoring (s);
+    }
+
     void setSettings (const Settings& s)
     {
         std::lock_guard<std::mutex> lock (runnerLock);
@@ -105,6 +122,7 @@ private:
         std::lock_guard<std::mutex> lock (runnerLock);
         r->setSettings (settings);
         r->setTransientSettings (transientSettings);
+        r->setScoring (scoring);
         current = r;
         rebuildWanted = false;
         ++built;
@@ -295,6 +313,7 @@ private:
     std::shared_ptr<AnalysisRunner> current;
     Settings settings;
     TransientSettings transientSettings;
+    AnalysisRunner::Scoring scoring;
 
     std::vector<std::array<double, 3>> demoTones;
     double demoTime = 0.0;

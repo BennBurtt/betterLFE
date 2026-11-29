@@ -1199,6 +1199,14 @@ précédente empruntait ces règles à la sonie, EBU R 128 et Tech 3342 : retir�
 ces chiffres n'ont pas de source pour le grave.) Le rapport donne le temps hors
 tolérance et le score court terme le plus bas.
 
+**Le direct et le rapport : un seul calcul.** Le score est calculé par le fil
+d'analyse, toutes les 0,1 s d'audio, avec les mêmes réglages (niveau, LFE
++10 dB, niveau d'écoute, réglages Dev) pour le direct et pour l'analyse de
+fichiers ; l'oreille suit à ce même pas. Le direct affiche ce score, sans
+lissage ; le rapport enregistre le même. Les sourdines d'écoute ne touchent
+pas l'analyse. Pendant les premières secondes (le temps que les moyennes se
+remplissent), pas de score (« -- »). Sans grave, ou sans LFE : 100.
+
 **Pas de LFE, rien à juger.** SubGUARD juge la relation entre l'écran et le
 LFE : sans LFE, il n'y a pas de score (« pas de LFE : rien à juger », en
 direct et dans le rapport). Le LFE compte pour « rien » quand, dans chaque

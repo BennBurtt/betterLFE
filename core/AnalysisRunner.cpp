@@ -29,6 +29,13 @@ void AnalysisRunner::setTransientSettings (const TransientSettings& t)
     transientChanged = true;
 }
 
+void AnalysisRunner::setScoring (const Scoring& s)
+{
+    std::lock_guard<std::mutex> lock (settingsLock);
+    scoring = s;
+    scoringChanged = true;
+}
+
 void AnalysisRunner::requestReset()
 {
     std::lock_guard<std::mutex> lock (settingsLock);
@@ -98,6 +105,14 @@ void AnalysisRunner::step()
 
         reset = resetWanted;
         resetWanted = false;
+
+        if (scoringChanged)
+        {
+            scoringNow = scoring;
+            simulator.tuning = scoring.tuning;
+            simulator.resetEar();
+            scoringChanged = false;
+        }
     }
 
     if (reset)
@@ -113,7 +128,34 @@ void AnalysisRunner::step()
     auto events = engine.takeTransientEvents();
     const bool autoReset = engine.takeAutoReset();
 
+    // The score: every scoreHops steps, the ear following at that pace
+    if (reset || autoReset)
+    {
+        sinceReset = 0.0;
+        simulator.resetEar();
+    }
+
+    sinceReset += hop / rate;
+    bool newScore = false;
+    Translation scored;
+
+    if (++sinceScore >= scoreHops)
+    {
+        sinceScore = 0;
+        simulator.setEarStep (scoreHops * hop / rate);
+        scored = simulator.compute (engine.result(), scoringNow.level, scoringNow.lfeGainDb);
+        newScore = true;
+    }
+
     std::lock_guard<std::mutex> lock (publishLock);
+
+    if (newScore)
+    {
+        published.translation = std::move (scored);
+        ++published.scoreCount;
+        published.scored = sinceReset >= scoringNow.warmupSeconds;
+    }
+
     published.step = steps;
     published.analysis = engine.result();
     published.autoReset = published.autoReset || autoReset || reset;
@@ -162,6 +204,9 @@ bool AnalysisRunner::take (Snapshot& out)
     out.waveMax = published.waveMax;
     out.waveSumSquares = published.waveSumSquares;
     out.waveCount = published.waveCount;
+    out.translation = published.translation;
+    out.scoreCount = published.scoreCount;
+    out.scored = published.scored;
 
     published.autoReset = false;
     published.screenPeak = {};

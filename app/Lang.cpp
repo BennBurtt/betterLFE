@@ -89,6 +89,7 @@ namespace
             { "Which channels are the screen and the LFE?", "Quelles voies sont l'écran et le LFE ?" },
             { " channels. ", " voies. " },
             { "no LFE: nothing to judge", "pas de LFE : rien à juger" },
+            { "Playback chain: ", "Playback chain : " },
             { "Choose L, C, R and LFE.", "Choisir L, C, R et LFE." },
             { "The file's metadata disagree: ", "Les métadonnées du fichier se contredisent : " },
             { "The file does not say which channel is which (no ADM, iXML or channel mask). Proposed: the order of ", "Le fichier ne dit pas quelle voie est laquelle (ni ADM, ni iXML, ni masque de canaux). Proposé : l'ordre de " },

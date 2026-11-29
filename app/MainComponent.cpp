@@ -1,5 +1,7 @@
 #include "MainComponent.h"
 
+#include <cstring>
+
 #if SUBGUARD_HAS_LOGO
  #include <SubGuardAssets.h>
 #endif
@@ -376,7 +378,7 @@ void MainComponent::buildCards()
         slider->onChange = [this] { applyTransientSettings(); };
     }
 
-    transientToggle.onClick = [this] { applyTransientSettings(); };
+    transientToggle.onClick = [this] { applyTransientSettings(); resized(); };
 
     // The built-in demo has a late kick to show: start with the check on
     if (options.demoSignal)
@@ -478,7 +480,7 @@ void MainComponent::buildCards()
                   r.removeFromTop (8);
               });
 
-    populate (alertCard, 380, 230, { &decay, &alertModeBox, &levelWeightToggle, &scoreSpeed },
+    populate (alertCard, 380, 184, { &decay, &alertModeBox, &levelWeightToggle },
               [this] (juce::Rectangle<int> r)
               {
                   decay.setBounds (r.removeFromTop (46));
@@ -486,8 +488,6 @@ void MainComponent::buildCards()
                   alertModeBox.setBounds (r.removeFromTop (26));
                   r.removeFromTop (4);
                   levelWeightToggle.setBounds (r.removeFromTop (32));
-                  r.removeFromTop (8);
-                  scoreSpeed.setBounds (r.removeFromTop (46));
               });
 
     populate (transientsCard, 420, 470, { &transientToggle, &tAttack, &tHoldProfile, &tRelease, &tSensitivity, &tSearch, &tMatch, &tHold,
@@ -854,10 +854,13 @@ void MainComponent::resized()
     stageView.setVisible (stageMode);
     const bool analyzer = ! roomMode && ! testMode && ! logMode && ! stageMode;
     spectrum.setVisible (analyzer);
-    transientStrip.setVisible (analyzer);
+    // The transients' detection strip: only when the check is on (and so computed)
+    const bool showTransients = analyzer && transientToggle.getToggleState();
+    transientStrip.setVisible (showTransients);
     correlation.setVisible (analyzer);
     correlation.setBounds (area.removeFromBottom (juce::jmax (150, area.getHeight() * 2 / 7)));
-    transientStrip.setBounds (area.removeFromBottom (68));
+    if (showTransients)
+        transientStrip.setBounds (area.removeFromBottom (68));
     spectrum.setBounds (area);
 
     // Level selector over the title row of the spectrum, on the right
@@ -1276,13 +1279,7 @@ void MainComponent::startOfflineAnalysis (std::vector<ReelSource> reels)
     rs.level = currentLevel();
     rs.lfeGainDb = lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0;
 
-    // The analysis window's own settings, when it is open
-    if (reportWindow != nullptr)
-    {
-        rs.level = (PlaybackSimulator::Level) juce::jlimit (0, 2, reportWindow->view.levelChoice());
-        rs.lfeGainDb = reportWindow->view.lfeGainChoice() ? lfeInBandGainDb : 0.0;
-        rs.tuning.listeningLevelDbC = reportWindow->view.listeningChoice();
-    }
+    // Exactly the live settings: the report and the live score are the same calculation
     rs.windowSeconds = windowSeconds();
     rs.rules = eventLog.rules;
     rs.rules.minMatch = tMatch.value();
@@ -1302,7 +1299,6 @@ void MainComponent::openReportWindow()
         reportWindow->view.onAnalyse = [this] { analyseFiles(); };
         reportWindow->view.onSave = [this] { saveReport(); };
         reportWindow->view.onCancel = [this] { if (offlineJob != nullptr) offlineJob->signalThreadShouldExit(); };
-        reportWindow->view.setChoices ((int) currentLevel(), lfeGainToggle.getToggleState(), simulator.tuning.listeningLevelDbC);
     }
 
     reportWindow->setVisible (true);
@@ -1670,7 +1666,22 @@ void MainComponent::timerCallback()
     engineSettings.lfeGainDb = lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0;
     engineSettings.tauSpectrum = 0.15;
     engineSettings.tauCorrelation = integration.value();
-    analysis.setSettings (engineSettings);
+
+    // The live analysis is exactly the offline one: the monitoring mutes are not applied to it
+    auto analysed = engineSettings;
+    analysed.mute = { { false, false, false } };
+    analysis.setSettings (analysed);
+
+    // The score, worked out by the analysis thread every 0.1 s of audio, as the offline analysis does
+    {
+        AnalysisRunner::Scoring scoring;
+        std::memset (&scoring, 0, sizeof (scoring));       // compared byte by byte: no stray padding
+        scoring.tuning = simulator.tuning;
+        scoring.level = currentLevel();
+        scoring.lfeGainDb = lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0;
+        scoring.warmupSeconds = std::max (engineSettings.tauCorrelation, 2.0 * engineSettings.tauSimulation);
+        analysis.setScoring (scoring);
+    }
 
     // A new analysis (other device rate, other window): the display starts afresh
     if (analysis.generation() != runnerGeneration)
@@ -1817,8 +1828,10 @@ void MainComponent::timerCallback()
 
         // Playback chains, robustness, LFE dependence, overlap
         ChainsInfo info;
-        simulator.setEarStep (dt);      // the ear's time behaviour (Moore et al. 2018)
-        info.translation = simulator.compute (measured, currentLevel(), lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0);
+        // The score as the analysis thread worked it out (the same as offline); nothing while the averages fill
+        info.translation = snapshot.translation;
+        if (! snapshot.scored)
+            info.translation.hasBass = false;
 
         // Room Sim: a window only, outside the score; computed when shown
         if (roomMode)
@@ -1836,18 +1849,14 @@ void MainComponent::timerCallback()
 
             chainInertia.clear();
             slowScore = -1.0;
-            displayedScore = -1;
+            // No bass (or no LFE): nothing goes wrong, 100; "--" only while the averages fill
+            displayedScore = snapshot.scored ? 100 : -1;
         }
         else
         {
-            // The score shown is the short-term value itself (3 s, EBU Tech 3341), the one the
-            // verdict reads offline: no display smoothing on it, so that the live number and the
-            // report agree. Score speed (Dev, off by default) is the only option that slows it.
-            // Score speed: an extra, plain smoothing on top, up to about ten seconds
-            if (scoreSpeed.value() > 0.0 && slowScore >= 0.0)
-                slowScore += (1.0 - std::exp (-dt / (10.0 * scoreSpeed.value() * scoreSpeed.value()))) * (t.robustness - slowScore);
-            else
-                slowScore = t.robustness;
+            // The score shown is the value the analysis thread worked out, the one the offline
+            // verdict reads: no display smoothing on it, the live number and the report agree
+            slowScore = t.robustness;
 
             t.robustness = slowScore;
             t.interaction = readoutInertia[1].update (t.interaction, dt);
@@ -1893,71 +1902,29 @@ void MainComponent::timerCallback()
         if (! displayFrozen)
             spectrum.setScore ((double) displayedScore);
 
-        // Why: the term that costs the most (one or two), or a bass too quiet to judge
+        // On the spectrum: the worst playback system, the change the ear hears in dB of the tolerance
+        // scale; white within half the tolerance, orange up to it (score under 75), red beyond (under 50)
         if (! displayFrozen)
         {
             std::vector<std::pair<juce::String, juce::Colour>> reasons;
 
             if (t.hasBass && displayedScore >= 0)
             {
-                double heard = 0.0;
+                double worstDb = 0.0;
 
-                for (double v : t.bandAudible)
-                    heard = juce::jmax (heard, v);
-
-                const auto colourFor = [] (double loss)
-                {
-                    // Under 50: out of the norms (red); under 75: within them, not perfect (orange)
-                    return loss > 0.5 ? juce::Colour (0xffff6b5b) : loss > 0.25 ? juce::Colour (0xffffa24a) : juce::Colour (0xff7fd18b);
-                };
-
-                if (heard < 0.5)       // under the median listener's threshold (ISO 226, ISO 28961)
-                {
-                    reasons.push_back ({ tr ("Bass barely heard at ") + juce::String ((int) listeningDbC)
-                                             + tr (" dB(C): little to judge. The Phase Alert shows the phase whatever the level."),
-                                         theme::text });
-                }
-                else
-                {
-                    struct Factor { double loss; juce::String text; };
-                    std::vector<Factor> factors;
-                    const auto percent = [] (double v) { return juce::String (juce::roundToInt (100.0 * v)) + " %"; };
-
-                    // The LFE dependence: the bands that become inaudible without the LFE (detectability)
+                for (const auto& c : t.chains)
+                    if (c.kind != ChainResult::Kind::stereo)
                     {
-                        const char* bandNames[] = { "20-30 Hz", "30-60 Hz", "60-90 Hz", "90-120 Hz" };
-                        juce::StringArray lost;
-
-                        for (const auto& c : t.chains)
-                            if (c.kind == ChainResult::Kind::stereo)
-                                for (int b = 0; b < ChainResult::numBands; ++b)
-                                    if (c.bandRated[(size_t) b] > 0.0)
-                                        lost.add (bandNames[b]);
-
-                        factors.push_back ({ t.dependence, tr ("Without the LFE, inaudible: ") + lost.joinIntoString (", ")
-                                                               + tr ("; the LFE carries ") + percent (t.lfeShare) + tr (" of the bass") });
+                        const double db = t.moore ? c.heardChangeDb
+                                                  : (std::abs (c.minChangeDb) > std::abs (c.maxChangeDb) ? c.minChangeDb : c.maxChangeDb);
+                        if (std::abs (db) > std::abs (worstDb))
+                            worstDb = db;
                     }
 
-                    // The worst system, by its band that moves most
-                    juce::String worst;
-
-                    if (t.worstChain >= 0 && (size_t) t.worstChain < t.chains.size())
-                    {
-                        const auto& c = t.chains[(size_t) t.worstChain];
-                        const double db = std::abs (c.minChangeDb) > std::abs (c.maxChangeDb) ? c.minChangeDb : c.maxChangeDb;
-                        worst = tr (juce::String (c.name)) + " (" + (db >= 0.0 ? "+" : "") + juce::String (db, 1) + " dB)";
-                    }
-
-                    factors.push_back ({ t.interaction, tr ("LFE and screen interfere") + (worst.isNotEmpty() ? tr (": worst on ") + worst : juce::String()) });
-                    factors.push_back ({ simulator.tuning.levelDependenceWeight * t.levelDependence,
-                                         tr ("A subwoofer set off its level moves the bass (mean ") + juce::String (t.levelMeanDb, 1) + " dB)" });
-
-                    std::sort (factors.begin(), factors.end(), [] (const Factor& x, const Factor& y) { return x.loss > y.loss; });
-
-                    for (const auto& f : factors)
-                        if (f.loss > 0.0 && reasons.size() < 2)
-                            reasons.push_back ({ f.text, colourFor (f.loss) });
-                }
+                const double tolerance = simulator.tuning.toleranceDb[(size_t) currentLevel()];
+                const auto colour = std::abs (worstDb) >= tolerance ? juce::Colour (0xffff6b5b)
+                                  : std::abs (worstDb) >= 0.5 * tolerance ? juce::Colour (0xffffa24a) : juce::Colours::white;
+                reasons.push_back ({ tr ("Playback chain: ") + (worstDb >= 0.0 ? "+" : "") + juce::String (worstDb, 1) + " dB", colour });
             }
 
             spectrum.setScoreReasons (std::move (reasons));

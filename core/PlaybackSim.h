@@ -108,6 +108,8 @@ struct ChainResult
                                                     // conformity (penaltyUpper, for robustnessUpper) and away from it (penaltyLower)
     double weight = 0.0;                            // relevance, 0..1: how much this system counts
     double loudnessRatio = 1.0;                     // Zwicker model: loudness of the bass here against the reference
+    double heardChangeDb = 0.0;                     // the ear (Moore): the change heard, in dB of the tolerance scale
+                                                    // (the tolerance T for a change of loudness worth T dB), signed
 };
 
 struct Translation

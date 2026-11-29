@@ -14,6 +14,7 @@
 #pragma once
 
 #include "LfeEngine.h"
+#include "PlaybackSim.h"
 
 #include <array>
 #include <mutex>
@@ -38,6 +39,12 @@ struct Snapshot
     double bassPeak = 0.0;                  // all four channels under 200 Hz, LFE as played
     double audioSeconds = 0.0;              // audio covered
 
+    // The score, worked out here, every scoreSeconds of audio, for the live display and the
+    // offline analysis alike: the same numbers from the same audio and settings
+    Translation translation;            // the latest
+    long long scoreCount = 0;           // evaluations so far (a new value: the count moved)
+    bool scored = false;                // past the warm-up (the averages hold enough of the signal)
+
     // Waveform since the last read: signed extremes over the four channels, and their energy
     double waveMin = 0.0, waveMax = 0.0, waveSumSquares = 0.0;
     long long waveCount = 0;
@@ -47,6 +54,15 @@ class AnalysisRunner
 {
 public:
     static constexpr double hopSeconds = 0.020;
+    static constexpr int scoreHops = 5;         // the score every 0.1 s of audio
+
+    struct Scoring
+    {
+        PlaybackSimulator::Tuning tuning;
+        PlaybackSimulator::Level level = PlaybackSimulator::Level::medium;
+        double lfeGainDb = PlaybackSimulator::lfeInBandGainDb;
+        double warmupSeconds = 3.0;             // after a start or a reset: not scored while the averages fill
+    };
 
     AnalysisRunner (double sampleRate, double windowSeconds);
 
@@ -58,6 +74,7 @@ public:
     void setSettings (const Settings&);
     void setTransientSettings (const TransientSettings&);
     void requestReset();
+    void setScoring (const Scoring&);
 
     /** Analysis thread: interleaved L, C, R, LFE frames. */
     void feed (const float* interleaved, int numFrames);
@@ -81,6 +98,13 @@ private:
     Settings settings, current;
     TransientSettings transientSettings;
     bool transientChanged = false, resetWanted = false;
+    Scoring scoring, scoringNow;
+    bool scoringChanged = true;
+
+    // The score, analysis thread only
+    PlaybackSimulator simulator;
+    int sinceScore = 0;
+    double sinceReset = 0.0;
 
     // Meters, analysis thread only
     double bassState[2] = { 0.0, 0.0 }, bassCoeff = 0.0;

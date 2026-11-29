@@ -1173,6 +1173,12 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
                 const double withDown = counts ? zwickerScore (h.longTerm * h.down, ref.longTerm, mooreUp, mooreDown, dummy) : 100.0;
                 const bool crosses = (h.longTerm * h.up - ref.longTerm) * (h.longTerm * h.down - ref.longTerm) <= 0.0;
                 chain.loudnessRatio = ratio;
+                // In dB as the tolerance scale reads it: a loudness change worth the tolerance reads T dB
+                {
+                    const double doublings = std::log2 (std::max (ratio, 1e-12));
+                    const double per = doublings >= 0.0 ? mooreUp : mooreDown;
+                    chain.heardChangeDb = per > 1e-9 ? tolerance * doublings / per : 0.0;
+                }
                 chain.penalty = (100.0 - score) / 100.0;
                 chain.penaltyUpper = counts ? (100.0 - (crosses ? 100.0 : std::max (withUp, withDown))) / 100.0 : 0.0;
                 chain.penaltyLower = (100.0 - std::min (withUp, withDown)) / 100.0;

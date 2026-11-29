@@ -94,8 +94,7 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
     runner.setSettings (engineSettings);
     runner.setTransientSettings (settings.transients);
 
-    PlaybackSimulator sim;
-    sim.tuning = settings.tuning;
+    // The score is worked out by the runner, as for the live display (AnalysisRunner::Scoring)
 
     AlertTracker alerts;
     EventLog log;
@@ -105,9 +104,17 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
     // Until the averages hold enough of the signal: the correlation's time constant, and twice the score's
     const double warmup = settings.warmupSeconds >= 0.0 ? settings.warmupSeconds
                                                         : std::max (settings.engine.tauCorrelation, 2.0 * settings.engine.tauSimulation);
-    const long long evalFrames = std::max (1LL, (long long) std::llround (settings.evaluateSeconds * sampleRate));
+    AnalysisRunner::Scoring scoring;
+    scoring.tuning = settings.tuning;
+    scoring.level = settings.level;
+    scoring.lfeGainDb = settings.lfeGainDb;
+    scoring.warmupSeconds = warmup;
+    runner.setScoring (scoring);
+
+    // Read at the runner's pace: one score every scoreHops analysis steps
+    const long long evalFrames = (long long) runner.hopFrames() * AnalysisRunner::scoreHops;
     const double evalSeconds = (double) evalFrames / sampleRate;
-    sim.setEarStep (evalSeconds);      // the ear's time behaviour, one value every evalSeconds
+    long long lastScore = 0;
     constexpr int block = 8192;
     std::vector<float> buffer ((size_t) block * numChannels);
     long long done = 0, sinceEval = 0, sinceProgress = 0;
@@ -134,6 +141,12 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
             const auto& c = t.chains[(size_t) t.worstChain];
             w.system = c.name;
 
+            if (t.moore)
+            {
+                w.band = -1;                    // the ear hears the whole bass: its change in dB of the tolerance scale
+                w.changeDb = c.heardChangeDb;
+            }
+            else
             for (int b = 0; b < ChainResult::numBands; ++b)
                 if (w.band < 0 || std::abs (c.bandChangeDb[(size_t) b]) > std::abs (w.changeDb))
                 {
@@ -150,15 +163,16 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
 
     const auto evaluate = [&]
     {
-        if (! runner.take (snap))
+        if (! runner.take (snap) || snap.scoreCount == lastScore)
             return;
 
+        lastScore = snap.scoreCount;
         alerts.update (snap.analysis, settings.alert, evalSeconds);
-        auto t = sim.compute (snap.analysis, settings.level, settings.lfeGainDb);
+        const auto& t = snap.translation;
 
         const double now = startSeconds + (double) done / sampleRate;
 
-        if ((double) done / sampleRate < warmup)
+        if (! snap.scored)
             return;
 
         log.observe (now, evalSeconds, EventLog::observation (alerts, t, snap.events));
@@ -505,44 +519,44 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
 
     // A cost as a percentage: one decimal under 1 %, so that a cost is never shown as "0 %"
     const auto percentCost = [] (double x) { return number (100.0 * x, 100.0 * x < 1.0 ? 1 : 0) + " %"; };
-    const auto explain = [&T, &bandNames, &systemName, &percentCost] (const ReelReport::Why& w)
+    const auto explain = [&T, &bandNames, &systemName] (const ReelReport::Why& w)
     {
-        std::vector<std::string> parts;
+        // Each of the three judges as a score (100 = nothing wrong, 50 = the limit), the lowest first:
+        // it is the one that sets the score
+        struct Part { double score; std::string text; };
+        std::vector<Part> parts;
+        const auto scoreOf = [] (double cost) { return 100.0 * (1.0 - std::clamp (cost, 0.0, 1.0)); };
 
         if (w.interaction > 0.0)
-            parts.push_back (T ("LFE and screen interfere: worst on ", "LFE et écran interfèrent : pire sur ") + systemName (w.system)
-                             + (w.band >= 0 ? ", " + number (w.changeDb, 1) + T (" dB at ", " dB à ") + bandNames[w.band] : std::string())
-                             + " (" + T ("costs ", "coûte ") + percentCost (w.interaction) + ")");
+            parts.push_back ({ scoreOf (w.interaction),
+                               T ("playback systems: worst on ", "systèmes de lecture : pire sur ") + systemName (w.system)
+                               + (w.band >= 0 ? ", " + number (w.changeDb, 1) + T (" dB at ", " dB à ") + bandNames[w.band]
+                                              : T (", the bass heard ", ", grave entendu ") + (w.changeDb >= 0.0 ? "+" : "") + number (w.changeDb, 1) + " dB") });
 
         if (w.dependence > 0.0)
         {
-            // What counts: the bands the downmix without LFE makes inaudible, and how much of the heard bass they hold
             std::string bands;
-
             for (const auto& l : w.lost)
-                bands += (bands.empty() ? "" : ", ") + std::string (bandNames[l.band]) + " (" + number (100.0 * l.share, 0)
-                         + T (" % of the bass heard; without the LFE heard by only ", " % du grave entendu ; sans le LFE, entendu par seulement ")
-                         + number (100.0 * (1.0 - l.listeners), 0) + T (" % of listeners)", " % des auditeurs)");
+                bands += (bands.empty() ? "" : ", ") + std::string (bandNames[l.band]);
 
-            parts.push_back (T ("without the LFE, inaudible: ", "sans le LFE, devient inaudible : ") + (bands.empty() ? std::string ("-") : bands)
-                             + T ("; the LFE carries ", " ; le LFE porte ") + number (100.0 * w.lfeShare, 0) + T (" % of the bass", " % du grave")
-                             + " (" + T ("costs ", "coûte ") + percentCost (w.dependence) + ")");
+            parts.push_back ({ scoreOf (w.dependence),
+                               T ("downmix without the LFE: a sound heard only in the LFE is lost", "repli sans LFE : un son entendu seulement dans le LFE se perd")
+                               + (bands.empty() ? std::string() : " (" + bands + ")") });
         }
 
         if (w.levelDependence > 0.0)
-            parts.push_back (T ("a subwoofer 1 to 3 dB off its level moves the bass by ", "un sub décalé de 1 à 3 dB déplace le grave de ")
-                             + number (w.levelMeanDb, 1) + T (" dB on average", " dB en moyenne") + " (" + T ("costs ", "coûte ")
-                             + percentCost (w.levelDependence) + ")");
+            parts.push_back ({ scoreOf (w.levelDependence),
+                               T ("subwoofer 1 to 3 dB off its level: the bass moves ", "sub décalé de 1 à 3 dB : le grave bouge de ")
+                               + number (w.levelMeanDb, 1) + T (" dB on average", " dB en moyenne") });
 
-        if (parts.empty())
-            return T ("within the tolerance on every system", "dans la tolérance sur tous les systèmes");
-
+        std::sort (parts.begin(), parts.end(), [] (const Part& a, const Part& b) { return a.score < b.score; });
         std::string text;
 
         for (const auto& p : parts)
-            text += (text.empty() ? "" : "; ") + p;
+            if (p.score < 99.5)
+                text += (text.empty() ? "" : "; ") + p.text + T (": score ", " : score ") + number (p.score, 0);
 
-        return text;
+        return text.empty() ? T ("within the tolerance on every system", "dans la tolérance sur tous les systèmes") : text;
     };
 
     // The factor that costs the most over a reel, and the system behind the interaction
@@ -563,7 +577,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
     const auto verdictCell = [&T] (const Verdict::Result& v)
     {
         if (! v.hasBass)
-            return "<td>" + (v.noLfe ? T ("no LFE: nothing to judge", "pas de LFE : rien à juger") : T ("no bass to judge", "pas de grave à juger")) + "</td>";
+            return "<td class=\"pass\">" + T ("PASS", "RÉUSSI") + " (100, " + (v.noLfe ? T ("no LFE", "pas de LFE") : T ("no bass", "pas de grave")) + ")</td>";
 
         if (v.pass)
             return "<td class=\"pass\">" + T ("PASS", "RÉUSSI") + "</td>";
