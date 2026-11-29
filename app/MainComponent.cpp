@@ -1922,9 +1922,16 @@ void MainComponent::timerCallback()
                     }
 
                 const double tolerance = simulator.tuning.toleranceDb[(size_t) currentLevel()];
-                const auto colour = std::abs (worstDb) >= tolerance ? juce::Colour (0xffff6b5b)
-                                  : std::abs (worstDb) >= 0.5 * tolerance ? juce::Colour (0xffffa24a) : juce::Colours::white;
-                reasons.push_back ({ tr ("Playback chain: ") + (worstDb >= 0.0 ? "+" : "") + juce::String (worstDb, 1) + " dB", colour });
+                const auto colourOf = [tolerance] (double db)
+                {
+                    return std::abs (db) >= tolerance ? juce::Colour (0xffff6b5b)
+                         : std::abs (db) >= 0.5 * tolerance ? juce::Colour (0xffffa24a) : juce::Colours::white;
+                };
+                const auto signedDb = [] (double db) { return (db >= 0.0 ? "+" : "") + juce::String (db, 1) + " dB"; };
+                reasons.push_back ({ tr ("Playback chain: ") + signedDb (worstDb), colourOf (worstDb) });
+
+                // A subwoofer 1 to 3 dB off its level: the worst difference from an unrelated LFE (what its score reads)
+                reasons.push_back ({ tr ("LFE off level: ") + signedDb (t.levelScoredDb), colourOf (t.levelScoredDb) });
             }
 
             spectrum.setScoreReasons (std::move (reasons));

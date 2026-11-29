@@ -170,6 +170,7 @@ struct Translation
     double levelDependence = 0.0;       // 0..1, drives the warning and the score: the mean against the "red" value
     double levelMeanDb = 0.0;           // mean of that difference over every system and subwoofer level, in dB
     double levelDeviationDb = 0.0;      // the largest one, signed: negative when the bass falls short
+    double levelScoredDb = 0.0;         // the difference behind the level dependence's score (its worst band and case)
     int levelScenarios = 0;             // how many system x subwoofer-level cases were rated
 
     // LFE as heard (+10 dB) against the screen channels, 20-120 Hz

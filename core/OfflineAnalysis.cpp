@@ -133,6 +133,7 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
         w.lfeShare = t.lfeShare;
         w.downmixChangeDb = t.downmixChangeDb;
         w.levelMeanDb = t.levelMeanDb;
+        w.levelScoredDb = t.levelScoredDb;
 
         w.lost = lostBands (t);
 
@@ -547,7 +548,8 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         if (w.levelDependence > 0.0)
             parts.push_back ({ scoreOf (w.levelDependence),
                                T ("subwoofer 1 to 3 dB off its level: the bass moves ", "sub décalé de 1 à 3 dB : le grave bouge de ")
-                               + number (w.levelMeanDb, 1) + T (" dB on average", " dB en moyenne") });
+                               + (w.levelScoredDb >= 0.0 ? "+" : "") + number (w.levelScoredDb, 1)
+                               + T (" dB more than expected (worst case)", " dB de plus que prévu (pire cas)") });
 
         std::sort (parts.begin(), parts.end(), [] (const Part& a, const Part& b) { return a.score < b.score; });
         std::string text;

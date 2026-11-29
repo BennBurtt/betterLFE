@@ -978,7 +978,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
     // Each system against the reference, band by band
     double worst = -1.0;
-    double levelSum = 0.0, levelMax = 0.0, levelWorst = 0.0;
+    double levelSum = 0.0, levelMax = 0.0, levelWorst = 0.0, levelScoredDb = 0.0, levelLowest = 100.0;
     double worstUpper = 0.0, worstLower = 0.0, dependenceUpper = 0.0, dependenceLower = 0.0, levelUpper = 0.0, levelLower = 0.0;
 
     for (size_t k = 0; k < t.chains.size(); ++k)
@@ -1232,7 +1232,15 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
                 if (t.bandAudible[(size_t) b] >= Verdict::heardGate || heard >= Verdict::heardGate)
                 {
-                    score = std::min (score, bandScore (difference, tolerance, doubling[b]));
+                    const double s = bandScore (difference, tolerance, doubling[b]);
+                    score = std::min (score, s);
+
+                    // The difference behind the lowest score, for the reasons shown
+                    if (s < levelLowest)
+                    {
+                        levelLowest = s;
+                        levelScoredDb = difference;
+                    }
                     const double u = expandedUncertaintyDb (b, false);
                     scoreUpper = std::min (scoreUpper, bandScore (std::max (std::abs (difference) - u, 0.0), tolerance, doubling[b]));
                     scoreLower = std::min (scoreLower, bandScore (std::abs (difference) + u, tolerance, doubling[b]));
@@ -1257,6 +1265,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
     // Rated: the worst system and level, as for the interaction.
     t.levelMeanDb = t.levelScenarios > 0 ? levelSum / t.levelScenarios : 0.0;
     t.levelDeviationDb = levelMax;
+    t.levelScoredDb = levelScoredDb;
     t.levelDependence = std::clamp (levelWorst, 0.0, 1.0);
 
     // Two separate risks. Interaction: the worst that a playback system does

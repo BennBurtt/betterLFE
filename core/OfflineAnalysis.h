@@ -67,7 +67,7 @@ struct ReelReport
     struct Why
     {
         double robustness = 100.0, interaction = 0.0, dependence = 0.0, levelDependence = 0.0;
-        double lfeShare = 0.0, downmixChangeDb = 0.0, levelMeanDb = 0.0;
+        double lfeShare = 0.0, downmixChangeDb = 0.0, levelMeanDb = 0.0, levelScoredDb = 0.0;
         std::string system;         // the worst playback system (empty: none moves the bass)
         int band = -1;              // its band that moves most (0: 20-30, 1: 30-60, 2: 60-90, 3: 90-120 Hz)
         double changeDb = 0.0;      // and by how much
