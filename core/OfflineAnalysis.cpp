@@ -514,8 +514,8 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
 
             for (const auto& l : w.lost)
                 bands += (bands.empty() ? "" : ", ") + std::string (bandNames[l.band]) + " (" + number (100.0 * l.share, 0)
-                         + T (" % of the bass heard, lost for ", " % du grave entendu, perdu pour ") + number (100.0 * l.listeners, 0)
-                         + T (" % of listeners)", " % des auditeurs)");
+                         + T (" % of the bass heard; without the LFE heard by only ", " % du grave entendu ; sans le LFE, entendu par seulement ")
+                         + number (100.0 * (1.0 - l.listeners), 0) + T (" % of listeners)", " % des auditeurs)");
 
             parts.push_back (T ("without the LFE, inaudible: ", "sans le LFE, devient inaudible : ") + (bands.empty() ? std::string ("-") : bands)
                              + T ("; the LFE carries ", " ; le LFE porte ") + number (100.0 * w.lfeShare, 0) + T (" % of the bass", " % du grave")

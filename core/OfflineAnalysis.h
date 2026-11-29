@@ -74,7 +74,7 @@ struct ReelReport
 
         // The downmix without LFE (detectability): each band that becomes inaudible, its share of
         // the bass heard, and the share of listeners who lose it
-        struct Lost { int band = -1; double share = 0.0, listeners = 0.0; };
+        struct Lost { int band = -1; double share = 0.0, listeners = 0.0; };    // listeners: the band's cost (1 - share of listeners still hearing it)
         std::vector<Lost> lost;
     };
 
