@@ -788,6 +788,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
     while (judgedFilters < MooreLoudness::numFilters && MooreLoudness::filterHz (judgedFilters) <= bandLimits[ChainResult::numBands])
         ++judgedFilters;
     std::vector<Heard> heardBy;             // [0] reference, [1 + k] system k
+    std::vector<MooreLoudness::Component> referenceComponents, downmixComponents, sharedComponents;
     double mooreUp = 0.0, mooreDown = 0.0;  // the tolerance, in doublings of the reference's loudness
 
     // A filter's share of listeners who hear it: its excitation against the model's threshold,
@@ -839,6 +840,16 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
         {
             const auto c = components (referenceAt, 0.0, 0.0);
+            referenceComponents = c;
+
+            // The mix without what only the LFE carries: the reference less the part of the LFE
+            // that is not correlated with the screen (|coherence|^2 of the LFE and the screen sum)
+            sharedComponents = components ([&] (size_t g)
+            {
+                const double lfe = lfeGain2 * m.pLfe[g];
+                const double coherent = m.pF[g] > 0.0 && m.pLfe[g] > 0.0 ? std::norm (cFL[g]) / (m.pF[g] * m.pLfe[g]) : 0.0;
+                return std::max (referencePower[g] - lfe * (1.0 - std::min (coherent, 1.0)), 0.0);
+            }, 0.0, 0.0);
             const auto pattern = MooreLoudness::instantaneous (c, true);
             const double now = MooreLoudness::dioticLoudness (pattern);
             auto& h = heardBy[0];
@@ -870,6 +881,8 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             };
 
             const auto c = components (powerAt, 0.0, 0.0);
+            if (stereo)
+                downmixComponents = c;
             const auto pattern = MooreLoudness::instantaneous (c, true);
             const double now = MooreLoudness::dioticLoudness (pattern);
             auto& h = heardBy[k + 1];
@@ -1068,35 +1081,35 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
             if (isStereo)
             {
-                // Detectability, filter by filter: an auditory filter the median listener hears in the
-                // reference must stay heard without the LFE (Free TV OP-60, Dolby). Masking is the
-                // model's: what spills next to a note stays under that note's excitation.
-                double score = 100.0, upper = 100.0, lower = 100.0;
+                // Detectability (Free TV OP-60, Dolby: nothing that matters in the LFE alone): what the
+                // LFE adds to the mix is heard in its own right when its partial loudness, against
+                // what the screen plays, reaches the loudness at threshold (Moore et al. 1997, 0.003
+                // sone). The downmix loses it. What the screen masks (an LFE doubling the screen's
+                // bass, what spills next to a note) is not lost: the downmix only plays it quieter.
+                // The share of listeners who hear it: its loudness level against that of the
+                // threshold, thresholds spread as for audibility (thresholdSpreadDb, in phon).
+                const auto heardShare = [&] (double partial)
+                {
+                    if (! tuning.audibility)
+                        return partial >= MooreLoudness::thresholdSone ? 1.0 : 0.0;
+                    const double z = (MooreLoudness::phonOf (partial) - MooreLoudness::phonOf (MooreLoudness::thresholdSone))
+                                     / std::max (tuning.thresholdSpreadDb, 0.1);
+                    return 0.5 * std::erfc (-z / std::sqrt (2.0));
+                };
+                const auto rate = [&] (double shiftDb)
+                {
+                    const double heard = heardShare (MooreLoudness::partialLoudness (referenceComponents, sharedComponents, true, shiftDb));
+                    return heard >= Verdict::heardGate ? 100.0 * (1.0 - heard) : 100.0;     // 50 at the median listener, 0 when all hear it
+                };
+
+                const double u = expandedUncertaintyDb (0, true);
+                const double score = rate (0.0), upper = rate (-u), lower = rate (u);
                 chain.bandRated = {};
 
-                for (int i = 0; i < judgedFilters; ++i)
-                {
-                    const double u = MooreLoudness::filterHz (i) < 60.0 ? expandedUncertaintyDb (0, true) : expandedUncertaintyDb (1, true);
-                    const auto rate = [&] (double shift)
-                    {
-                        const double before = filterHeard (i, ref.shortTerm[(size_t) i], -shift);
-                        const double after = filterHeard (i, h.shortTerm[(size_t) i], shift);
-                        return before >= Verdict::heardGate && after < Verdict::heardGate ? 50.0 * std::clamp (after / Verdict::heardGate, 0.0, 1.0) : 100.0;
-                    };
-
-                    const double s = rate (0.0);
-                    score = std::min (score, s);
-                    upper = std::min (upper, rate (u));
-                    lower = std::min (lower, rate (-u));
-
-                    // For the report: the band of the filter that is lost
-                    if (s < 100.0)
-                    {
-                        const double fc = MooreLoudness::filterHz (i);
-                        const int b = fc < bandLimits[2] ? 1 : fc < bandLimits[3] ? 2 : 3;
-                        chain.bandRated[(size_t) b] = std::max (chain.bandRated[(size_t) b], (100.0 - s) / 100.0);
-                    }
-                }
+                // For the report: the bands where the downmix loses most against the reference
+                if (score < 100.0)
+                    for (int b = 0; b < numBands; ++b)
+                        chain.bandRated[(size_t) b] = band[b] < reference[b] * 0.5 ? (100.0 - score) / 100.0 : 0.0;
 
                 chain.loudnessRatio = (h.longTerm + 1e-12) / (ref.longTerm + 1e-12);
                 chain.penalty = (100.0 - score) / 100.0;

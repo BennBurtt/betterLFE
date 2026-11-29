@@ -343,8 +343,22 @@ double MooreLoudness::transferDb (double hz, bool diffuse)
     return diffuse ? lo.df + t * (hi.df - lo.df) : lo.ff + t * (hi.ff - lo.ff);
 }
 
+namespace
+{
+    // The excitation of `source` through auditory filters whose lower slopes are set by the level per ERB of `shapes`
+    MooreLoudness::Pattern excitationWith (const std::vector<MooreLoudness::Component>& source, const std::vector<MooreLoudness::Component>& shapes);
+}
+
 MooreLoudness::Pattern MooreLoudness::excitation (const std::vector<Component>& c)
 {
+    return excitationWith (c, c);
+}
+
+namespace
+{
+MooreLoudness::Pattern excitationWith (const std::vector<MooreLoudness::Component>& source, const std::vector<MooreLoudness::Component>& c)
+{
+    using namespace MooreLoudness;
     const auto& filt = Filters::get();
     const size_t n = c.size();
     std::vector<double> intensity (n), perErb (n);
@@ -372,7 +386,9 @@ MooreLoudness::Pattern MooreLoudness::excitation (const std::vector<Component>& 
     for (size_t j = 0; j < n; ++j)
         perErb[j] = 10.0 * std::log10 (std::max (sums[j], 1e-300));
 
-    // Output of each auditory filter (tvl2018 output_power_at_erb_numbers_025)
+    // Output of each auditory filter (tvl2018 output_power_at_erb_numbers_025). The lower slope at a
+    // component's frequency depends on the level per ERB there (of `shapes`); the source's components
+    // are read through the same filters (at the shapes' frequencies when they coincide)
     Pattern e {};
     const double p1000 = pOf (1000.0);
 
@@ -381,19 +397,32 @@ MooreLoudness::Pattern MooreLoudness::excitation (const std::vector<Component>& 
         const double fc = filt.hz[(size_t) k], pu = filt.p[(size_t) k];
         double sum = 0.0;
 
-        for (size_t j = 0; j < n; ++j)
+        for (size_t j = 0; j < source.size(); ++j)
         {
-            const double g = (c[j].hz - fc) / fc;
+            const double g = (source[j].hz - fc) / fc;
             if (g > 4.0)
                 continue;
-            const double p = c[j].hz >= fc ? pu : pu - 0.35 * (pu / p1000) * (perErb[j] - 51.0);
-            sum += weight (p, g) * intensity[j];
+
+            // The level per ERB at this component's frequency, from the shapes (nearest component)
+            size_t near = std::min (j, n - 1);
+            if (n > 0 && std::abs (c[near].hz - source[j].hz) > 1e-6)
+            {
+                near = 0;
+                for (size_t q = 1; q < n; ++q)
+                    if (std::abs (c[q].hz - source[j].hz) < std::abs (c[near].hz - source[j].hz))
+                        near = q;
+            }
+
+            const double level = n > 0 ? perErb[near] : 10.0 * std::log10 (std::pow (10.0, source[j].levelDb / 10.0));
+            const double p = source[j].hz >= fc ? pu : pu - 0.35 * (pu / p1000) * (level - 51.0);
+            sum += weight (p, g) * std::pow (10.0, source[j].levelDb / 10.0);
         }
 
         e[(size_t) k] = 10.0 * std::log10 (std::max (sum, 1e-10));
     }
 
     return e;
+}
 }
 
 double MooreLoudness::specificAt (int k, double excitationDb)
@@ -545,6 +574,82 @@ double MooreLoudness::soneOf (double phon)
     const double x = std::clamp ((phon - PhonTable::lowDb) / PhonTable::stepDb, 0.0, (double) PhonTable::size - 1.0001);
     const int i = (int) x;
     return t[(size_t) i] + (x - i) * (t[(size_t) i + 1] - t[(size_t) i]);
+}
+
+double MooreLoudness::maskingKDb (double hz)
+{
+    if (hz >= 1000.0)
+        return -3.01;
+    const double fl = std::log10 (std::max (hz, 20.0));
+    return 317.075 - 418.886 * fl + 212.891 * fl * fl - 49.680 * fl * fl * fl + 4.468 * fl * fl * fl * fl;
+}
+
+double MooreLoudness::partialLoudness (const std::vector<Component>& mixField, const std::vector<Component>& backgroundField, bool diffuse,
+                                       double targetShiftDb)
+{
+    const auto& filt = Filters::get();
+    constexpr double c = 0.0631;        // the constant of this model (as specificAt)
+    const double c2 = c / std::pow (1.0707, 0.2);
+
+    const auto toCochlea = [&] (const std::vector<Component>& field)
+    {
+        std::vector<Component> out;
+        out.reserve (field.size());
+        for (const auto& s : field)
+            if (s.hz > 0.0)
+                out.push_back ({ s.hz, s.levelDb + transferDb (s.hz, diffuse) });
+        return out;
+    };
+
+    const auto mix = toCochlea (mixField), background = toCochlea (backgroundField);
+    if (mix.empty())
+        return 0.0;
+
+    // The filters shaped by the mix (Ward eq. 3.73), both patterns read through them
+    const auto eMix = excitationWith (mix, mix);
+    const auto eBack = background.empty() ? Pattern {} : excitationWith (background, mix);
+    const double shift = std::pow (10.0, targetShiftDb / 10.0);
+    double sum = 0.0;
+
+    for (int k = 0; k < numFilters; ++k)
+    {
+        const double mixE = std::pow (10.0, eMix[(size_t) k] / 10.0);
+        const double mask = background.empty() ? 0.0 : std::pow (10.0, eBack[(size_t) k] / 10.0);
+        const double e = std::max (mixE - mask, 0.0) * shift;      // what the target adds
+        if (e <= 0.0)
+            continue;
+
+        const double total = e + mask;
+        const double thrQ = filt.threshold[(size_t) k];
+        const double thrM = std::pow (10.0, maskingKDb (filt.hz[(size_t) k]) / 10.0) * mask + thrQ;     // Ward eq. 3.75
+        const double g = filt.g[(size_t) k], a = filt.a[(size_t) k], alpha = filt.alpha[(size_t) k];
+        const auto pw = [&] (double x) { return std::pow (g * x + a, alpha); };
+        double n;
+
+        if (total <= 1e10)
+        {
+            if (e >= thrM)          // eq. 3.77
+                n = c * (pw (total) - std::pow (a, alpha)) - c * (pw (mask + thrM) - pw (thrQ)) * std::pow (thrM / e, 0.3);
+            else                    // eq. 3.78
+                n = c * std::pow (2.0 * e / (e + thrM), 1.5) * (pw (thrQ) - std::pow (a, alpha)) / (pw (mask + thrM) - pw (mask))
+                      * (pw (total) - pw (mask));
+        }
+        else
+        {
+            const auto q = [] (double x) { return std::pow (x, 0.2); };
+            if (e >= thrM)          // eq. 3.79, compressive (ANSI S3.4-2007)
+                n = c2 * q (total) - c2 * (q (mask + thrM) - pw (thrQ) + std::pow (a, alpha)) * std::pow (thrM / e, 0.3);
+            else                    // eq. 3.80
+                n = c * std::pow (2.0 * e / (e + thrM), 1.5) * (pw (thrQ) - std::pow (a, alpha)) / (q (mask + thrM) - q (mask))
+                      * (q (total) - q (mask));
+        }
+
+        sum += std::max (n, 0.0);
+    }
+
+    // Both ears, binaural inhibition of a diotic sound, as dioticLoudness
+    static const double inhibition = 2.0 / (1.0 + std::pow (1.0 / std::cosh (1.0), 1.5978));
+    return 2.0 * sum / 4.0 / inhibition;
 }
 
 double MooreLoudness::Ear::step (const Pattern& now, double seconds)

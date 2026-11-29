@@ -56,6 +56,23 @@ namespace MooreLoudness
     /** Instantaneous specific loudness of components in the sound field, one ear. */
     Pattern instantaneous (const std::vector<Component>& soundField, bool diffuse);
 
+    /** Partial loudness (sone, diotic) of a target heard in a background: Moore, Glasberg & Baer
+        1997 (eqs. 3.73 to 3.80 of D. Ward, PhD thesis, Birmingham City University 2017, which
+        reproduces them): the auditory filters shaped by the whole mix; the masked threshold
+        E_ThM = k E_mask + E_ThQ, with k the signal-to-noise ratio at threshold at the output of
+        the filter (Ward's polynomial fit of Moore et al.'s figure, eq. 3.76); the total specific
+        loudness of the mix partitioned between target and background (eqs. 3.77 to 3.80, the
+        last two with the compressive exponent 0.2 of ANSI S3.4-2007). Levels in the sound field;
+        `mix` is what is heard (target and background together, as they sum), `background` what
+        remains without the target. A target is heard when its partial loudness reaches the
+        loudness at threshold, 0.003 sone (Moore 2014, Trends in Hearing 18). */
+    double partialLoudness (const std::vector<Component>& mix, const std::vector<Component>& background, bool diffuse,
+                            double targetShiftDb = 0.0);
+    constexpr double thresholdSone = 0.003;
+
+    /** k of the masked threshold, dB (Ward eq. 3.76; -3.01 dB above 1 kHz). */
+    double maskingKDb (double hz);
+
     /** The excitation at threshold of filter i (dB), and its specific loudness at an excitation, and the inverse. */
     double thresholdDb (int filter);
     double specificAt (int filter, double excitationDb);
