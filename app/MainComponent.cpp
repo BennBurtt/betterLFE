@@ -310,6 +310,12 @@ void MainComponent::buildCards()
     lfeGainToggle.setTooltip (tr ("On: the LFE counts 10 dB louder than a screen channel, as a cinema plays it. Off: as recorded.\n"
                               "It applies everywhere: spectrum, alerts, playback chains and score."));
     lfeGainToggle.setToggleState (true, juce::dontSendNotification);
+    lfeGainToggle.onClick = [this]
+    {
+        // The report window shows the same setting
+        if (reportWindow != nullptr)
+            reportWindow->view.setChoices (listeningDbC, lfeGainToggle.getToggleState());
+    };
     zwickerToggle.setTooltip (tr ("Off: each band rated by the dB that double its loudness (ISO 226:2023, ISO 532-1 sone / phon). "
                                   "On: the whole bass rated by its loudness in sone, Zwicker method of ISO 532-1 (diffuse field): "
                                   "one more loudness calculation per playback system and per Room Sim seat. The stereo downmix keeps the band rating."));
@@ -1299,7 +1305,16 @@ void MainComponent::openReportWindow()
         reportWindow->view.onAnalyse = [this] { analyseFiles(); };
         reportWindow->view.onSave = [this] { saveReport(); };
         reportWindow->view.onCancel = [this] { if (offlineJob != nullptr) offlineJob->signalThreadShouldExit(); };
+        reportWindow->view.onSettings = [this] (double dbC, bool lfeGain)
+        {
+            // One set of settings: changed here, changed live
+            lfeGainToggle.setToggleState (lfeGain, juce::sendNotificationSync);
+            setListeningLevel (dbC);
+            applyDevSettings();
+        };
     }
+
+    reportWindow->view.setChoices (listeningDbC, lfeGainToggle.getToggleState());
 
     reportWindow->setVisible (true);
     reportWindow->toFront (true);
@@ -1537,6 +1552,10 @@ void MainComponent::setListeningLevel (double dbC)
     listeningDbC = juce::jlimit (60.0, 100.0, std::round (dbC));
     listeningButton.setButtonText (tr ("Listening ") + juce::String ((int) listeningDbC) + " dB(C)");
     simulator.tuning.listeningLevelDbC = listeningDbC;
+
+    if (reportWindow != nullptr)
+        reportWindow->view.setChoices (listeningDbC, lfeGainToggle.getToggleState());
+
     resized();      // the button's width follows its text
 }
 

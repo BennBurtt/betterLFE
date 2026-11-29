@@ -1158,30 +1158,41 @@ d'affichage.
 Les premières secondes, le temps que les moyennes se remplissent (le temps
 d'intégration), ne sont ni notées ni comptées.
 
-**Le rapport** (une page HTML, plus un CSV et une EDL de marqueurs par
-bobine à côté) :
+**Les réglages de la fenêtre.** La fenêtre d'analyse de fichiers montre le
+niveau d'écoute et la case « LFE +10 dB » : ce sont les réglages du direct,
+pas une copie. Les changer dans la fenêtre les change en direct, et
+inversement ; l'analyse part avec eux.
+
+**Le rapport** (une page HTML dans le style de l'app, fond sombre, plus un
+CSV et une EDL de marqueurs par bobine à côté) :
 
 - le verdict du programme (6 ter), puis un tableau de toutes les bobines :
-  verdict, début, durée, temps de grave,
-  robustesse moyenne, des 10 % pires instants et minimale, temps sous 50,
-  part du grave dans le LFE, temps d'alerte de phase sur L, C et R,
-  événements de calage du LFE, pire antiphase de l'écran, contrôles du
+  verdict (le mot, puis en dessous le temps hors tolérance prouvé et le temps
+  sous 50 dans l'incertitude), début, durée, temps de grave, score court
+  terme moyen, des 10 % pires instants et minimal, temps sous 50, cause
+  principale, part du grave dans le LFE, temps d'alerte de phase sur L, C et
+  R, événements de calage du LFE, pire antiphase de l'écran, contrôles du
   livrable ;
-- la cause principale de chaque bobine (interférence et pire système, grave
-  dans le LFE, ou niveau du sub) ;
-- pour chaque bobine : la robustesse seconde par seconde (la plus basse de
-  chaque seconde) ; ce qui fait baisser le score, en coût moyen de chacun des
-  trois facteurs ; les systèmes de lecture qui ont été le pire cas, avec leur
-  durée et leur plus grand écart (dB et bande) ; les passages hors tolérance
-  (score sous 100 une fois arrondi, secondes voisines réunies à 2 s d'écart
-  près), les dix plus coûteux (points perdus × durée) rangés dans le temps,
-  chacun avec son début, sa fin, son plus bas et son pourquoi (pour la
-  dépendance au LFE : les bandes qui deviennent inaudibles sans lui, la part
-  du grave entendu de chacune et la part des auditeurs qui la perdent ; le
-  coût en est la somme des produits) (le système, l'écart
-  et la bande, la part du grave dans le LFE et ce qu'un repli sans lui perd,
-  le coût de chaque facteur) ; les contrôles du livrable et tous les
-  événements.
+- pour chaque bobine, la courbe du score seconde par seconde (la plus basse
+  de chaque seconde), sur toute la largeur : le trait vert dès 75, orange dès
+  50, rouge dessous, lignes 50 et 75 en pointillé, timecode en abscisse ; un
+  trou là où il n'y a pas de grave ;
+- le résultat intégré (pour information) : le score de chacun des trois
+  juges (systèmes de lecture, repli sans LFE, sub décalé) avec son pire cas
+  et le grave entendu ; bande par bande, le niveau, la part des auditeurs qui
+  l'entendent, l'écran et le LFE à l'écoute et l'écart du repli ; puis
+  chaque système de lecture : son écart par bande (en dB, pour information),
+  le grave entendu (l'écart que l'oreille de Moore entend, en dB de
+  l'échelle de tolérance) et son score. Le score vient de l'oreille sur
+  tout le grave, pas d'une bande : un écart de bande n'est jamais qualifié
+  d'« audible » ou d'« inaudible » seul ;
+- dans le temps : le grave enregistré de chaque voie, le score moyen de
+  chacun des trois juges, les systèmes qui ont été le pire cas (durée, plus
+  grand écart), les passages hors tolérance (chacun avec début, fin, plus bas
+  et pourquoi : chaque juge, sa cause, son score), les contrôles du livrable
+  et tous les événements. Un événement « robustesse basse » donne sa cause :
+  le juge en cause, le pire système et le grave entendu (par exemple
+  « repli sans LFE, grave entendu −13,6 dB »).
 
 Vérifié sur une bobine synthétique de 60 s (graves indépendants de 15 à
 150 Hz sur L, C, R, LFE sans rapport, puis copie inversée de C de 20 à

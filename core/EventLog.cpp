@@ -87,6 +87,27 @@ LogObservation EventLog::observation (const AlertTracker& alerts, const Translat
     x.alertHz = alerts.alertHz;
     x.alertSign = alerts.alertSign;
     x.robustness = t.robustness;
+
+    // The judge that sets the score, and what it reads
+    {
+        const double systems = t.interaction, downmix = t.dependence, level = t.levelDependence;
+        const double worst = std::max ({ systems, downmix, level });
+
+        if (worst > 0.0)
+        {
+            x.cause = worst == systems ? 0 : worst == downmix ? 1 : 2;
+
+            if (x.cause == 0 && t.worstChain >= 0 && (size_t) t.worstChain < t.chains.size())
+            {
+                const auto& c = t.chains[(size_t) t.worstChain];
+                x.causeSystem = c.name;
+                x.causeDb = t.moore ? c.heardChangeDb : (std::abs (c.minChangeDb) > std::abs (c.maxChangeDb) ? c.minChangeDb : c.maxChangeDb);
+            }
+            else
+                x.causeDb = x.cause == 1 ? t.downmixChangeDb : t.levelScoredDb;
+        }
+    }
+
     x.lfeBalanceDb = t.lfeBalanceDb;
     x.antiphaseDb = t.antiphaseWorstDb;
     x.antiphaseHz = t.antiphaseWorstHz;
@@ -162,7 +183,18 @@ void EventLog::observe (double time, double stepSeconds, const LogObservation& x
     // Robustness under its threshold
     condition (robustness, x.hasBass && x.robustness < rules.robustnessUnder, x.hasBass && x.robustness < rules.robustnessUnder + 5.0,
                time, stepSeconds, x.robustness, 0.0, EventKind::lowRobustness, -1, "/100",
-               (rules.french ? "robustesse du grave " : "bass robustness ") + number (x.robustness, 0) + " / 100", true);
+               (rules.french ? "robustesse du grave " : "bass robustness ") + number (x.robustness, 0) + " / 100" + [&]
+               {
+                   const std::string db = number (x.causeDb, 1, true) + " dB";
+                   switch (x.cause)
+                   {
+                       case 0:  return (rules.french ? " : systèmes de lecture, pire sur " : ": playback systems, worst on ") + x.causeSystem
+                                       + (rules.french ? ", grave entendu " : ", bass heard ") + db;
+                       case 1:  return (rules.french ? " : repli sans LFE, grave entendu " : ": downmix without LFE, bass heard ") + db;
+                       case 2:  return (rules.french ? " : sub décalé de 1 à 3 dB, le grave bouge de " : ": subwoofer 1 to 3 dB off, the bass moves ") + db;
+                       default: return std::string();
+                   }
+               }(), true);
 
     // The bass resting on the LFE
     condition (lfeBass, x.hasBass && x.lfeBalanceDb > rules.lfeOverScreenDb, x.hasBass && x.lfeBalanceDb > rules.lfeOverScreenDb - 1.0,

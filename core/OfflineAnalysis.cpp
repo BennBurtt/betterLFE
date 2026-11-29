@@ -38,6 +38,9 @@ namespace
     std::string number (double v, int decimals, bool sign = false)
     {
         char text[32];
+        const double unit = std::pow (10.0, decimals);
+        if (std::round (v * unit) == 0.0)
+            v = 0.0;        // no "-0.0"
         std::snprintf (text, sizeof (text), sign ? "%+.*f" : "%.*f", decimals, v);
         return text;
     }
@@ -472,28 +475,30 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
 
     std::string h;
     h += "<!doctype html><html lang=\"" + T ("en", "fr") + "\"><head><meta charset=\"utf-8\"><title>" + escape (title) + "</title><style>"
-         "body{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#1d1d1f;background:#f2f2f5;margin:0;padding:28px}"
-         "main{max-width:1180px;margin:0 auto}"
-         "h1{font-size:26px;font-weight:700;letter-spacing:-0.01em;margin:0 0 4px}"
-         "h2{font-size:19px;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid #e5e5ea}"
-         "h3{font-size:14px;text-transform:uppercase;letter-spacing:0.04em;color:#6e6e73;margin:22px 0 6px}"
-         ".card{overflow-x:auto;background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.04);padding:22px 26px;margin:18px 0}"
-         "p.note{color:#6e6e73;font-size:12.5px;line-height:1.45;margin:4px 0 12px}"
+         // The app's look: its dark background and plot colours (app/Widgets.h theme)
+         "body{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#e6e6e6;background:#1e1e1e;margin:0;padding:28px}"
+         "main{max-width:1240px;margin:0 auto}"
+         "h1{font-size:24px;font-weight:700;margin:0 0 4px;color:#fff}"
+         "h2{font-size:19px;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid #333;color:#fff}"
+         "h3{font-size:12.5px;text-transform:uppercase;letter-spacing:0.06em;color:#ff5500;margin:24px 0 8px}"
+         ".card{overflow-x:auto;background:#121212;border:1px solid #2c2c2c;border-radius:12px;padding:20px 24px;margin:16px 0}"
+         "p.note{color:#9a9a9a;font-size:12.5px;line-height:1.5;margin:4px 0 12px}"
          "table{border-collapse:separate;border-spacing:0;font-size:13px;margin:8px 0 14px;width:100%}"
-         "th,td{border-bottom:1px solid #ececf0;padding:6px 10px;text-align:left;vertical-align:top}"
-         "th{background:#f7f7fa;font-weight:600;color:#3a3a3c;font-size:12px}"
+         "th,td{border-bottom:1px solid #262626;padding:7px 10px;text-align:left;vertical-align:top}"
+         "th{background:#1a1a1a;font-weight:600;color:#bdbdbd;font-size:12px}"
          "tr:last-child td{border-bottom:none}"
          "td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}"
-         ".good{color:#1f7a3a;font-weight:600}.fair{color:#a86a00;font-weight:600}.bad{color:#c4271b;font-weight:600}"
-         ".pass{color:#1f7a3a;font-weight:600}.fail{color:#c4271b;font-weight:600}.doubt{color:#a86a00;font-weight:600}"
+         ".good{color:#7fd18b;font-weight:600}.fair{color:#ffa24a;font-weight:600}.bad{color:#ff6b5b;font-weight:600}"
+         ".pass{color:#7fd18b;font-weight:700}.fail{color:#ff6b5b;font-weight:700}.doubt{color:#ffa24a;font-weight:700}"
          "td.pass,td.fail,td.doubt{white-space:nowrap}"
-         "svg{display:block;margin:6px 0 8px;border-radius:8px}"
-         "@media print{body{background:#fff;padding:0}.card{box-shadow:none;border:1px solid #ddd;page-break-inside:avoid}}"
+         "span.why{display:block;white-space:normal;font-weight:400;font-size:12px;color:#a8a8a8;min-width:150px;max-width:220px}"
+         "svg{display:block;margin:6px 0 8px;border-radius:8px;background:#0c0c0c}"
+         "@media print{body{background:#fff;color:#111}.card{background:#fff;border:1px solid #ccc;page-break-inside:avoid}th{background:#eee;color:#333}}"
          "</style></head><body><main>";
     h += "<h1>" + escape (title) + "</h1>";
-    h += "<p class=\"note\">" + T ("Bass robustness, as the ear hears it (loudness model of Moore et al., ISO 532-3): 100 = no change on any playback system; 75 = 1 dB at Medium (under it, orange: within the norms, not perfect); 50 = the tolerance of SMPTE ST 202, or something heard only in the LFE, lost without it (under it, red: refused); 0 = a doubling of loudness past the tolerance. "
+    h += "<p class=\"note\">" + T ("Bass robustness, as the ear hears it (loudness model of Moore et al., ISO 532-3): 100 = no change on any playback system; 75 = 1 dB at Medium (under it, orange: within the norms, not perfect); 50 = the tolerance of SMPTE ST 202, on any playback system or in the downmix without LFE (under it, red: refused); 0 = a doubling of loudness past the tolerance. "
                                    "Decision (ISO 14253-1, JCGM 106): each value is also read with every band moved by its expanded measurement uncertainty (k = 2: 2.7 dB at 20-30 Hz, 1.5 dB above). FAIL: a value under 50 even with the uncertainty in its favour (non-conformity proven); INCONCLUSIVE: values under 50 as measured, none proven; PASS: every value at 50 or more. "
-                                   "Timecode ", "Robustesse du grave, telle que l'oreille l'entend (modèle de sonie de Moore et al., ISO 532-3) : 100 = aucun écart sur aucun système de lecture ; 75 = 1 dB en Medium (dessous, orange : dans les normes, pas parfait) ; 50 = la tolérance de la SMPTE ST 202, ou une chose entendue seulement dans le LFE, perdue sans lui (dessous, rouge : refusé) ; 0 = un doublement de sonie au-delà de la tolérance. "
+                                   "Timecode ", "Robustesse du grave, telle que l'oreille l'entend (modèle de sonie de Moore et al., ISO 532-3) : 100 = aucun écart sur aucun système de lecture ; 75 = 1 dB en Medium (dessous, orange : dans les normes, pas parfait) ; 50 = la tolérance de la SMPTE ST 202, sur un système de lecture ou au repli sans LFE (dessous, rouge : refusé) ; 0 = un doublement de sonie au-delà de la tolérance. "
                                    "Décision (ISO 14253-1, JCGM 106) : chaque valeur est aussi lue avec chaque bande décalée de son incertitude de mesure élargie (k = 2 : 2,7 dB de 20 à 30 Hz, 1,5 dB au-dessus). ÉCHOUÉ : une valeur sous 50 même avec l'incertitude en sa faveur (non-conformité prouvée) ; NON CONCLUANT : des valeurs sous 50 mesurées, aucune prouvée ; RÉUSSI : chaque valeur à 50 ou plus. "
                                    "Timecode ") + Timecode::name (rate) + ".</p>";
 
@@ -518,8 +523,6 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
     // Why a score: its factors, the system behind it, the band, the LFE's share
     const char* bandNames[] = { "20-30 Hz", "30-60 Hz", "60-90 Hz", "90-120 Hz" };
 
-    // A cost as a percentage: one decimal under 1 %, so that a cost is never shown as "0 %"
-    const auto percentCost = [] (double x) { return number (100.0 * x, 100.0 * x < 1.0 ? 1 : 0) + " %"; };
     const auto explain = [&T, &bandNames, &systemName] (const ReelReport::Why& w)
     {
         // Each of the three judges as a score (100 = nothing wrong, 50 = the limit), the lowest first:
@@ -572,7 +575,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         if (i >= d && i >= l)
             return T ("interference", "interférence") + (r.systems.empty() ? std::string() : " (" + escape (systemName (r.systems.front().name)) + ")");
 
-        return d >= l ? T ("bass leans on the LFE", "grave dans le LFE") : T ("subwoofer level", "niveau du sub");
+        return d >= l ? T ("downmix without LFE", "repli sans LFE") : T ("subwoofer level", "niveau du sub");
     };
 
     // The verdict, built as the loudness standards build theirs
@@ -584,13 +587,14 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         if (v.pass)
             return "<td class=\"pass\">" + T ("PASS", "RÉUSSI") + "</td>";
 
-        const std::string doubt = v.doubtSeconds > 0.0 ? duration (v.doubtSeconds) + T (" under 50 within the uncertainty", " sous 50 dans l'incertitude") : std::string();
+        const std::string doubt = v.doubtSeconds >= 0.5 ? duration (v.doubtSeconds) + T (" under 50 within the uncertainty", " sous 50 dans l'incertitude") : std::string();
 
         if (v.inconclusive)
-            return "<td class=\"doubt\">" + T ("INCONCLUSIVE", "NON CONCLUANT") + " (" + doubt + ")</td>";
+            return "<td class=\"doubt\">" + T ("INCONCLUSIVE", "NON CONCLUANT") + "<span class=\"why\">" + doubt + "</span></td>";
 
-        return "<td class=\"fail\">" + T ("FAIL", "ÉCHOUÉ") + " (" + duration (v.refusedSeconds) + T (" out of tolerance, proven", " hors tolérance, prouvé")
-               + (doubt.empty() ? std::string() : ", " + doubt) + ")</td>";
+        // The word, then why on a line of its own: the table stays narrow
+        return "<td class=\"fail\">" + T ("FAIL", "ÉCHOUÉ") + "<span class=\"why\">" + duration (v.refusedSeconds) + T (" out of tolerance, proven", " hors tolérance, prouvé")
+               + (doubt.empty() ? std::string() : ", " + doubt) + "</span></td>";
     };
 
     // The integrated result in detail: the factors, then band by band what the screen and the LFE
@@ -602,39 +606,32 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         if (! t.hasBass)
             return d;
 
-        const auto& cost = percentCost;
         const auto out = [tolerance] (double db) { return std::abs (db) > tolerance + 1e-9; };
         const auto cell = [&] (double db)
         {
-            return std::string ("<td class=\"n") + (out (db) ? " bad" : "") + "\">" + number (db, 1, true) + "</td>";
+            (void) out;     // band by band: for information, the score is the ear's on the whole bass
+            return std::string ("<td class=\"n\">") + number (db, 1, true) + "</td>";
         };
 
-        // The downmix without LFE is judged on detectability: red only where a band heard becomes inaudible
-        const auto downmixCell = [&] (const ChainResult& c, int b)
+        // The downmix without LFE: judged as the other systems, against the tolerance
+        const auto downmixCell = [&] (const ChainResult& c, int b) { return cell (c.bandChangeDb[(size_t) b]); };
+        const auto scoreCell = [] (double cost)
         {
-            const bool lost = c.bandRated[(size_t) b] > 0.0;
-            return std::string ("<td class=\"n") + (lost ? " bad" : "") + "\">" + number (c.bandChangeDb[(size_t) b], 1, true)
-                   + (lost ? T (" (inaudible)", " (inaudible)") : std::string()) + "</td>";
+            const double v = 100.0 * (1.0 - std::clamp (cost, 0.0, 1.0));
+            return std::string ("<td class=\"n ") + (v < 49.5 ? "bad" : v < 74.5 ? "fair" : "good") + "\">" + number (v, 0) + "</td>";
         };
 
+        const std::string heard = T ("bass heard ", "grave entendu ");
         d += "<table><tr><th>" + T ("Integrated score", "Score intégré") + "</th><th class=\"n\">" + number (t.robustness, 0)
-             + "</th><th>" + T ("= 100 x (1 - interference) x (1 - LFE dependence) x (1 - level dependence)",
-                                "= 100 x (1 - interférence) x (1 - dépendance au LFE) x (1 - dépendance au niveau)") + "</th></tr>";
-        d += "<tr><td>" + T ("Interference on the worst system", "Interférence sur le pire système") + "</td><td class=\"n\">" + cost (t.interaction) + "</td><td>"
-             + (t.worstChain >= 0 && t.interaction > 0.0 ? escape (systemName (t.chains[(size_t) t.worstChain].name)) : std::string ("-")) + "</td></tr>";
-        {
-            ReelReport::Why w;
-            w.dependence = t.dependence;
-            w.lfeShare = t.lfeShare;
-            w.lost = lostBands (t);
-            d += "<tr><td>" + T ("Dependence on the LFE (detectability without it)", "Dépendance au LFE (détectabilité sans lui)") + "</td><td class=\"n\">"
-                 + cost (t.dependence) + "</td><td>" + (t.dependence > 0.0 ? escape (explain (w))
-                                                                           : T ("every band heard stays heard without the LFE", "chaque bande entendue le reste sans le LFE"))
-                 + "</td></tr>";
-        }
-        d += "<tr><td>" + T ("Dependence on the subwoofer level (1 to 3 dB off)", "Dépendance au niveau du sub (1 à 3 dB d'écart)") + "</td><td class=\"n\">"
-             + cost (t.levelDependence) + "</td><td>" + T ("mean change ", "écart moyen ") + number (t.levelMeanDb, 1) + T (" dB, largest ", " dB, plus grand ")
-             + number (t.levelDeviationDb, 1, true) + " dB</td></tr></table>";
+             + "</th><th>" + T ("= the lowest of the three judges", "= le plus bas des trois juges") + "</th></tr>";
+        d += "<tr><td>" + T ("Playback systems (ST 202)", "Systèmes de lecture (ST 202)") + "</td>" + scoreCell (t.interaction) + "<td>"
+             + (t.worstChain >= 0 ? T ("worst: ", "pire : ") + escape (systemName (t.chains[(size_t) t.worstChain].name)) + ", " + heard
+                                      + number (t.chains[(size_t) t.worstChain].heardChangeDb, 1, true) + " dB" : std::string ("-")) + "</td></tr>";
+        d += "<tr><td>" + T ("Downmix without LFE (ST 202)", "Repli sans LFE (ST 202)") + "</td>" + scoreCell (t.dependence) + "<td>"
+             + heard + number (t.downmixChangeDb, 1, true) + " dB</td></tr>";
+        d += "<tr><td>" + T ("Subwoofer 1 to 3 dB off its level", "Sub décalé de 1 à 3 dB") + "</td>" + scoreCell (t.levelDependence) + "<td>"
+             + T ("the bass moves ", "le grave bouge de ") + number (t.levelScoredDb, 1, true) + T (" dB more than expected (worst case)", " dB de plus que prévu (pire cas)")
+             + "</td></tr></table>";
 
         // Band by band
         d += "<table><tr><th>" + T ("Band", "Bande") + "</th><th>" + T ("Bass (dB SPL)", "Grave (dB SPL)") + "</th><th>" + T ("Heard by", "Entendu par")
@@ -673,7 +670,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         for (const char* n : bandNames)
             d += "<th>" + std::string (n) + "</th>";
 
-        d += "<th>" + T ("Cost", "Coût") + "</th></tr>";
+        d += "<th>" + T ("Bass heard", "Grave entendu") + "</th><th>" + T ("Score", "Score") + "</th></tr>";
 
         for (const auto& c : t.chains)
         {
@@ -685,17 +682,14 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
             for (int b = 0; b < ChainResult::numBands; ++b)
                 d += c.kind == ChainResult::Kind::stereo ? downmixCell (c, b) : cell (c.bandChangeDb[(size_t) b]);
 
-            d += "<td class=\"n\">" + cost (c.penalty) + "</td></tr>";
+            d += "<td class=\"n\">" + number (c.heardChangeDb, 1, true) + " dB</td>" + scoreCell (c.penalty) + "</tr>";
         }
 
-        d += "</table><p class=\"note\">" + T ("Changes against the mix as approved, in dB; in red, beyond the tolerance of ",
-                                               "Écarts face au mix validé, en dB ; en rouge, au-delà de la tolérance de ")
-             + number (tolerance, 1) + " dB; " + T ("for the downmix without LFE, where a band heard becomes inaudible (Free TV OP-60, detectability). ",
-                                                                       "pour le repli sans LFE, là où une bande entendue devient inaudible (Free TV OP-60, détectabilité). ")
-             + T ("A band costs nothing within the tolerance, then in proportion to what goes beyond it, "
-                                                    "counted in doublings of loudness at its level, weighted by its share of the bass heard.",
-                                                    "Une bande ne coûte rien dans la tolérance, puis en proportion de ce qui la dépasse, compté en "
-                                                    "doublements de sonie à son niveau, pondéré par sa part du grave entendu.") + "</p>";
+        d += "</table><p class=\"note\">" + T ("Changes per band against the mix as approved, in dB, tolerance ",
+                                               "Écarts par bande face au mix validé, en dB, tolérance ")
+             + number (tolerance, 1) + " dB" + T (" (for information: the score is the ear's, on the whole bass). ", " (pour information : le score est celui de l'oreille, sur tout le grave). ")
+             + T ("Bass heard: the change the ear hears (loudness model of Moore et al.), in dB of the tolerance scale; score: 100 none, 50 the tolerance, 0 a doubling of loudness beyond.",
+                  "Grave entendu : l'écart que l'oreille entend (modèle de sonie de Moore et al.), en dB de l'échelle de tolérance ; score : 100 aucun, 50 la tolérance, 0 un doublement de sonie au-delà.") + "</p>";
         return d;
     };
 
@@ -713,15 +707,12 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
              + duration (programme.gatedSeconds) + T (" of bass heard, lowest short-term score ", " de grave entendu, score court terme le plus bas ")
              + number (programme.score, 0) + T ("; integrated score (information) ", " ; score intégré (information) ") + number (programme.integratedScore, 0)
              + "</td></tr></table>";
-        h += "<p class=\"note\">" + T ("Verdict: every short-term value (3 s, EBU Tech 3341) whose bass the median listener hears (ISO 226) must stay within "
-                                        "the tolerance (SMPTE ST 202) on every playback system of a conforming 3.1 cinema. No percentile, no averaging, no "
-                                        "ceiling: no standard says how long a bass may leave its tolerance. The integrated score (the whole reel averaged, "
-                                        "then the systems) is given for information.",
-                                        "Verdict : chaque valeur court terme (3 s, EBU Tech 3341) dont l'auditeur médian entend le grave (ISO 226) doit rester "
-                                        "dans la tolérance (SMPTE ST 202) sur chaque système de lecture d'un cinéma 3.1 conforme. Ni percentile, ni moyenne, "
-                                        "ni plafond : aucune norme ne dit combien de temps un grave peut sortir de sa tolérance. Le score intégré (toute la "
-                                        "bobine moyennée, puis les systèmes) est donné pour information.")
-             + "</p></section>";
+        h += "<p class=\"note\">" + T ("Verdict: every value (every 0.1 s, as the ear follows the bass: a note, then a phrase) whose bass the median listener hears must stay within "
+                                        "the tolerance (SMPTE ST 202) on every playback system of a conforming 3.1 cinema and in the downmix without LFE. No percentile, no averaging, no "
+                                        "ceiling: no standard says how long a bass may leave its tolerance. The integrated score (the whole reel averaged) is given for information.",
+                                        "Verdict : chaque valeur (toutes les 0,1 s, l'oreille suivant le grave : une note, puis une phrase) dont l'auditeur médian entend le grave doit rester "
+                                        "dans la tolérance (SMPTE ST 202) sur chaque système de lecture d'un cinéma 3.1 conforme et au repli sans LFE. Ni percentile, ni moyenne, "
+                                        "ni plafond : aucune norme ne dit combien de temps un grave peut sortir de sa tolérance. Le score intégré (toute la bobine moyennée) est donné pour information.") + "</p></section>";
 
         if (reels.size() > 1)
             h += "<section class=\"card\"><h2>" + T ("Programme, integrated (information)", "Programme, intégré (information)") + "</h2>"
@@ -761,40 +752,56 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
     for (const auto& r : reels)
     {
         h += "<section class=\"card\"><h2>" + escape (r.name) + "</h2><p class=\"note\">" + tc (r.startSeconds) + " - " + tc (r.startSeconds + r.durationSeconds) + " ("
-             + duration (r.durationSeconds) + "), " + number (r.sampleRate / 1000.0, 1) + " kHz. " + escape (r.timecodeSource) + ". " + escape (r.channels) + ".</p>";
+             + duration (r.durationSeconds) + "), " + number (r.sampleRate / 1000.0, 1) + " kHz. " + (r.timecodeSource.empty() ? std::string() : escape (r.timecodeSource) + ". ")
+             + (r.channels.empty() ? std::string() : escape (r.channels) + ".") + "</p>";
 
-        // The score over time, one point a second: under 50 in red
+        // The score over time, one point a second: green from 75, orange from 50, red under it; the
+        // zones of the scale shaded, the timecode under it
         if (! r.timeline.empty())
         {
-            const double width = 1000.0, height = 70.0, n = (double) r.timeline.size();
-            std::string path, low;
-            bool penDown = false;
+            const double width = 1000.0, left = 34.0, top = 8.0, plot = 170.0, bottom = top + plot, height = bottom + 24.0;
+            const double n = (double) r.timeline.size(), span = width - left - 40.0;
+            const auto xOf = [&] (double i) { return left + span * i / std::max (1.0, n - 1.0); };
+            const auto yOf = [&] (double v) { return top + plot * (1.0 - v / 100.0); };
+            const auto colourOf = [] (double v) { return v < 49.5 ? "#ff6b5b" : v < 74.5 ? "#ffa24a" : "#7fd18b"; };
+            std::string g;
 
-            for (size_t i = 0; i < r.timeline.size(); ++i)
+            // Zones and lines of the scale
+            g += "<rect x=\"" + number (left, 0) + "\" y=\"" + number (yOf (50.0), 1) + "\" width=\"" + number (span, 0) + "\" height=\""
+                 + number (yOf (0.0) - yOf (50.0), 1) + "\" fill=\"#ff6b5b\" opacity=\"0.07\"/>";
+            g += "<rect x=\"" + number (left, 0) + "\" y=\"" + number (yOf (75.0), 1) + "\" width=\"" + number (span, 0) + "\" height=\""
+                 + number (yOf (50.0) - yOf (75.0), 1) + "\" fill=\"#ffa24a\" opacity=\"0.06\"/>";
+
+            for (double v : { 0.0, 50.0, 75.0, 100.0 })
+                g += "<line x1=\"" + number (left, 0) + "\" x2=\"" + number (left + span, 0) + "\" y1=\"" + number (yOf (v), 1) + "\" y2=\"" + number (yOf (v), 1)
+                     + "\" stroke=\"" + (v == 50.0 ? "#ff6b5b" : v == 75.0 ? "#ffa24a" : "#333") + "\" stroke-width=\"1\""
+                     + (v == 50.0 || v == 75.0 ? " stroke-dasharray=\"5 4\"" : "") + "/><text x=\"" + number (left - 6.0, 0) + "\" y=\""
+                     + number (yOf (v) + 4.0, 1) + "\" fill=\"#9a9a9a\" font-size=\"11\" text-anchor=\"end\">" + number (v, 0) + "</text>";
+
+            // Timecode along the bottom, about eight marks
             {
-                const double x = width * (double) i / std::max (1.0, n - 1.0);
-
-                if (r.timeline[i] < 0.0f)
-                {
-                    penDown = false;
-                    continue;
-                }
-
-                const double y = height - height * r.timeline[i] / 100.0;
-                path += (penDown ? "L" : "M") + number (x, 1) + " " + number (y, 1);
-                penDown = true;
-
-                if (r.timeline[i] < 50.0f)
-                    low += "<rect x=\"" + number (x, 1) + "\" y=\"0\" width=\"" + number (std::max (1.0, width / n), 1) + "\" height=\"" + number (height, 0)
-                         + "\" fill=\"#c4271b\" opacity=\"0.12\"/>";
+                double step = 10.0;
+                for (double s : { 10.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1200.0 })
+                    if (n / s <= 9.0) { step = s; break; }
+                for (double sec = 0.0; sec < n; sec += step)
+                    g += "<line x1=\"" + number (xOf (sec), 1) + "\" x2=\"" + number (xOf (sec), 1) + "\" y1=\"" + number (top, 0) + "\" y2=\"" + number (bottom, 0)
+                         + "\" stroke=\"#222\"/><text x=\"" + number (xOf (sec), 1) + "\" y=\"" + number (bottom + 16.0, 0)
+                         + "\" fill=\"#9a9a9a\" font-size=\"11\" text-anchor=\"middle\">" + tc (r.startSeconds + sec) + "</text>";
             }
 
-            h += "<svg viewBox=\"0 0 " + number (width, 0) + " " + number (height, 0) + "\" width=\"100%\" height=\"70\" preserveAspectRatio=\"none\">"
-                 "<rect width=\"100%\" height=\"100%\" fill=\"#f7f7f9\"/>" + low
-                 + "<line x1=\"0\" x2=\"" + number (width, 0) + "\" y1=\"" + number (height / 2.0, 1) + "\" y2=\"" + number (height / 2.0, 1)
-                 + "\" stroke=\"#bbb\" stroke-dasharray=\"4 4\"/><path d=\"" + path + "\" fill=\"none\" stroke=\"#3a6fd8\" stroke-width=\"1.5\"/></svg>";
-            h += "<p class=\"note\">" + T ("Bass robustness over the reel, the lowest value of each second (dashed: 50; red: under 50; gaps: no bass).",
-                                           "Robustesse du grave le long de la bobine, la plus basse de chaque seconde (tirets : 50 ; rouge : sous 50 ; trous : pas de grave).") + "</p>";
+            // The curve, each second coloured by its score; gaps where there is no bass
+            for (size_t i = 0; i + 1 < r.timeline.size(); ++i)
+            {
+                const double a = r.timeline[i], b = r.timeline[i + 1];
+                if (a < 0.0 || b < 0.0)
+                    continue;
+                g += "<line x1=\"" + number (xOf ((double) i), 1) + "\" y1=\"" + number (yOf (a), 1) + "\" x2=\"" + number (xOf ((double) i + 1.0), 1)
+                     + "\" y2=\"" + number (yOf (b), 1) + "\" stroke=\"" + colourOf (std::min (a, b)) + "\" stroke-width=\"2\" stroke-linecap=\"round\"/>";
+            }
+
+            h += "<svg viewBox=\"0 0 " + number (width, 0) + " " + number (height, 0) + "\" width=\"100%\">" + g + "</svg>";
+            h += "<p class=\"note\">" + T ("Bass robustness over the reel, the lowest value of each second: green from 75, orange from 50 (within the norms, not perfect), red under 50 (refused); gaps: no bass.",
+                                           "Robustesse du grave le long de la bobine, la plus basse de chaque seconde : vert dès 75, orange dès 50 (dans les normes, pas parfait), rouge sous 50 (refusé) ; trous : pas de grave.") + "</p>";
         }
 
         // The integrated result, in detail
@@ -830,14 +837,17 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         // Why the score is low: the three factors over the reel, then the systems that were the worst case
         if (r.bassSeconds > 0.0)
         {
-            h += "<table><tr><th>" + T ("What lowers the score (mean over the bass time)", "Ce qui fait baisser le score (moyenne sur le temps de grave)")
-                 + "</th><th>" + T ("Mean cost", "Coût moyen") + "</th></tr>";
-            h += "<tr><td>" + T ("LFE and screen interfere on a conforming playback system", "LFE et écran interfèrent sur un système de lecture conforme")
-                 + "</td><td class=\"n\">" + number (100.0 * r.meanInteraction, 0) + " %</td></tr>";
-            h += "<tr><td>" + T ("Bass leans on the LFE (lost without it)", "Le grave repose sur le LFE (perdu sans lui)") + "</td><td class=\"n\">"
-                 + number (100.0 * r.meanDependence, 0) + " %</td></tr>";
-            h += "<tr><td>" + T ("A subwoofer 1 to 3 dB off its level moves the bass", "Un sub décalé de 1 à 3 dB déplace le grave") + "</td><td class=\"n\">"
-                 + number (100.0 * r.meanLevelDependence, 0) + " %</td></tr></table>";
+            const auto meanScore = [] (double cost)
+            {
+                const double v = 100.0 * (1.0 - std::clamp (cost, 0.0, 1.0));
+                return std::string ("<td class=\"n ") + (v < 49.5 ? "bad" : v < 74.5 ? "fair" : "good") + "\">" + number (v, 0) + "</td>";
+            };
+            h += "<table><tr><th>" + T ("The three judges (mean score over the bass time)", "Les trois juges (score moyen sur le temps de grave)")
+                 + "</th><th>" + T ("Score", "Score") + "</th></tr>";
+            h += "<tr><td>" + T ("Playback systems: the LFE with the screen on a conforming cinema or bass management", "Systèmes de lecture : le LFE avec l'écran en cinéma conforme ou bass management")
+                 + "</td>" + meanScore (r.meanInteraction) + "</tr>";
+            h += "<tr><td>" + T ("Downmix without LFE: the bass heard against the mix", "Repli sans LFE : le grave entendu face au mix") + "</td>" + meanScore (r.meanDependence) + "</tr>";
+            h += "<tr><td>" + T ("Subwoofer 1 to 3 dB off its level", "Sub décalé de 1 à 3 dB") + "</td>" + meanScore (r.meanLevelDependence) + "</tr></table>";
 
             if (! r.systems.empty())
             {

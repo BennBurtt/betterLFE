@@ -49,6 +49,10 @@ struct LogObservation
     std::array<double, 3> alert {};             // 0..1 per screen channel, this step only (AlertTracker::alertNow)
     std::array<double, 3> alertHz {}, alertSign { { 1.0, 1.0, 1.0 } };
     double robustness = 100.0;                  // with nothing to judge, 100
+    // What sets the score: the lowest of the three judges, and the change it reads (dB, as the ear hears it)
+    int cause = -1;                             // 0 playback systems, 1 downmix without LFE, 2 subwoofer 1 to 3 dB off
+    double causeDb = 0.0;
+    std::string causeSystem;                    // the worst playback system
     double lfeBalanceDb = -60.0;                // LFE against the screen, dB
     double antiphaseDb = 0.0;                   // worst band, screen summed against nothing cancelled
     double antiphaseHz = 0.0;
