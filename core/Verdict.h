@@ -22,7 +22,7 @@
 //     (simple acceptance, JCGM 106 8.2). Inconclusive: values under 50 as
 //     measured, none proven (the zone of uncertainty of ISO 14253-1).
 //     Conformity proven on the other side (every lower value at 50 or more) is
-//     not required: at 20-30 Hz U is 1.7 dB against a 2 dB tolerance, and even
+//     not required: at 20-30 Hz U is 2.7 dB against a 2 dB tolerance, and even
 //     a clean mix could not prove it.
 //
 // The integrated measurement (IntegratedBass) and the short-term statistics

@@ -48,13 +48,21 @@ namespace MooreLoudness
     double transferDb (double hz, bool diffuse);
 
     /** Excitation pattern (dB) of components given at the cochlea. */
-    Pattern excitation (const std::vector<Component>& atCochlea);
+    Pattern excitation (const std::vector<Component>& atCochlea, double highestHz = 1e9);
 
     /** Specific loudness (sone per Cam) of an excitation pattern, one ear. */
     Pattern specificLoudness (const Pattern& excitationDb);
 
     /** Instantaneous specific loudness of components in the sound field, one ear. */
     Pattern instantaneous (const std::vector<Component>& soundField, bool diffuse);
+
+    /** The excitation pattern (dB) of components in the sound field (outer and middle ear applied),
+        through the filters centred up to `highestHz` (the others left at -100 dB). */
+    Pattern excitationOf (const std::vector<Component>& soundField, bool diffuse, double highestHz = 1e9);
+
+    /** For the bass analysed (20-120 Hz): filters centred above 1 kHz get nothing that counts from it
+        (more than 80 dB down on their lower skirts). */
+    constexpr double bassHighestFilterHz = 1000.0;
 
     /** Partial loudness (sone, diotic) of a target heard in a background: Moore, Glasberg & Baer
         1997 (eqs. 3.73 to 3.80 of D. Ward, PhD thesis, Birmingham City University 2017, which

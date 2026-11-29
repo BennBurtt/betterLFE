@@ -10,6 +10,7 @@
 #include "Verdict.h"
 #include "Conformance.h"
 #include "../core/ChannelMetadata.h"
+#include "../core/MooreLoudness.h"
 #include "../core/AlertTracker.h"
 #include "../core/AnalysisRunner.h"
 #include "../core/Inertia.h"
@@ -1326,8 +1327,8 @@ static void testPlaybackChains()
             check (t.dependence > 0.8 && t.robustness < 20.0, "a boom only in the LFE, highs only on the screen: lost in the downmix, the score falls", t.robustness);
         }
 
-        // An unrelated LFE 6 dB above the screen: the downmix loses level, but the screen's bass stays
-        // detectable: no dependence
+        // An unrelated LFE 6 dB above the screen: a sound of its own, heard over the screen, that only
+        // the LFE carries (the LFE is support or effect, nothing of its own: lost in the downmix)
         {
             LfeEngine e (sampleRate, 1.0, 0.0);
             Scene s;
@@ -1335,8 +1336,8 @@ static void testPlaybackChains()
             s.lfe = scaled (noise (8.0, 42), std::pow (10.0, (6.0 - 10.0) / 20.0));
             run (e, s);
             const auto t = sim.compute (e.result());
-            check (t.dependence < 1e-9 && t.downmixChangeDb < -5.0, "an LFE above an audible screen: the downmix loses level, nothing becomes undetectable",
-                   t.downmixChangeDb);
+            check (t.dependence > 0.8 && t.downmixChangeDb < -5.0,
+                   "an unrelated LFE 6 dB above the screen: content heard only in the LFE, lost in the downmix", t.dependence);
         }
 
         // Audibility point by point: two tones in the same rating band (30-60 Hz), at the same
@@ -2390,7 +2391,7 @@ static void testTimeDomainReference()
     sim.setEarStep (2.0 * blockSize / sampleRate);     // read as the app reads: following the ear
     const double lfeGainDb = 10.0, lfeGain = std::pow (10.0, lfeGainDb / 20.0);
     Translation t;
-    std::vector<std::array<double, 4>> sums, squares;
+    std::vector<std::array<double, 4>> sums, squares, powers;
     int readings = 0;
 
     run (e, s, {}, [&] (double at)
@@ -2401,12 +2402,14 @@ static void testTimeDomainReference()
         t = sim.compute (e.result(), PlaybackSimulator::Level::strong, lfeGainDb);
         sums.resize (t.chains.size());
         squares.resize (t.chains.size());
+        powers.resize (t.chains.size());
 
         for (size_t k = 0; k < t.chains.size(); ++k)
             for (size_t b = 0; b < 4; ++b)
             {
                 sums[k][b] += t.chains[k].bandChangeDb[b];
                 squares[k][b] += t.chains[k].bandChangeDb[b] * t.chains[k].bandChangeDb[b];
+                powers[k][b] += std::pow (10.0, t.chains[k].bandChangeDb[b] / 10.0);
             }
 
         ++readings;
@@ -2509,9 +2512,11 @@ static void testTimeDomainReference()
                  "at most (1 sigma). 20-30 Hz: %.2f dB, %.2f dB\n", compared, readings, worst, worstName.c_str(), scatter, worstLow, scatterLow);
     check (compared == 4 * 16 && std::abs (worst) < 0.25,
            "30-120 Hz: every cinema and bass-managed system matches its time-domain reference within 0.25 dB, per band (no bias)", worst);
-    check (worstLow < 0.35, "20-30 Hz: within 0.35 dB, deep cancellations included (-8 dB read -7.8)", worstLow);
-    check (scatter < 0.7 && scatterLow < 1.0, "one reading scatters less than 0.7 dB per band (1 sigma), 1.0 dB at 20-30 Hz, with the 1.5 s averaging",
-           std::max (scatter, scatterLow));
+    // What plays read on the window being played, the relation over 1.5 s: deep cancellations at
+    // 20-30 Hz read about 0.5 dB short (-8.07 dB read about -7.5)
+    check (worstLow < 0.6, "20-30 Hz: within 0.6 dB, deep cancellations included", worstLow);
+    check (scatter <= PlaybackSimulator::measurementUncertaintyDb[1] && scatterLow <= PlaybackSimulator::measurementUncertaintyDb[0],
+           "one reading scatters no more than the measurement uncertainty the decision rule uses (1 sigma per band)", std::max (scatter, scatterLow));
 
     // The asymmetric case decides the cross-spectrum convention: the LFE is 2.5 ms late, so the
     // system whose subwoofer is 2.5 ms early puts it back in time and gains the most bass
@@ -2766,7 +2771,7 @@ static void testVerdict()
     const auto proven = Verdict::evaluate (doubt, 0.1);
     check (! proven.pass && ! proven.inconclusive && std::abs (proven.refusedSeconds - 0.1) < 1e-9, "under 50 even with the uncertainty: fail",
            proven.refusedSeconds);
-    check (PlaybackSimulator::expandedUncertaintyDb (0, false) == 1.7 && std::abs (PlaybackSimulator::expandedUncertaintyDb (1, true) - 2.0 * std::hypot (0.54, 0.12)) < 1e-12,
+    check (std::abs (PlaybackSimulator::expandedUncertaintyDb (0, false) - 2.7) < 1e-12 && std::abs (PlaybackSimulator::expandedUncertaintyDb (1, true) - 2.0 * std::hypot (0.85, 0.12)) < 1e-12,
            "expanded uncertainty: k = 2 on the measured scatter", PlaybackSimulator::expandedUncertaintyDb (0, false));
 }
 
@@ -3209,6 +3214,53 @@ static void testChannelMetadata()
     check (allNames, "channel names and BS.2051 labels read as L, C, R, LFE or another speaker", 0.0);
 }
 
+// ---------------------------------------------------------------------------
+// The ear: the loudness model of Moore et al. 2016 / 2018 (core/MooreLoudness)
+static void testMooreLoudness()
+{
+    std::printf ("the ear (Moore et al. 2016 / 2018, partial loudness Moore et al. 1997)\n");
+    using namespace MooreLoudness;
+    const auto tone = [] (double hz, double db) { return dioticLoudness (instantaneous ({ { hz, db } }, false)); };
+
+    // The constant of the model: a 1 kHz frontal tone at 40 dB SPL is 1 sone (Moore et al. 2016)
+    check (std::abs (tone (1000.0, 40.0) - 1.0) < 0.01, "1 kHz at 40 dB SPL, frontal, both ears: 1 sone", tone (1000.0, 40.0));
+
+    // Absolute threshold: tones at the ISO 226:2023 threshold read close to the loudness at threshold
+    // (Moore 2014: 0.003 sone, about 2 phon); equal loudness at 40 phon measured, as the model gives it
+    double worstThreshold = 0.0, low40 = 1e9, high40 = -1e9;
+    for (double hz : { 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0 })
+    {
+        worstThreshold = std::max (worstThreshold, std::abs (phonOf (tone (hz, PlaybackSimulator::hearingThresholdDb (hz))) - 2.0));
+        const double p40 = phonOf (tone (hz, PlaybackSimulator::iso226Spl (hz, 40.0)));
+        low40 = std::min (low40, p40);
+        high40 = std::max (high40, p40);
+    }
+    std::printf ("  ISO 226:2023 threshold, 31.5-125 Hz: within %.1f phon of 2 phon; the 40-phon contour reads %.1f to %.1f phon\n",
+                 worstThreshold, low40, high40);
+    check (worstThreshold < 2.5, "tones at the ISO 226 threshold read the loudness at threshold (2 phon) within 2.5 phon", worstThreshold);
+    check (low40 > 42.0 && high40 < 47.0, "the 40-phon contour reads 42 to 47 phon in the bass (the model's own deviation, documented)", high40);
+
+    // Partial loudness: with no background it is the loudness; under a much stronger background, far less
+    const std::vector<Component> alone { { 50.0, 70.0 } }, quietUnderLoud { { 50.0, 60.0 }, { 55.0, 80.0 } }, loudOnly { { 55.0, 80.0 } };
+    const double inQuiet = partialLoudness (alone, {}, false), full = dioticLoudness (instantaneous (alone, false));
+    check (std::abs (inQuiet - full) < 1e-6 * (full + 1.0), "partial loudness with no background is the loudness", inQuiet);
+    const double masked = partialLoudness (quietUnderLoud, loudOnly, false);
+    std::printf ("  50 Hz at 60 dB: alone %.3f sone; under 55 Hz at 80 dB, partial loudness %.4f sone\n",
+                 dioticLoudness (instantaneous ({ { 50.0, 60.0 } }, false)), masked);
+    check (masked < 0.2 * dioticLoudness (instantaneous ({ { 50.0, 60.0 } }, false)), "a tone 20 dB under a neighbour in the same filter is mostly masked", masked);
+
+    // Time: the long-term loudness rises in about 0.1 s and falls in about 0.75 s
+    Ear ear;
+    const auto on = instantaneous ({ { 1000.0, 60.0 } }, false);
+    Pattern off {};
+    for (int i = 0; i < 100; ++i) ear.step (on, 0.01);
+    const double steady = ear.longTerm;
+    for (int i = 0; i < 30; ++i) ear.step (off, 0.01);
+    const double after300 = ear.longTerm;
+    std::printf ("  long-term loudness: %.2f sone steady, %.2f sone 0.3 s after the sound stops\n", steady, after300);
+    check (after300 > 0.55 * steady && after300 < 0.8 * steady, "a 300 ms hole lowers the long-term loudness by a third at most (release 751 ms)", after300 / steady);
+}
+
 int main()
 {
     testFilterDesign();
@@ -3238,6 +3290,7 @@ int main()
     testStageAlignment();
     testChannelMetadata();
     testNoLfe();
+    testMooreLoudness();
 
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

@@ -461,6 +461,10 @@ Avec le LFE à +10 dB, comme mesuré dans les fichiers de test : 93, 21 et 3
 
 ### 3.5 Note d'un système
 
+**Par défaut, c'est l'oreille de Moore qui note (3.5 ter).** Ce qui suit, la
+note bande par bande en dB, reste le modèle « bandes » : il sert à l'affichage
+(écarts par bande, rapport) et au calcul si l'oreille est désactivée.
+
 Pour chaque système et chaque bande (20–30, 30–60, 60–90, 90–120 Hz) :
 
 1. `écart = niveau du système − niveau de la référence`, en dB, borné à ±24 dB.
@@ -538,6 +542,62 @@ et la dépendance au niveau du sub. Coût dans Playback Sim : un calcul de sonie
 par système, soit une vingtaine par analyse.
 Limite : ISO 532-1 garde les corrections d'isosonie d'ISO 226:1987 (la norme
 le dit, pour la continuité), pas celles de 2023.
+
+### 3.5 ter L'oreille : le modèle de Moore (ISO 532-3), par défaut
+
+SubGUARD écoute le mix comme une oreille, dans des salles virtuelles parfaites :
+ce qu'un auditeur entendrait différemment de ce que le mix veut dire. Ce qui ne
+s'entend pas (noyé, trop bref, sous le seuil) ne compte pas ; ce qui s'entend
+compte, même bref. L'oreille est le modèle de sonie des sons variables de Moore,
+Glasberg, Varathanathan et Schlittenlacher [56], celui de l'ISO 532-3:2023
+(`core/MooreLoudness`).
+
+| Étape | Ce que fait l'oreille | Source |
+|---|---|---|
+| Oreille externe et moyenne | gain du champ sonore à la cochlée (champ diffus ; −34 dB à 20 Hz, −18 dB à 50 Hz, −12 dB à 100 Hz) | filtres du code des auteurs [58] |
+| Filtres auditifs | un tous les 0,25 Cam à partir de 1,75 Cam (48 Hz) : **aucun filtre centré sous 48 Hz** ; pentes arrondies, la pente basse s'élargit avec le niveau | [56], constantes [58] |
+| Excitation → sonie spécifique | compressive, avec le seuil d'excitation de chaque filtre ; un son de 1 kHz à 40 dB SPL vaut 1 sone | [56], constantes [58] |
+| Deux oreilles | inhibition binaurale : un son diotique est 1,5 fois plus fort que d'une seule oreille | [56] |
+| Une note | sonie court terme, par filtre : montée 22 ms, descente 30 ms | [57] via [58] |
+| Une phrase | sonie long terme : **montée 99 ms, descente 751 ms** (la version de 2016 avait 2 s) | [57] via [58] |
+| Seuil d'audition (absolu et masqué) | une sonie de 0,003 sone, environ 2 phones | Moore 2014 [59] |
+| Masquage d'un son par un autre | sonie partielle : seuil masqué `E_ThM = k E_mask + E_ThQ`, sonie spécifique du mix partagée entre cible et fond (quatre cas) | Moore, Glasberg et Baer 1997, reproduit par Ward [60], éq. 3.73 à 3.80 ; le cas principal concorde avec Shin et al. 2007 |
+
+**Systèmes cinéma et bass management.** À chaque lecture, la sonie long terme
+du grave entendue sur le système est comparée à celle du mix de référence. La
+tolérance ST 202 est traduite par le modèle lui-même : la sonie de la référence
+déplacée de ±2 dB (Medium) donne la tolérance en doublements de sonie, vers le
+haut et vers le bas. Score : 100 sans écart, 50 à la tolérance, 0 un doublement
+de sonie au-delà (même échelle que 3.6). Une note qui sort plus fort s'entend
+tout de suite (montée 99 ms) ; un creux bref ne baisse presque pas la sonie
+perçue (descente 751 ms) : il se noie.
+
+**Repli stéréo sans LFE.** Le LFE est du soutien ou du sensoriel : rien de ce
+qu'on entend ne doit n'exister que dans le LFE (Free TV OP-60 [51], Dolby
+[52]). Ce que seul le LFE porte est sa part que L, C et R n'expliquent pas
+(cohérence multiple du LFE avec les trois voies d'écran) ; sa sonie partielle
+dans le mix, contre tout le reste, dit si on l'entend pour lui-même. Entendue
+par l'auditeur médian (0,003 sone, seuil de Moore), elle est perdue au repli :
+score `100 × (1 − part des auditeurs qui l'entendent)`, 50 à l'auditeur médian,
+0 quand tous l'entendent. Ce que l'écran masque (un LFE qui double l'écran, ce
+qui déborde à côté d'une note) n'est pas perdu : le repli le joue moins fort.
+
+| Hypothèse (accord de l'utilisateur) | Pourquoi |
+|---|---|
+| Ce qui est corrélé à l'écran est le même son | le modèle ne dit pas si deux contributions sont un même son (ségrégation perceptive non modélisée, Moore 2014 [59]) ; un signal corrélé est physiquement le même signal |
+| Part des auditeurs : dispersion des seuils (5 dB) appliquée en phones | le modèle donne le seuil médian, pas la dispersion |
+| Lectures : la fenêtre d'analyse (1 s de Hann, environ 0,4 s équivalente) | plus lente que l'oreille (64 ms sous 80 Hz pour Moore) : un événement plus court que la fenêtre est lu dilué |
+
+**Mesuré.** Contre ISO 226:2023, des sons purs au seuil se lisent à 2 phones
+± 2 (31,5 à 125 Hz) ; le contour de 40 phones se lit de 43,8 à 45,8 phones dans
+le grave : le modèle, tel que codé par ses auteurs, entend le grave moyen 4 à 6
+phones plus fort que l'ISO 226. Comme les systèmes sont jugés par rapport à la
+référence, ce biais commun pèse peu ; il est donné tel quel.
+
+**Ce qui n'a pas été lu.** Le texte de l'ISO 532-3 (seul l'aperçu), l'article de
+1997 et celui de 2018. Les constantes viennent du code MATLAB des auteurs, par
+sa traduction Python vérifiée contre lui [58] ; les équations de sonie partielle
+de la thèse de Ward [60], qui les reproduit et en approche k par un polynôme.
 
 ### 3.6 Score
 
@@ -941,7 +1001,9 @@ résultat au bit près avec des blocs de 1, 517 ou 4 096 échantillons, et aucun
 analyse perdue si l'affichage cesse de lire pendant 2 s.
 
 **Mesure et affichage.** La mesure garde ses moyennes propres (Welch) : 150 ms
-pour le spectre, 1,5 s pour les systèmes de lecture et le score, « Integration »
+pour le spectre ; pour les systèmes de lecture et le score, ce qui joue sur la
+fenêtre en cours (0,1 s) et la relation de phase écran / LFE sur 1,5 s, puis
+l'oreille de Moore dans le temps (3.5 ter) ; « Integration »
 pour la corrélation. Tout le reste est de l'affichage et s'applique en aval,
 sans toucher aux valeurs mesurées : le curseur « Inertia » (lissage du spectre
 affiché, 10 à 600 ms), le filtre décrit ci-dessous, « Score speed », la
@@ -1124,11 +1186,11 @@ sourcés :
 | Élément | Valeur | Statut |
 |---|---|---|
 | Tolérance | 2 dB au niveau Medium, la référence (SMPTE ST 202, bandes d'octave [43]) | sourcé |
-| Ce qui compte | une valeur dont l'auditeur médian entend le grave (seuil ISO 226:2023 [14], auditeur médian ISO 28961 [27]) | sourcé |
-| Fenêtre | court terme de 3 s, mis à jour toutes les 0,1 s (EBU Tech 3341 [47]) | convention de mesure |
+| Ce qui compte | une valeur dont l'auditeur médian entend le grave (seuil du modèle de Moore [56], filtre par filtre ; auditeur médian ISO 28961 [27]) | sourcé |
+| Lecture | toutes les 0,1 s, ce qui joue sur la fenêtre d'analyse ; l'oreille suit dans le temps (note puis phrase, Moore [56][57]) ; la relation de phase écran / LFE est estimée sur 1,5 s (variance d'une fenêtre de 3 s, EBU Tech 3341 [47]) | sourcé (oreille) ; convention de mesure (relation) |
 | Limite | 50 (une fois arrondi) : dans la tolérance sur chaque système cinéma et bass management, et aucune bande entendue inaudible au repli sans LFE. Orange sous 75 : dans les normes, pas parfait | aucune agrégation ajoutée ; repli : détectabilité, OP-60 [51], Dolby [52] |
-| Incertitude d'une lecture court terme (1 σ) | 0,85 dB de 20 à 30 Hz, 0,54 dB au plus de 30 à 120 Hz ; + 0,12 dB d'étalonnage pour un niveau absolu (audibilité) | mesuré (référence temporelle et étalonnage, « Ce qui est vérifié ») |
-| Incertitude élargie U | k = 2 (environ 95 %) : 1,7 dB de 20 à 30 Hz, 1,1 dB au-dessus | sourcé : GUM, JCGM 100 [53] |
+| Incertitude d'une lecture (1 σ) | 1,35 dB de 20 à 30 Hz, 0,85 dB au plus de 30 à 120 Hz (mesuré 1,33 et 0,83) ; + 0,12 dB d'étalonnage pour un niveau absolu | mesuré (référence temporelle et étalonnage, « Ce qui est vérifié ») |
+| Incertitude élargie U | k = 2 (environ 95 %) : 2,7 dB de 20 à 30 Hz, 1,7 dB au-dessus ; dans l'oreille, appliquée à l'excitation de chaque filtre (celle du 20–30 Hz sous 60 Hz) | sourcé : GUM, JCGM 100 [53] |
 | Règle de décision | **échoué** : une valeur sous 50 même avec U en sa faveur (non-conformité prouvée, refus avec garde) ; **non concluant** : des valeurs sous 50 mesurées, aucune prouvée ; **réussi** : chaque valeur à 50 ou plus (acceptation simple) | sourcé : JCGM 106 [54] (8.2, 8.3), ISO 14253-1 [55] |
 
 Aucune norme ne dit combien de temps un grave peut sortir de sa tolérance : il
@@ -1149,8 +1211,8 @@ d'écran entendu (une copie inversée, par exemple) n'est donc pas « rien » :
 son effet s'entend, il est jugé.
 
 **L'incertitude de mesure.** Une lecture court terme est une estimation : sur
-un bruit, elle s'écarte de la vraie valeur de 0,85 dB (1 σ) de 20 à 30 Hz, où
-la fenêtre compte peu de points, et de 0,54 dB au plus au-dessus. Décider d'une
+un bruit, elle s'écarte de la vraie valeur de 1,33 dB (1 σ) de 20 à 30 Hz, où
+la fenêtre compte peu de points, et de 0,83 dB au plus au-dessus. Décider d'une
 conformité près d'une limite sans tenir compte de l'incertitude est ce que les
 règles de décision normalisées (JCGM 106 [54], ISO 14253-1 [55]) encadrent.
 Chaque valeur est donc lue trois fois : telle quelle, puis chaque bande décalée
@@ -1161,7 +1223,7 @@ prouvée rend la bobine « non concluant » : la mesure ne peut pas trancher, un
 écoute ou une mesure plus longue le peut.
 
 Côté réussite, l'acceptation est simple (la valeur mesurée, JCGM 106, 8.2) et
-la conformité n'est pas exigée « prouvée » : de 20 à 30 Hz U vaut 1,7 dB contre
+la conformité n'est pas exigée « prouvée » : de 20 à 30 Hz U vaut 2,7 dB contre
 une tolérance de 2 dB (rapport 1,2, bien en dessous des 3 à 4 qui rendent une
 mesure apte à prouver une conformité), et même le mix propre d'essai ne
 pourrait pas la prouver. Le rapport ne s'en cache pas : il donne le temps sous
@@ -1323,9 +1385,18 @@ management et les quatre bandes (64 comparaisons), l'écart moyen entre les
 deux est de 0,13 dB au plus de 30 à 120 Hz, 0,30 dB de 20 à 30 Hz (une
 annulation de −8,07 dB y est lue −7,77) : ni biais notable, ni erreur de
 convention (le sub en avance de 2,5 ms recale bien un LFE en retard de
-2,5 ms). Une lecture isolée s'écarte de 0,54 dB au plus (1 σ) avec la moyenne
-de 1,5 s, 0,85 dB de 20 à 30 Hz, où la fenêtre d'une seconde compte moins de
-points. C'est ce test qui a fait passer la moyenne de 0,2 à 1,5 s.
+2,5 ms). Depuis que la lecture suit ce qui joue (la fenêtre en cours, la
+relation de phase sur 1,5 s, 3.5 ter), l'écart moyen est de 0,12 dB au plus de
+30 à 120 Hz et de 0,56 dB de 20 à 30 Hz (les annulations profondes y sont lues
+environ 0,5 dB moins profondes) ; une lecture isolée s'écarte de 0,83 dB au plus
+(1 σ), 1,33 dB de 20 à 30 Hz : c'est l'incertitude du verdict (6 ter).
+
+**L'oreille.** Un son de 1 kHz à 40 dB SPL vaut 1,00 sone ; des sons purs au
+seuil ISO 226:2023, de 31,5 à 125 Hz, se lisent à 2 phones ± 2 (le seuil du
+modèle) ; le contour de 40 phones à 43,8–45,8 phones (3.5 ter) ; la sonie
+partielle sans fond est la sonie ; un son 20 dB sous un voisin dans le même
+filtre est masqué ; 0,3 s après la fin d'un son, la sonie long terme garde
+environ 70 % de sa valeur (descente 751 ms).
 
 **Niveau absolu.** Une sinusoïde à −20 dBFS RMS dans une voie d'écran se lit
 85 dB SPL à 0,12 dB près de 25 à 100 Hz (étalonnage RP 200 [9]) ; le niveau de
@@ -1385,9 +1456,12 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
 
 ## Limites
 
-- À 20–30 Hz, l'incertitude élargie d'une lecture court terme (1,7 dB) est
-  presque aussi grande que la tolérance (2 dB) : près de la limite, la mesure de
-  3 s ne peut pas trancher et le verdict dit « non concluant » (6 ter).
+- À 20–30 Hz, l'incertitude élargie d'une lecture (2,7 dB) dépasse la
+  tolérance (2 dB) : près de la limite, la mesure ne peut pas trancher et le
+  verdict dit « non concluant » (6 ter).
+- L'oreille (3.5 ter) : le modèle entend le grave moyen 4 à 6 phones plus fort
+  que l'ISO 226 ; sa lecture suit la fenêtre d'analyse (1 s), plus lente que
+  l'oreille sous 80 Hz (64 ms) ; « corrélé = même son » est une hypothèse.
 - L'analyse porte sur le signal du mix, pas sur l'acoustique d'une salle.
 - Les seuils (0,5 ; 2,5σ ; 6 dB ; 4× et 5,5× ; 2,5 ms) sont des choix de conception,
   pas des valeurs normalisées. Ils restent à ajuster sur de vrais mixes.
@@ -1569,6 +1643,26 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
     par la mesure — Partie 1 : règles de décision pour la vérification de la
     conformité ou de la non-conformité à une spécification* : zones de
     conformité, de non-conformité et d'incertitude.
+
+56. B. C. J. Moore, B. R. Glasberg, A. Varathanathan, J. Schlittenlacher, « A
+    loudness model for time-varying sounds incorporating binaural inhibition »,
+    *Trends in Hearing* 20, 2016, 1-16 (lu en entier) : structure du modèle,
+    filtres à partir de 48 Hz, inhibition binaurale, sonie court et long terme.
+57. B. C. J. Moore, M. Jervis, L. Harries, J. Schlittenlacher, « Testing and
+    refining a loudness model for time-varying sounds incorporating binaural
+    inhibition », *J. Acoust. Soc. Am.* 143, 2018, 1504-1513 (non lu : ses
+    constantes de temps, 22 / 30 ms et 99 / 751 ms, sont celles du code [58]).
+58. M. Slaney, J. Hsiao, *LoudnessModel* (tvl2018.py, transfer_functions.py),
+    traduction Python du code MATLAB du laboratoire de Cambridge, vérifiée contre
+    lui, licence BSD (github.com/MalcolmSlaney/LoudnessModel) : toutes les
+    constantes et tables de l'oreille.
+59. B. C. J. Moore, « Development and current status of the "Cambridge"
+    loudness models », *Trends in Hearing* 18, 2014 (lu) : seuil absolu et
+    masqué à 0,003 sone (2 phones) ; ségrégation perceptive non modélisée.
+60. D. Ward, *Applications of Loudness Models in Audio Engineering*, thèse de
+    doctorat, Birmingham City University, 2017 (lue, chap. 3) : équations de
+    sonie partielle de Moore, Glasberg et Baer 1997 (*J. Audio Eng. Soc.* 45,
+    224-240, non lu), éq. 3.73 à 3.80, et polynôme de k (éq. 3.76).
 
 
 ## Niveau du LFE et réglages

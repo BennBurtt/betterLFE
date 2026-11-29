@@ -18,20 +18,22 @@ tests `tests/EngineTests.cpp`). Documentation : `docs/ALGORITHME.md` (+ PDF), `d
 - Contrôles du livrable : seule une limite sourcée fait échouer (aujourd'hui la crête vraie,
   −1 dBTP, EBU R 128). Une mesure sans limite publiée est donnée « pour information » avec
   sa référence ; ne jamais lui inventer de seuil, même en « remarque ».
-- Le verdict ne repose que sur des chiffres sourcés : tolérance SMPTE ST 202 (Medium, 2 dB,
-  la référence), audibilité ISO 226:2023 (auditeur médian), fenêtre court terme de 3 s
-  (convention de mesure EBU Tech 3341). Échelle : 100 = aucun écart, 50 = la tolérance
-  (refusé dessous), 75 = la moitié de la tolérance (orange dessous : dans les normes, pas
-  parfait), 0 = un doublement de sonie au-delà (ISO 226 / 532-1) ; le score est le pire
-  cas (système, bande). Réussi si chaque valeur court terme entendue reste à 50 ou plus.
-  Règle de décision avec l'incertitude de mesure (accord de l'utilisateur ; JCGM 106 /
-  ISO 14253-1, U = 2 σ mesuré : 1,7 dB à 20–30 Hz, 1,1 dB au-dessus) : échoué seulement si
-  une valeur reste sous 50 avec U en sa faveur ; sous 50 sans preuve = non concluant. Pas de
-  percentile, de moyenne ni de plafond.
-- La tolérance ST 202 s'applique aux systèmes cinéma et bass management. Le repli stéréo
-  sans LFE est jugé sur la détectabilité (Free TV OP-60 § 4, Dolby : rien d'important dans
-  le seul LFE ; seuil ISO 226, auditeur médian) : une bande entendue doit rester entendue
-  sans le LFE. Pas de tolérance en dB au repli.
+- Le verdict ne repose que sur des chiffres sourcés. L'oreille est le modèle de Moore (ISO 532-3 :
+  Moore et al. 2016 lu, constantes du code des auteurs via tvl2018, sonie partielle de Moore 1997
+  via la thèse de Ward 2017, seuil 0,003 sone de Moore 2014). Tolérance SMPTE ST 202 (Medium, 2 dB,
+  la référence) traduite en sonie par le modèle (référence déplacée de ±2 dB). Échelle : 100 =
+  aucun écart, 50 = la tolérance (refusé dessous), 75 = la moitié (orange dessous : dans les
+  normes, pas parfait), 0 = un doublement de sonie au-delà ; le score est le pire cas (système,
+  repli). Réussi si chaque valeur entendue reste à 50 ou plus. Règle de décision avec
+  l'incertitude de mesure (accord de l'utilisateur ; JCGM 106 / ISO 14253-1, U = 2 σ mesuré :
+  2,7 dB à 20–30 Hz, 1,7 dB au-dessus) : échoué seulement si une valeur reste sous 50 avec U en sa
+  faveur ; sous 50 sans preuve = non concluant. Pas de percentile, de moyenne ni de plafond.
+- La tolérance ST 202 s'applique aux systèmes cinéma et bass management. Le repli stéréo sans
+  LFE est jugé sur la détectabilité (Free TV OP-60 § 4, Dolby) : le LFE est du soutien ou du
+  sensoriel, rien de ce qu'on entend ne doit n'exister que dans le LFE (infra-grave sous 20 Hz
+  hors analyse). Ce que seul le LFE porte = sa part non expliquée par L, C, R (hypothèse acceptée
+  par l'utilisateur : corrélé = même son) ; perdu si sa sonie partielle atteint 0,003 sone pour
+  l'auditeur médian. Pas de tolérance en dB au repli.
 - Aucun système avec coupe-bas cinéma (RP 2096-1) : ce que coupe une salle ne dépend pas du mix.
 
 ## Méthode de travail

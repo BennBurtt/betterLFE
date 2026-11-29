@@ -827,9 +827,27 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             return c;
         };
 
-        const auto loudnessOf = [] (const std::vector<MooreLoudness::Component>& c)
+        // Each scenario's excitation is worked out once; a shift of every component by the same dB
+        // (the tolerance, the uncertainty) is taken as the same shift of the excitation (the slight
+        // change of the filters' lower slopes with level is left out). The uncertainty of a filter:
+        // that of the band it is centred in, the 20-30 Hz one under 60 Hz (the lowest filter, 48 Hz,
+        // hears the 20-30 Hz band through its lower skirt).
+        const auto excite = [] (const std::vector<MooreLoudness::Component>& c)
         {
-            return MooreLoudness::dioticLoudness (MooreLoudness::instantaneous (c, true));
+            return MooreLoudness::excitationOf (c, true, MooreLoudness::bassHighestFilterHz);
+        };
+        const auto loudnessShifted = [&] (const MooreLoudness::Pattern& e, double shift, bool relative)
+        {
+            MooreLoudness::Pattern moved = e;
+            if (shift != 0.0)
+                for (int i = 0; i < MooreLoudness::numFilters; ++i)
+                {
+                    const double fc = MooreLoudness::filterHz (i);
+                    const int b = fc < 60.0 ? 0 : 1;
+                    const double u = relative ? expandedUncertaintyDb (b, false) : 1.0;
+                    moved[(size_t) i] += shift * u;
+                }
+            return MooreLoudness::dioticLoudness (MooreLoudness::specificLoudness (moved));
         };
 
         if (ears.size() != t.chains.size() + 1)
@@ -842,15 +860,41 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             const auto c = components (referenceAt, 0.0, 0.0);
             referenceComponents = c;
 
-            // The mix without what only the LFE carries: the reference less the part of the LFE
-            // that is not correlated with the screen (|coherence|^2 of the LFE and the screen sum)
+            // The mix without what only the LFE carries: the reference less the part of the LFE that
+            // L, C and R do not explain (multiple coherence of the LFE with the three screen channels:
+            // the power of its best linear estimate from them, r^H S^-1 r). Correlated: the same sound.
             sharedComponents = components ([&] (size_t g)
             {
-                const double lfe = lfeGain2 * m.pLfe[g];
-                const double coherent = m.pF[g] > 0.0 && m.pLfe[g] > 0.0 ? std::norm (cFL[g]) / (m.pF[g] * m.pLfe[g]) : 0.0;
-                return std::max (referencePower[g] - lfe * (1.0 - std::min (coherent, 1.0)), 0.0);
+                const double lfe = m.pLfe[g];
+                if (lfe <= 0.0)
+                    return referencePower[g];
+
+                // S: the screen channels' cross-spectral matrix (Hermitian), r: each one against the LFE
+                const double eps = 1e-9 * (m.pL[g] + m.pC[g] + m.pR[g]) + 1e-300;
+                const cd s00 = m.pL[g] + eps, s11 = m.pC[g] + eps, s22 = m.pR[g] + eps;
+                const cd s01 = m.cLC[g], s02 = m.cLR[g], s12 = m.cCR[g];      // L.conj(C), L.conj(R), C.conj(R)
+                const cd s10 = std::conj (s01), s20 = std::conj (s02), s21 = std::conj (s12);
+                const cd r[3] = { m.cLLfe[g], m.cCLfe[g], m.cRLfe[g] };
+
+                // Solve S w = r (Cramer's rule, 3 x 3)
+                const auto det3 = [] (cd a, cd b, cd c, cd d, cd e, cd f, cd gg, cd h, cd i)
+                { return a * (e * i - f * h) - b * (d * i - f * gg) + c * (d * h - e * gg); };
+                const cd det = det3 (s00, s01, s02, s10, s11, s12, s20, s21, s22);
+                double explained = 0.0;
+
+                if (std::abs (det) > 0.0)
+                {
+                    const cd w0 = det3 (r[0], s01, s02, r[1], s11, s12, r[2], s21, s22) / det;
+                    const cd w1 = det3 (s00, r[0], s02, s10, r[1], s12, s20, r[2], s22) / det;
+                    const cd w2 = det3 (s00, s01, r[0], s10, s11, r[1], s20, s21, r[2]) / det;
+                    explained = (std::conj (r[0]) * w0 + std::conj (r[1]) * w1 + std::conj (r[2]) * w2).real();
+                }
+
+                const double own = lfeGain2 * std::max (lfe - std::clamp (explained, 0.0, lfe), 0.0);
+                return std::max (referencePower[g] - own, 0.0);
             }, 0.0, 0.0);
-            const auto pattern = MooreLoudness::instantaneous (c, true);
+            const auto excitation = excite (c);
+            const auto pattern = MooreLoudness::specificLoudness (excitation);
             const double now = MooreLoudness::dioticLoudness (pattern);
             auto& h = heardBy[0];
             h.longTerm = ears[0].step (pattern, earStep);
@@ -858,11 +902,8 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             t.referenceSone = h.longTerm;
 
             // The tolerance, as the model hears it: the whole reference moved by it
-            auto shifted = c;
-            for (auto& x : shifted) x.levelDb += tolerance;
-            const double louder = loudnessOf (shifted);
-            for (auto& x : shifted) x.levelDb -= 2.0 * tolerance;
-            const double quieter = loudnessOf (shifted);
+            const double louder = loudnessShifted (excitation, tolerance, false);
+            const double quieter = loudnessShifted (excitation, -tolerance, false);
             mooreUp = std::log2 ((louder + 1e-12) / (now + 1e-12));
             mooreDown = std::log2 ((now + 1e-12) / (quieter + 1e-12));
         }
@@ -883,7 +924,8 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             const auto c = components (powerAt, 0.0, 0.0);
             if (stereo)
                 downmixComponents = c;
-            const auto pattern = MooreLoudness::instantaneous (c, true);
+            const auto excitation = excite (c);
+            const auto pattern = MooreLoudness::specificLoudness (excitation);
             const double now = MooreLoudness::dioticLoudness (pattern);
             auto& h = heardBy[k + 1];
             h.longTerm = ears[k + 1].step (pattern, earStep);
@@ -891,8 +933,8 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
             if (! stereo)
             {
-                h.up = (loudnessOf (components (powerAt, 0.0, 1.0)) + 1e-12) / (now + 1e-12);
-                h.down = (loudnessOf (components (powerAt, 0.0, -1.0)) + 1e-12) / (now + 1e-12);
+                h.up = (loudnessShifted (excitation, 1.0, true) + 1e-12) / (now + 1e-12);
+                h.down = (loudnessShifted (excitation, -1.0, true) + 1e-12) / (now + 1e-12);
             }
         }
 

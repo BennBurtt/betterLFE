@@ -346,17 +346,19 @@ double MooreLoudness::transferDb (double hz, bool diffuse)
 namespace
 {
     // The excitation of `source` through auditory filters whose lower slopes are set by the level per ERB of `shapes`
-    MooreLoudness::Pattern excitationWith (const std::vector<MooreLoudness::Component>& source, const std::vector<MooreLoudness::Component>& shapes);
+    MooreLoudness::Pattern excitationWith (const std::vector<MooreLoudness::Component>& source, const std::vector<MooreLoudness::Component>& shapes,
+                                           double highestHz = 1e9);
 }
 
-MooreLoudness::Pattern MooreLoudness::excitation (const std::vector<Component>& c)
+MooreLoudness::Pattern MooreLoudness::excitation (const std::vector<Component>& c, double highestHz)
 {
-    return excitationWith (c, c);
+    return excitationWith (c, c, highestHz);
 }
 
 namespace
 {
-MooreLoudness::Pattern excitationWith (const std::vector<MooreLoudness::Component>& source, const std::vector<MooreLoudness::Component>& c)
+MooreLoudness::Pattern excitationWith (const std::vector<MooreLoudness::Component>& source, const std::vector<MooreLoudness::Component>& c,
+                                       double highestHz)
 {
     using namespace MooreLoudness;
     const auto& filt = Filters::get();
@@ -388,11 +390,28 @@ MooreLoudness::Pattern excitationWith (const std::vector<MooreLoudness::Componen
 
     // Output of each auditory filter (tvl2018 output_power_at_erb_numbers_025). The lower slope at a
     // component's frequency depends on the level per ERB there (of `shapes`); the source's components
-    // are read through the same filters (at the shapes' frequencies when they coincide)
-    Pattern e {};
+    // are read through the same filters (at the shapes' frequencies, the nearest when they differ)
+    Pattern e;
+    e.fill (-100.0);
     const double p1000 = pOf (1000.0);
+    std::vector<double> sourceLevel (source.size()), sourceIntensity (source.size());
 
-    for (int k = 0; k < numFilters; ++k)
+    for (size_t j = 0; j < source.size(); ++j)
+    {
+        size_t near = 0;
+        if (n > 0)
+        {
+            near = std::min (j, n - 1);
+            if (std::abs (c[near].hz - source[j].hz) > 1e-6)
+                for (size_t q = 0; q < n; ++q)
+                    if (std::abs (c[q].hz - source[j].hz) < std::abs (c[near].hz - source[j].hz))
+                        near = q;
+        }
+        sourceLevel[j] = n > 0 ? perErb[near] : source[j].levelDb;
+        sourceIntensity[j] = std::pow (10.0, source[j].levelDb / 10.0);
+    }
+
+    for (int k = 0; k < numFilters && filt.hz[(size_t) k] <= highestHz; ++k)
     {
         const double fc = filt.hz[(size_t) k], pu = filt.p[(size_t) k];
         double sum = 0.0;
@@ -403,19 +422,8 @@ MooreLoudness::Pattern excitationWith (const std::vector<MooreLoudness::Componen
             if (g > 4.0)
                 continue;
 
-            // The level per ERB at this component's frequency, from the shapes (nearest component)
-            size_t near = std::min (j, n - 1);
-            if (n > 0 && std::abs (c[near].hz - source[j].hz) > 1e-6)
-            {
-                near = 0;
-                for (size_t q = 1; q < n; ++q)
-                    if (std::abs (c[q].hz - source[j].hz) < std::abs (c[near].hz - source[j].hz))
-                        near = q;
-            }
-
-            const double level = n > 0 ? perErb[near] : 10.0 * std::log10 (std::pow (10.0, source[j].levelDb / 10.0));
-            const double p = source[j].hz >= fc ? pu : pu - 0.35 * (pu / p1000) * (level - 51.0);
-            sum += weight (p, g) * std::pow (10.0, source[j].levelDb / 10.0);
+            const double p = source[j].hz >= fc ? pu : pu - 0.35 * (pu / p1000) * (sourceLevel[j] - 51.0);
+            sum += weight (p, g) * sourceIntensity[j];
         }
 
         e[(size_t) k] = 10.0 * std::log10 (std::max (sum, 1e-10));
@@ -491,7 +499,7 @@ MooreLoudness::Pattern MooreLoudness::specificLoudness (const Pattern& excitatio
     return n;
 }
 
-MooreLoudness::Pattern MooreLoudness::instantaneous (const std::vector<Component>& soundField, bool diffuse)
+MooreLoudness::Pattern MooreLoudness::excitationOf (const std::vector<Component>& soundField, bool diffuse, double highestHz)
 {
     // Components more than 60 dB under the strongest, or under -30 dB SPL, are left out (tvl2018 signal_segment_to_spectrum)
     double strongest = -30.0;
@@ -509,9 +517,20 @@ MooreLoudness::Pattern MooreLoudness::instantaneous (const std::vector<Component
     }
 
     if (atCochlea.empty())
-        return {};
+    {
+        Pattern none;
+        none.fill (-100.0);
+        return none;
+    }
 
-    return specificLoudness (excitation (atCochlea));
+    return excitation (atCochlea, highestHz);
+}
+
+MooreLoudness::Pattern MooreLoudness::instantaneous (const std::vector<Component>& soundField, bool diffuse)
+{
+    if (soundField.empty())
+        return {};
+    return specificLoudness (excitationOf (soundField, diffuse));
 }
 
 double MooreLoudness::dioticLoudness (const Pattern& specific)
@@ -606,8 +625,8 @@ double MooreLoudness::partialLoudness (const std::vector<Component>& mixField, c
         return 0.0;
 
     // The filters shaped by the mix (Ward eq. 3.73), both patterns read through them
-    const auto eMix = excitationWith (mix, mix);
-    const auto eBack = background.empty() ? Pattern {} : excitationWith (background, mix);
+    const auto eMix = excitationWith (mix, mix, bassHighestFilterHz);
+    const auto eBack = background.empty() ? Pattern {} : excitationWith (background, mix, bassHighestFilterHz);
     const double shift = std::pow (10.0, targetShiftDb / 10.0);
     double sum = 0.0;
 

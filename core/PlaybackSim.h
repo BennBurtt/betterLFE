@@ -203,11 +203,12 @@ class PlaybackSimulator
 {
 public:
     static constexpr double lfeInBandGainDb = 10.0;     // SMPTE RP 200
-    // Measurement uncertainty of one short-term band reading, 1 sigma (measured: the
-    // time-domain reference test, tests/EngineTests.cpp timedomain, docs "Ce qui est
-    // verifie"): 0.85 dB at 20-30 Hz, 0.54 dB at most from 30 to 120 Hz. For the
-    // absolute level (audibility), the calibration adds 0.12 dB (measured, RP 200 tone).
-    static constexpr double measurementUncertaintyDb[4] = { 0.85, 0.54, 0.54, 0.54 };
+    // Measurement uncertainty of one band reading, 1 sigma (measured: the time-domain
+    // reference test, tests/EngineTests.cpp timedomain, docs "Ce qui est verifie"), the
+    // level read on the window being played: 1.33 dB at 20-30 Hz, 0.83 dB at most from 30
+    // to 120 Hz (rounded up). For the absolute level (audibility), the calibration adds
+    // 0.12 dB (measured, RP 200 tone).
+    static constexpr double measurementUncertaintyDb[4] = { 1.35, 0.85, 0.85, 0.85 };
     static constexpr double calibrationUncertaintyDb = 0.12;
     // Expanded uncertainty U = k u, coverage factor k = 2 (about 95 %; JCGM 100:2008, GUM 6.3)
     static constexpr double coverageFactor = 2.0;
