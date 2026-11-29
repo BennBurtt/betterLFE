@@ -11,7 +11,8 @@ const std::vector<ConformanceVector>& Conformance::vectors()
     using E = ConformanceVector::Expect;
 
     // Measured with the defaults of this version (level Medium, the reference); the tolerance covers the
-    // differences between compilers and processors, not changes of the method.
+    // differences between compilers and processors, not changes of the method. Inconclusive: values under
+    // 50 as measured, none proven with the measurement uncertainty (Verdict, JCGM 106).
     static const std::vector<ConformanceVector> table {
         { "01_clean_mix",                      E::pass,           93.8, 2.0 },
         { "02_lfe_copies_centre",              E::fail,            0.0, 2.0 },
@@ -19,10 +20,10 @@ const std::vector<ConformanceVector>& Conformance::vectors()
         { "04_lfe_copy_5ms_late",              E::fail,            0.0, 2.0 },
         { "05_lfe_only",                       E::fail,            0.0, 2.0 },
         { "06_lfe_6dB_above_screen",           E::fail,           38.9, 2.0 },
-        { "07_lfe_equal_unrelated",            E::fail,           49.5, 2.0 },
+        { "07_lfe_equal_unrelated",            E::inconclusive,           49.5, 2.0 },
         { "08_lfe_partly_shared",              E::fail,           29.9, 2.0 },
-        { "09_per_channel",                    E::fail,           83.7, 2.0 },
-        { "10_overlap_60_120",                 E::fail,           49.5, 2.0 },
+        { "09_per_channel",                    E::inconclusive,           83.7, 2.0 },
+        { "10_overlap_60_120",                 E::inconclusive,           49.5, 2.0 },
         { "11_transients_aligned",             E::fail,            0.0, 2.0 },
         { "12_transients_lfe_12ms_late",       E::fail,            0.0, 2.0 },
         { "13_transients_lfe_6ms_early",       E::fail,            0.0, 2.0 },
@@ -67,16 +68,21 @@ ReelReport Conformance::run (const TestScene& scene, const ReelSettings& setting
     return OfflineAnalyzer::analyse (scene.file, sampleRate, 0.0, frames, pull, settings);
 }
 
+ConformanceVector::Expect ConformanceVector::found (const ReelReport& r)
+{
+    return ! r.verdict.hasBass ? Expect::nothingToJudge
+         : r.verdict.pass ? Expect::pass : r.verdict.inconclusive ? Expect::inconclusive : Expect::fail;
+}
+
 bool Conformance::meets (const ReelReport& r, const ConformanceVector& expected)
 {
-    const auto found = ! r.verdict.hasBass ? ConformanceVector::Expect::nothingToJudge
-                                           : (r.verdict.pass ? ConformanceVector::Expect::pass : ConformanceVector::Expect::fail);
-    return found == expected.verdict && std::abs (r.verdict.integratedScore - expected.score) <= expected.tolerance + 1e-9;
+    return ConformanceVector::found (r) == expected.verdict && std::abs (r.verdict.integratedScore - expected.score) <= expected.tolerance + 1e-9;
 }
 
 const char* Conformance::name (ConformanceVector::Expect e)
 {
-    return e == ConformanceVector::Expect::pass ? "pass" : e == ConformanceVector::Expect::fail ? "fail" : "nothing to judge";
+    return e == ConformanceVector::Expect::pass ? "pass" : e == ConformanceVector::Expect::fail ? "fail"
+         : e == ConformanceVector::Expect::inconclusive ? "inconclusive" : "nothing to judge";
 }
 
 } // namespace subguard

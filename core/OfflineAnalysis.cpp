@@ -160,7 +160,7 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
             return;
 
         log.observe (now, evalSeconds, EventLog::observation (alerts, t, snap.events));
-        verdict.add (t.robustness, t.hasBass, t.bassHeard, t.bassSplDb);
+        verdict.add (t.robustness, t.robustnessUpper, t.robustnessLower, t.hasBass, t.bassHeard, t.bassSplDb);
         r.integratedBass.add (snap.analysis, t, evalSeconds);
 
 
@@ -465,14 +465,16 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
          "tr:last-child td{border-bottom:none}"
          "td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}"
          ".good{color:#1f7a3a;font-weight:600}.fair{color:#a86a00;font-weight:600}.bad{color:#c4271b;font-weight:600}"
-         ".pass{color:#1f7a3a;font-weight:600}.fail{color:#c4271b;font-weight:600}"
-         "td.pass,td.fail{white-space:nowrap}"
+         ".pass{color:#1f7a3a;font-weight:600}.fail{color:#c4271b;font-weight:600}.doubt{color:#a86a00;font-weight:600}"
+         "td.pass,td.fail,td.doubt{white-space:nowrap}"
          "svg{display:block;margin:6px 0 8px;border-radius:8px}"
          "@media print{body{background:#fff;padding:0}.card{box-shadow:none;border:1px solid #ddd;page-break-inside:avoid}}"
          "</style></head><body><main>";
     h += "<h1>" + escape (title) + "</h1>";
     h += "<p class=\"note\">" + T ("Bass robustness: 100 = no change on any playback system; 75 = 1 dB at Medium (under it, orange: within the norms, not perfect); 50 = the tolerance of SMPTE ST 202, or a band about to become inaudible without the LFE (under it, red: refused); 0 = a doubling of loudness past the tolerance. "
+                                   "Decision (ISO 14253-1, JCGM 106): each value is also read with every band moved by its expanded measurement uncertainty (k = 2: 1.7 dB at 20-30 Hz, 1.1 dB above). FAIL: a value under 50 even with the uncertainty in its favour (non-conformity proven); INCONCLUSIVE: values under 50 as measured, none proven; PASS: every value at 50 or more. "
                                    "Timecode ", "Robustesse du grave : 100 = aucun écart sur aucun système de lecture ; 75 = 1 dB en Medium (dessous, orange : dans les normes, pas parfait) ; 50 = la tolérance de la SMPTE ST 202, ou une bande sur le point de devenir inaudible sans le LFE (dessous, rouge : refusé) ; 0 = un doublement de sonie au-delà de la tolérance. "
+                                   "Décision (ISO 14253-1, JCGM 106) : chaque valeur est aussi lue avec chaque bande décalée de son incertitude de mesure élargie (k = 2 : 1,7 dB de 20 à 30 Hz, 1,1 dB au-dessus). ÉCHOUÉ : une valeur sous 50 même avec l'incertitude en sa faveur (non-conformité prouvée) ; NON CONCLUANT : des valeurs sous 50 mesurées, aucune prouvée ; RÉUSSI : chaque valeur à 50 ou plus. "
                                    "Timecode ") + Timecode::name (rate) + ".</p>";
 
     // A playback system's name, in the report's language
@@ -558,8 +560,16 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         if (! v.hasBass)
             return "<td>" + T ("no bass to judge", "pas de grave à juger") + "</td>";
 
-        return std::string ("<td class=\"") + (v.pass ? "pass" : "fail") + "\">" + (v.pass ? T ("PASS", "RÉUSSI") : T ("FAIL", "ÉCHOUÉ"))
-               + (v.pass ? std::string() : " (" + duration (v.belowSeconds) + T (" out of tolerance", " hors tolérance") + ")") + "</td>";
+        if (v.pass)
+            return "<td class=\"pass\">" + T ("PASS", "RÉUSSI") + "</td>";
+
+        const std::string doubt = v.doubtSeconds > 0.0 ? duration (v.doubtSeconds) + T (" under 50 within the uncertainty", " sous 50 dans l'incertitude") : std::string();
+
+        if (v.inconclusive)
+            return "<td class=\"doubt\">" + T ("INCONCLUSIVE", "NON CONCLUANT") + " (" + doubt + ")</td>";
+
+        return "<td class=\"fail\">" + T ("FAIL", "ÉCHOUÉ") + " (" + duration (v.refusedSeconds) + T (" out of tolerance, proven", " hors tolérance, prouvé")
+               + (doubt.empty() ? std::string() : ", " + doubt) + ")</td>";
     };
 
     // The integrated result in detail: the factors, then band by band what the screen and the LFE

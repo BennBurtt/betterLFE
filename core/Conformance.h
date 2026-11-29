@@ -25,7 +25,8 @@ namespace subguard
 
 struct ConformanceVector
 {
-    enum class Expect { pass, fail, nothingToJudge };
+    enum class Expect { pass, fail, inconclusive, nothingToJudge };
+    static Expect found (const ReelReport&);
 
     std::string file;           // TestScene::file
     Expect verdict;

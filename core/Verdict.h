@@ -8,11 +8,22 @@
 //   - a value counts when the median listener hears its bass (ISO 226:2023,
 //     the median otologically normal listener, ISO 28961); bass nobody hears
 //     cannot fail;
-//   - pass: every value that counts is 50 or more once rounded, i.e. on every
-//     playback system of a conforming 3.1 cinema the bass stays within the
-//     tolerance at all times (SMPTE ST 202: 2 dB at the reference level
-//     Medium, scored 50), and nothing heard becomes inaudible without the LFE. No percentile, no averaging over the reel, no ceiling:
-//     no standard says how long a bass may leave its tolerance.
+//   - the limit: 50 once rounded, i.e. on every playback system of a
+//     conforming 3.1 cinema the bass stays within the tolerance (SMPTE ST 202:
+//     2 dB at the reference level Medium, scored 50), and nothing heard becomes
+//     inaudible without the LFE. No percentile, no averaging over the reel, no
+//     ceiling: no standard says how long a bass may leave its tolerance;
+//   - the decision rule, with the measurement uncertainty (JCGM 106:2012,
+//     ISO 14253-1:2017): each value is also read with each band moved by its
+//     expanded uncertainty U (k = 2, PlaybackSimulator::expandedUncertaintyDb),
+//     toward conformity (upper) and away from it (lower). Fail: non-conformity
+//     proven, a value under 50 even with U toward conformity (guarded
+//     rejection, JCGM 106 8.3.3). Pass: every value at 50 or more as measured
+//     (simple acceptance, JCGM 106 8.2). Inconclusive: values under 50 as
+//     measured, none proven (the zone of uncertainty of ISO 14253-1).
+//     Conformity proven on the other side (every lower value at 50 or more) is
+//     not required: at 20-30 Hz U is 1.7 dB against a 2 dB tolerance, and even
+//     a clean mix could not prove it.
 //
 // The integrated measurement (IntegratedBass) and the short-term statistics
 // are reported for information. Portable C++17.
@@ -35,25 +46,32 @@ public:
     {
         double score = 100.0;
         double levelDb = -300.0;    // bass level, dB SPL
+        double upper = 100.0, lower = 100.0;    // the score with the uncertainty taken toward and against conformity
     };
 
     struct Result
     {
         bool hasBass = false;       // false: no bass heard, nothing to judge
-        bool pass = true;
+        bool pass = true;           // every value at 50 or more as measured
+        bool inconclusive = false;  // values under 50, none proven out of tolerance with the uncertainty
         double score = 100.0;       // the lowest short-term score that counts
         double gatedSeconds = 0.0;  // time the verdict rests on
-        double belowSeconds = 0.0;  // of which out of tolerance
+        double belowSeconds = 0.0;  // of which under 50 as measured
+        double refusedSeconds = 0.0;    // of which under 50 even with the uncertainty toward conformity (proven)
+        double doubtSeconds = 0.0;      // of which under 50 as measured, not proven (within the uncertainty)
+        double provenSeconds = 0.0;     // time at 50 or more even with the uncertainty against conformity (for information)
         double integratedScore = 100.0;     // for information: the systems worked out on the whole reel integrated
     };
 
     explicit Verdict (double blockSeconds = 0.1) : blockSeconds (blockSeconds) {}
 
     /** One short-term value (every blockSeconds): the score, and whether and how loud the bass is heard. */
-    void add (double score, bool hasBass, double heard, double splDb)
+    void add (double score, bool hasBass, double heard, double splDb)       { add (score, score, score, hasBass, heard, splDb); }
+
+    void add (double score, double upper, double lower, bool hasBass, double heard, double splDb)
     {
         if (hasBass && heard >= heardGate)
-            values.push_back ({ score, splDb });
+            values.push_back ({ score, splDb, upper, lower });
     }
 
     /** The short-term values that count, in time order. */

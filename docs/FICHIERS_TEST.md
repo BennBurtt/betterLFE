@@ -9,7 +9,7 @@ hors git), avec un `README.txt` qui reprend ce tableau.
 - Chaque fichier commence par une seconde de silence. Le lire en boucle donne une lecture plus stable.
 - Réglages supposés : écoute à 85 dB(C), contrôle des transitoires allumé (panneau « Transients »), niveau « Medium » (la référence), les deux polarités, case « LFE +10 dB » cochée.
 - « Mesuré » : ce que le moteur lit lui-même en fin de fichier.
-- « Verdict » : le fichier analysé comme une bobine (Fichier > Analyser des fichiers) ; réussi seulement si chaque valeur court terme entendue reste dans la tolérance (voir ALGORITHME.md, 6 ter). Entre parenthèses, le score intégré, pour information. Ce sont aussi les vecteurs de conformité (`core/Conformance.cpp`), vérifiés par les tests à ±1 ou ±2 points.
+- « Verdict » : le fichier analysé comme une bobine (Fichier > Analyser des fichiers) ; réussi si chaque valeur court terme entendue reste dans la tolérance ; échoué si une valeur en sort même avec l'incertitude de mesure en sa faveur ; non concluant entre les deux (voir ALGORITHME.md, 6 ter). Entre parenthèses, le score intégré, pour information. Ce sont aussi les vecteurs de conformité (`core/Conformance.cpp`), vérifiés par les tests à ±1 ou ±2 points.
 
 | Fichier | Contenu | À observer | Score mesuré | Verdict | Transitoires mesurés |
 |---|---|---|---|---|---|
@@ -19,10 +19,10 @@ hors git), avec un `README.txt` qui reprend ce tableau.
 | `04_lfe_copy_5ms_late` | LFE = copie du centre, 5 ms en retard | Score bas ; la courbe C passe de +1 en bas à −1 vers 100 Hz | 0 | ÉCHOUÉ (intégré 0) | 2 attaques du mix, 2 dans le LFE : LFE +5.0 ms |
 | `05_lfe_only` | Tout le grave dans le LFE, façade muette | Score vers 5 à 10 : le grave repose entièrement sur le LFE ; « LFE dependence » bas, aucune alerte de phase | 8 | ÉCHOUÉ (intégré 0) | — |
 | `06_lfe_6dB_above_screen` | LFE sans rapport, 6 dB au-dessus de la façade | Score vers 20 à 25, ligne « LFE against the screen » en orange | 24 | ÉCHOUÉ (intégré 38,9) | 2 attaques du mix, 2 dans le LFE : attaque du LFE vers -4 ms (son différent) |
-| `07_lfe_equal_unrelated` | LFE sans rapport, aussi fort que la façade | Score vers 80 : l'interférence de hasard et la moitié du grave qui repose sur le LFE | 81 | ÉCHOUÉ (intégré 49,5) | 2 attaques du mix, 2 dans le LFE : attaque du LFE vers -4 ms (son différent) |
+| `07_lfe_equal_unrelated` | LFE sans rapport, aussi fort que la façade | Score vers 80 : l'interférence de hasard et la moitié du grave qui repose sur le LFE | 81 | NON CONCLUANT (intégré 49,5) | 2 attaques du mix, 2 dans le LFE : attaque du LFE vers -4 ms (son différent) |
 | `08_lfe_partly_shared` | LFE 10 dB sous le centre, copié à 60 % sur lui | Score vers 75 ; courbe C vers +0,6 | 78 | ÉCHOUÉ (intégré 29,9) | 2 attaques du mix, 2 dans le LFE : LFE -0.4 ms |
-| `09_per_channel` | L en phase avec le LFE, R hors phase, C sans rapport | Enceinte L en ambre, R en rouge, C au repos. Le score reste haut : ce que L ajoute, R le retire | 100 | ÉCHOUÉ (intégré 83,7) | 3 attaques du mix, 1 dans le LFE : attaque du LFE vers -2 ms (son différent) |
-| `10_overlap_60_120` | Façade et LFE forts et sans rapport | Marques de recouvrement ambre sous 60–90 et 90–120 Hz | 82 | ÉCHOUÉ (intégré 49,5) | 2 attaques du mix, 2 dans le LFE : attaque du LFE vers -4 ms (son différent) |
+| `09_per_channel` | L en phase avec le LFE, R hors phase, C sans rapport | Enceinte L en ambre, R en rouge, C au repos. Le score reste haut : ce que L ajoute, R le retire | 100 | NON CONCLUANT (intégré 83,7) | 3 attaques du mix, 1 dans le LFE : attaque du LFE vers -2 ms (son différent) |
+| `10_overlap_60_120` | Façade et LFE forts et sans rapport | Marques de recouvrement ambre sous 60–90 et 90–120 Hz | 82 | NON CONCLUANT (intégré 49,5) | 2 attaques du mix, 2 dans le LFE : attaque du LFE vers -4 ms (son différent) |
 | `11_transients_aligned` | Kicks au centre, LFE au même instant | Bandeau Transients : « Aligned, in phase » | 0 | ÉCHOUÉ (intégré 0) | 14 attaques du mix, 14 dans le LFE : LFE -0.0 ms |
 | `12_transients_lfe_12ms_late` | Kicks au centre, LFE 12 ms en retard | « LFE late 12.0 ms » | 0 | ÉCHOUÉ (intégré 0) | 14 attaques du mix, 14 dans le LFE : LFE +12.0 ms |
 | `13_transients_lfe_6ms_early` | Kicks au centre, LFE 6 ms en avance | « LFE early 6.0 ms » | 0 | ÉCHOUÉ (intégré 0) | 14 attaques du mix, 14 dans le LFE : LFE -6.0 ms |

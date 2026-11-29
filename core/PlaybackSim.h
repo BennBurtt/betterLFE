@@ -103,6 +103,8 @@ struct ChainResult
     std::array<double, numBands> bandRated {};      // other systems: each band's own rating, 0 .. 1 (before its weight)
     std::array<double, numBands> bandChangeDb {};   // same per band (20-30, 30-60, 60-90, 90-120 Hz)
     double penalty = 0.0;                           // 0..1, perceptual, see the header comment
+    double penaltyUpper = 0.0, penaltyLower = 0.0;  // the same with every band moved by the expanded uncertainty toward
+                                                    // conformity (penaltyUpper, for robustnessUpper) and away from it (penaltyLower)
     double weight = 0.0;                            // relevance, 0..1: how much this system counts
     double loudnessRatio = 1.0;                     // Zwicker model: loudness of the bass here against the reference
 };
@@ -117,6 +119,10 @@ struct Translation
 
     std::vector<ChainResult> chains;
     double robustness = 100.0;          // 0..100
+    // The same with each band's reading moved by the expanded measurement uncertainty
+    // (PlaybackSimulator::expandedUncertaintyDb), toward conformity (upper) and away from it
+    // (lower): the decision rule of ISO 14253-1 / JCGM 106 (see Verdict)
+    double robustnessUpper = 100.0, robustnessLower = 100.0;
     double interaction = 0.0;           // 0..1, worst relevance x penalty among cinema and bass-managed systems
     double dependence = 0.0;            // 0..1, how much the bass rests on the LFE
     int worstChain = -1;                // the system behind `interaction`
@@ -189,6 +195,15 @@ class PlaybackSimulator
 {
 public:
     static constexpr double lfeInBandGainDb = 10.0;     // SMPTE RP 200
+    // Measurement uncertainty of one short-term band reading, 1 sigma (measured: the
+    // time-domain reference test, tests/EngineTests.cpp timedomain, docs "Ce qui est
+    // verifie"): 0.85 dB at 20-30 Hz, 0.54 dB at most from 30 to 120 Hz. For the
+    // absolute level (audibility), the calibration adds 0.12 dB (measured, RP 200 tone).
+    static constexpr double measurementUncertaintyDb[4] = { 0.85, 0.54, 0.54, 0.54 };
+    static constexpr double calibrationUncertaintyDb = 0.12;
+    // Expanded uncertainty U = k u, coverage factor k = 2 (about 95 %; JCGM 100:2008, GUM 6.3)
+    static constexpr double coverageFactor = 2.0;
+    static double expandedUncertaintyDb (int band, bool absoluteLevel);
     static constexpr double changeLimitDb = 24.0;       // larger differences all count the same
     // How strict the rating is: the level difference a band may show before it
     // starts to count, each from SMPTE ST 202: Soft 3 dB (third-octave tolerance

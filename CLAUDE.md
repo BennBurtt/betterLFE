@@ -23,8 +23,11 @@ tests `tests/EngineTests.cpp`). Documentation : `docs/ALGORITHME.md` (+ PDF), `d
   (convention de mesure EBU Tech 3341). Échelle : 100 = aucun écart, 50 = la tolérance
   (refusé dessous), 75 = la moitié de la tolérance (orange dessous : dans les normes, pas
   parfait), 0 = un doublement de sonie au-delà (ISO 226 / 532-1) ; le score est le pire
-  cas (système, bande). Réussi seulement si chaque valeur court terme entendue reste à 50
-  ou plus. Pas de percentile, de moyenne ni de plafond.
+  cas (système, bande). Réussi si chaque valeur court terme entendue reste à 50 ou plus.
+  Règle de décision avec l'incertitude de mesure (accord de l'utilisateur ; JCGM 106 /
+  ISO 14253-1, U = 2 σ mesuré : 1,7 dB à 20–30 Hz, 1,1 dB au-dessus) : échoué seulement si
+  une valeur reste sous 50 avec U en sa faveur ; sous 50 sans preuve = non concluant. Pas de
+  percentile, de moyenne ni de plafond.
 - La tolérance ST 202 s'applique aux systèmes cinéma et bass management. Le repli stéréo
   sans LFE est jugé sur la détectabilité (Free TV OP-60 § 4, Dolby : rien d'important dans
   le seul LFE ; seuil ISO 226, auditeur médian) : une bande entendue doit rester entendue

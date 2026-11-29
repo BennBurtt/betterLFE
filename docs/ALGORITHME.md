@@ -1092,7 +1092,7 @@ machine). Son verdict : échoué, 20 s hors tolérance ; score intégré 100,
 pour information (6 ter). Les premières secondes non notées durent le temps de la moyenne de
 corrélation ou deux constantes de la moyenne du score (3 s), la plus longue.
 
-## 6 ter. Verdict : réussi ou échoué
+## 6 ter. Verdict : réussi, non concluant ou échoué
 
 Le verdict dit si le grave d'une bobine, puis du programme, tient sur chaque
 système de lecture d'un cinéma 3.1 conforme. Il ne repose que sur des chiffres
@@ -1103,13 +1103,36 @@ sourcés :
 | Tolérance | 2 dB au niveau Medium, la référence (SMPTE ST 202, bandes d'octave [43]) | sourcé |
 | Ce qui compte | une valeur dont l'auditeur médian entend le grave (seuil ISO 226:2023 [14], auditeur médian ISO 28961 [27]) | sourcé |
 | Fenêtre | court terme de 3 s, mis à jour toutes les 0,1 s (EBU Tech 3341 [47]) | convention de mesure |
-| Règle | réussi seulement si **chaque** valeur court terme reste à 50 ou plus (une fois arrondie) : dans la tolérance sur chaque système cinéma et bass management, et aucune bande entendue inaudible au repli sans LFE. Orange sous 75 : dans les normes, pas parfait | aucune agrégation ajoutée ; repli : détectabilité, OP-60 [51], Dolby [52] |
+| Limite | 50 (une fois arrondi) : dans la tolérance sur chaque système cinéma et bass management, et aucune bande entendue inaudible au repli sans LFE. Orange sous 75 : dans les normes, pas parfait | aucune agrégation ajoutée ; repli : détectabilité, OP-60 [51], Dolby [52] |
+| Incertitude d'une lecture court terme (1 σ) | 0,85 dB de 20 à 30 Hz, 0,54 dB au plus de 30 à 120 Hz ; + 0,12 dB d'étalonnage pour un niveau absolu (audibilité) | mesuré (référence temporelle et étalonnage, « Ce qui est vérifié ») |
+| Incertitude élargie U | k = 2 (environ 95 %) : 1,7 dB de 20 à 30 Hz, 1,1 dB au-dessus | sourcé : GUM, JCGM 100 [53] |
+| Règle de décision | **échoué** : une valeur sous 50 même avec U en sa faveur (non-conformité prouvée, refus avec garde) ; **non concluant** : des valeurs sous 50 mesurées, aucune prouvée ; **réussi** : chaque valeur à 50 ou plus (acceptation simple) | sourcé : JCGM 106 [54] (8.2, 8.3), ISO 14253-1 [55] |
 
 Aucune norme ne dit combien de temps un grave peut sortir de sa tolérance : il
 n'y a donc ni percentile, ni moyenne sur la bobine, ni plafond. (Une version
 précédente empruntait ces règles à la sonie, EBU R 128 et Tech 3342 : retirée,
 ces chiffres n'ont pas de source pour le grave.) Le rapport donne le temps hors
 tolérance et le score court terme le plus bas.
+
+**L'incertitude de mesure.** Une lecture court terme est une estimation : sur
+un bruit, elle s'écarte de la vraie valeur de 0,85 dB (1 σ) de 20 à 30 Hz, où
+la fenêtre compte peu de points, et de 0,54 dB au plus au-dessus. Décider d'une
+conformité près d'une limite sans tenir compte de l'incertitude est ce que les
+règles de décision normalisées (JCGM 106 [54], ISO 14253-1 [55]) encadrent.
+Chaque valeur est donc lue trois fois : telle quelle, puis chaque bande décalée
+de U vers la conformité (l'écart réduit de U, au repli le niveau entendu avant
+réduit et le niveau après augmenté de U) et contre elle. Seule une valeur sous
+50 même du côté favorable prouve un refus. Une valeur sous 50 mesurée mais pas
+prouvée rend la bobine « non concluant » : la mesure ne peut pas trancher, une
+écoute ou une mesure plus longue le peut.
+
+Côté réussite, l'acceptation est simple (la valeur mesurée, JCGM 106, 8.2) et
+la conformité n'est pas exigée « prouvée » : de 20 à 30 Hz U vaut 1,7 dB contre
+une tolérance de 2 dB (rapport 1,2, bien en dessous des 3 à 4 qui rendent une
+mesure apte à prouver une conformité), et même le mix propre d'essai ne
+pourrait pas la prouver. Le rapport ne s'en cache pas : il donne le temps sous
+50 dans l'incertitude. Le modèle de Zwicker (une seule sonie pour tout le grave)
+n'a pas de lecture par bande à décaler : il est jugé sur la valeur mesurée.
 
 **Pour information** : la mesure intégrée. Les matrices interspectrales des
 blocs entendus sont moyennées sur toute la bobine (et tout le programme), puis
@@ -1328,6 +1351,9 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
 
 ## Limites
 
+- À 20–30 Hz, l'incertitude élargie d'une lecture court terme (1,7 dB) est
+  presque aussi grande que la tolérance (2 dB) : près de la limite, la mesure de
+  3 s ne peut pas trancher et le verdict dit « non concluant » (6 ter).
 - L'analyse porte sur le signal du mix, pas sur l'acoustique d'une salle.
 - Les seuils (0,5 ; 2,5σ ; 6 dB ; 4× et 5,5× ; 2,5 ms) sont des choix de conception,
   pas des valeurs normalisées. Ils restent à ajuster sur de vrais mixes.
@@ -1498,6 +1524,17 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
     Digital : « sending any critical information not just to the LFE
     channel, since all consumers may not hear it » ; le LFE disparaît du
     downmix stéréo).
+
+53. JCGM 100:2008, *Évaluation des données de mesure — Guide pour l'expression
+    de l'incertitude de mesure* (GUM), 6.3 : incertitude élargie U = k u, k = 2
+    pour environ 95 %.
+54. JCGM 106:2012, *Évaluation des données de mesure — Le rôle de l'incertitude
+    de mesure dans l'évaluation de la conformité* : acceptation simple (8.2),
+    bandes de garde, refus avec garde (8.3).
+55. ISO 14253-1:2017, *Spécification géométrique des produits — Vérification
+    par la mesure — Partie 1 : règles de décision pour la vérification de la
+    conformité ou de la non-conformité à une spécification* : zones de
+    conformité, de non-conformité et d'incertitude.
 
 
 ## Niveau du LFE et réglages

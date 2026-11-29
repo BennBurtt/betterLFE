@@ -2686,7 +2686,9 @@ static void testConformance()
         const auto r = Conformance::run (scene);
         const bool ok = Conformance::meets (r, *it);
         std::printf ("  %-36s expected %-16s %5.1f +/- %.0f, found %-16s %5.1f%s\n", scene.file.c_str(), Conformance::name (it->verdict), it->score,
-                     it->tolerance, ! r.verdict.hasBass ? "nothing to judge" : r.verdict.pass ? "pass" : "fail", r.verdict.integratedScore, ok ? "" : "  <--");
+                     it->tolerance, Conformance::name (ConformanceVector::found (r)), r.verdict.integratedScore, ok ? "" : "  <--");
+        std::printf ("      lowest %.1f, %.1f s refused, %.1f s within the uncertainty, of %.1f s\n", r.verdict.score, r.verdict.refusedSeconds,
+                     r.verdict.doubtSeconds, r.verdict.gatedSeconds);
         check (ok, ("conformance: " + scene.file).c_str(), r.verdict.integratedScore);
     }
 }
@@ -2730,6 +2732,19 @@ static void testVerdict()
 
     const auto none = silent.result();
     check (! none.hasBass && none.pass, "no bass: nothing to judge", none.gatedSeconds);
+
+    // Decision rule with the measurement uncertainty (JCGM 106, ISO 14253-1)
+    std::vector<Verdict::ShortTerm> doubt (100, Verdict::ShortTerm { 90.0, 80.0, 95.0, 80.0 });
+    doubt[40] = { 45.0, 80.0, 55.0, 30.0 };     // under 50 as measured, 55 with U in its favour
+    const auto unsure = Verdict::evaluate (doubt, 0.1);
+    check (! unsure.pass && unsure.inconclusive && unsure.refusedSeconds == 0.0 && std::abs (unsure.doubtSeconds - 0.1) < 1e-9,
+           "under 50 but not proven with the uncertainty: inconclusive", unsure.doubtSeconds);
+    doubt[41] = { 40.0, 80.0, 48.0, 20.0 };     // under 50 even in its favour
+    const auto proven = Verdict::evaluate (doubt, 0.1);
+    check (! proven.pass && ! proven.inconclusive && std::abs (proven.refusedSeconds - 0.1) < 1e-9, "under 50 even with the uncertainty: fail",
+           proven.refusedSeconds);
+    check (PlaybackSimulator::expandedUncertaintyDb (0, false) == 1.7 && std::abs (PlaybackSimulator::expandedUncertaintyDb (1, true) - 2.0 * std::hypot (0.54, 0.12)) < 1e-12,
+           "expanded uncertainty: k = 2 on the measured scatter", PlaybackSimulator::expandedUncertaintyDb (0, false));
 }
 
 // The small systems: where the bass sits decides what survives; headphones keep L against R
