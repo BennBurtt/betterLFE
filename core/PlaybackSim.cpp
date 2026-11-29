@@ -780,7 +780,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         MooreLoudness::Pattern shortTerm {};    // short-term specific loudness
     };
 
-    const bool useMoore = tuning.moore && ! tuning.zwicker;
+    const bool useMoore = tuning.moore;     // the ear; Zwicker and the bands only when it is switched off
 
     // The filters judged for what is heard: those centred in the bass analysed (48 to 120 Hz).
     // Above, the rest of the mix, which SubGUARD does not analyse, sets what is heard.
@@ -788,7 +788,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
     while (judgedFilters < MooreLoudness::numFilters && MooreLoudness::filterHz (judgedFilters) <= bandLimits[ChainResult::numBands])
         ++judgedFilters;
     std::vector<Heard> heardBy;             // [0] reference, [1 + k] system k
-    std::vector<MooreLoudness::Component> referenceComponents, downmixComponents, sharedComponents;
+    std::vector<MooreLoudness::Component> referenceComponents, downmixComponents;
     double mooreUp = 0.0, mooreDown = 0.0;  // the tolerance, in doublings of the reference's loudness
 
     // A filter's share of listeners who hear it: its excitation against the model's threshold,
@@ -860,39 +860,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             const auto c = components (referenceAt, 0.0, 0.0);
             referenceComponents = c;
 
-            // The mix without what only the LFE carries: the reference less the part of the LFE that
-            // L, C and R do not explain (multiple coherence of the LFE with the three screen channels:
-            // the power of its best linear estimate from them, r^H S^-1 r). Correlated: the same sound.
-            sharedComponents = components ([&] (size_t g)
-            {
-                const double lfe = m.pLfe[g];
-                if (lfe <= 0.0)
-                    return referencePower[g];
 
-                // S: the screen channels' cross-spectral matrix (Hermitian), r: each one against the LFE
-                const double eps = 1e-9 * (m.pL[g] + m.pC[g] + m.pR[g]) + 1e-300;
-                const cd s00 = m.pL[g] + eps, s11 = m.pC[g] + eps, s22 = m.pR[g] + eps;
-                const cd s01 = m.cLC[g], s02 = m.cLR[g], s12 = m.cCR[g];      // L.conj(C), L.conj(R), C.conj(R)
-                const cd s10 = std::conj (s01), s20 = std::conj (s02), s21 = std::conj (s12);
-                const cd r[3] = { m.cLLfe[g], m.cCLfe[g], m.cRLfe[g] };
-
-                // Solve S w = r (Cramer's rule, 3 x 3)
-                const auto det3 = [] (cd a, cd b, cd c, cd d, cd e, cd f, cd gg, cd h, cd i)
-                { return a * (e * i - f * h) - b * (d * i - f * gg) + c * (d * h - e * gg); };
-                const cd det = det3 (s00, s01, s02, s10, s11, s12, s20, s21, s22);
-                double explained = 0.0;
-
-                if (std::abs (det) > 0.0)
-                {
-                    const cd w0 = det3 (r[0], s01, s02, r[1], s11, s12, r[2], s21, s22) / det;
-                    const cd w1 = det3 (s00, r[0], s02, s10, r[1], s12, s20, r[2], s22) / det;
-                    const cd w2 = det3 (s00, s01, r[0], s10, s11, r[1], s20, s21, r[2]) / det;
-                    explained = (std::conj (r[0]) * w0 + std::conj (r[1]) * w1 + std::conj (r[2]) * w2).real();
-                }
-
-                const double own = lfeGain2 * std::max (lfe - std::clamp (explained, 0.0, lfe), 0.0);
-                return std::max (referencePower[g] - own, 0.0);
-            }, 0.0, 0.0);
             const auto excitation = excite (c);
             const auto pattern = MooreLoudness::specificLoudness (excitation);
             const double now = MooreLoudness::dioticLoudness (pattern);
@@ -931,11 +899,8 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             h.longTerm = ears[k + 1].step (pattern, earStep);
             h.shortTerm = ears[k + 1].shortTerm;
 
-            if (! stereo)
-            {
-                h.up = (loudnessShifted (excitation, 1.0, true) + 1e-12) / (now + 1e-12);
-                h.down = (loudnessShifted (excitation, -1.0, true) + 1e-12) / (now + 1e-12);
-            }
+            h.up = (loudnessShifted (excitation, 1.0, true) + 1e-12) / (now + 1e-12);
+            h.down = (loudnessShifted (excitation, -1.0, true) + 1e-12) / (now + 1e-12);
         }
 
         // The verdict's gate: the share of listeners who hear the reference's bass in its most heard filter
@@ -947,7 +912,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
     // Zwicker model (ISO 532-1): the reference bass in third-octave bands, its loudness, and how
     // much a change of the tolerance (in dB, the whole bass up or down) moves that loudness
-    t.zwicker = tuning.zwicker;
+    t.zwicker = tuning.zwicker && ! useMoore;
     double referenceThirds[numBassThirds] = {}, thirdWeight[numBassThirds] = {};
     double toleranceUp = 0.0, toleranceDown = 0.0;
 
@@ -1121,44 +1086,8 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             const auto& h = heardBy[k + 1];
             const auto& ref = heardBy[0];
 
-            if (isStereo)
-            {
-                // Detectability (Free TV OP-60, Dolby: nothing that matters in the LFE alone): what the
-                // LFE adds to the mix is heard in its own right when its partial loudness, against
-                // what the screen plays, reaches the loudness at threshold (Moore et al. 1997, 0.003
-                // sone). The downmix loses it. What the screen masks (an LFE doubling the screen's
-                // bass, what spills next to a note) is not lost: the downmix only plays it quieter.
-                // The share of listeners who hear it: its loudness level against that of the
-                // threshold, thresholds spread as for audibility (thresholdSpreadDb, in phon).
-                const auto heardShare = [&] (double partial)
-                {
-                    if (! tuning.audibility)
-                        return partial >= MooreLoudness::thresholdSone ? 1.0 : 0.0;
-                    const double z = (MooreLoudness::phonOf (partial) - MooreLoudness::phonOf (MooreLoudness::thresholdSone))
-                                     / std::max (tuning.thresholdSpreadDb, 0.1);
-                    return 0.5 * std::erfc (-z / std::sqrt (2.0));
-                };
-                const auto rate = [&] (double shiftDb)
-                {
-                    const double heard = heardShare (MooreLoudness::partialLoudness (referenceComponents, sharedComponents, true, shiftDb));
-                    return heard >= Verdict::heardGate ? 100.0 * (1.0 - heard) : 100.0;     // 50 at the median listener, 0 when all hear it
-                };
-
-                const double u = expandedUncertaintyDb (0, true);
-                const double score = rate (0.0), upper = rate (-u), lower = rate (u);
-                chain.bandRated = {};
-
-                // For the report: the bands where the downmix loses most against the reference
-                if (score < 100.0)
-                    for (int b = 0; b < numBands; ++b)
-                        chain.bandRated[(size_t) b] = band[b] < reference[b] * 0.5 ? (100.0 - score) / 100.0 : 0.0;
-
-                chain.loudnessRatio = (h.longTerm + 1e-12) / (ref.longTerm + 1e-12);
-                chain.penalty = (100.0 - score) / 100.0;
-                chain.penaltyUpper = (100.0 - upper) / 100.0;
-                chain.penaltyLower = (100.0 - lower) / 100.0;
-            }
-            else
+            // Every system, the downmix without LFE included (the user's choice: the ST 202 tolerance
+            // also judges what the downmix loses; the standard itself is written for the cinema)
             {
                 // The ST 202 tolerance, as the model hears it (the reference moved by it), the score
                 // as for the bands: 50 at the tolerance, 0 a doubling of loudness past it
@@ -1182,12 +1111,18 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
                 chain.penalty = (100.0 - score) / 100.0;
                 chain.penaltyUpper = counts ? (100.0 - (crosses ? 100.0 : std::max (withUp, withDown))) / 100.0 : 0.0;
                 chain.penaltyLower = (100.0 - std::min (withUp, withDown)) / 100.0;
+
+                // For the report, band by band: the downmix's bands against the tolerance (display)
+                if (isStereo)
+                    for (int b = 0; b < numBands; ++b)
+                        chain.bandRated[(size_t) b] = t.bandAudible[(size_t) b] >= Verdict::heardGate
+                                                          ? (100.0 - bandScore (chain.bandChangeDb[(size_t) b], tolerance, doubling[b])) / 100.0 : 0.0;
             }
         }
 
         if (isStereo)
         {
-            t.downmixChangeDb = chain.changeDb;
+            t.downmixChangeDb = useMoore ? chain.heardChangeDb : chain.changeDb;
             t.dependence = tuning.dependenceCeiling * chain.penalty;
             dependenceUpper = tuning.dependenceCeiling * chain.penaltyUpper;
             dependenceLower = tuning.dependenceCeiling * chain.penaltyLower;

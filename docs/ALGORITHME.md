@@ -561,7 +561,7 @@ Glasberg, Varathanathan et Schlittenlacher [56], celui de l'ISO 532-3:2023
 | Une note | sonie court terme, par filtre : montée 22 ms, descente 30 ms | [57] via [58] |
 | Une phrase | sonie long terme : **montée 99 ms, descente 751 ms** (la version de 2016 avait 2 s) | [57] via [58] |
 | Seuil d'audition (absolu et masqué) | une sonie de 0,003 sone, environ 2 phones | Moore 2014 [59] |
-| Masquage d'un son par un autre | sonie partielle : seuil masqué `E_ThM = k E_mask + E_ThQ`, sonie spécifique du mix partagée entre cible et fond (quatre cas) | Moore, Glasberg et Baer 1997, reproduit par Ward [60], éq. 3.73 à 3.80 ; le cas principal concorde avec Shin et al. 2007 |
+| Masquage | par les filtres eux-mêmes : un son proche et plus fort occupe les mêmes filtres (sonie partielle disponible, Ward [60], hors verdict) | [56] |
 
 **Systèmes cinéma et bass management.** À chaque lecture, la sonie long terme
 du grave entendue sur le système est comparée à celle du mix de référence. La
@@ -572,21 +572,22 @@ de sonie au-delà (même échelle que 3.6). Une note qui sort plus fort s'entend
 tout de suite (montée 99 ms) ; un creux bref ne baisse presque pas la sonie
 perçue (descente 751 ms) : il se noie.
 
-**Repli stéréo sans LFE.** Le LFE est du soutien ou du sensoriel : rien de ce
-qu'on entend ne doit n'exister que dans le LFE (Free TV OP-60 [51], Dolby
-[52]). Ce que seul le LFE porte est sa part que L, C et R n'expliquent pas
-(cohérence multiple du LFE avec les trois voies d'écran) ; sa sonie partielle
-dans le mix, contre tout le reste, dit si on l'entend pour lui-même. Entendue
-par l'auditeur médian (0,003 sone, seuil de Moore), elle est perdue au repli :
-score `100 × (1 − part des auditeurs qui l'entendent)`, 50 à l'auditeur médian,
-0 quand tous l'entendent. Ce que l'écran masque (un LFE qui double l'écran, ce
-qui déborde à côté d'une note) n'est pas perdu : le repli le joue moins fort.
+**Repli stéréo sans LFE.** Jugé comme les systèmes (choix de l'utilisateur) :
+la sonie long terme du grave entendue sans le LFE contre celle du mix de
+référence, avec la tolérance ST 202 traduite par le modèle. La norme est écrite
+pour la salle ; l'appliquer au repli est une hypothèse, marquée comme telle. Ce
+que l'oreille n'entend presque pas (un grave très bas que le LFE porte seul,
+masqué par le grave de l'écran et atténué par l'oreille moyenne) pèse peu dans
+la sonie : le repli ne le compte que pour ce qu'il change à ce qu'on entend.
 
-| Hypothèse (accord de l'utilisateur) | Pourquoi |
+| Hypothèse | Pourquoi |
 |---|---|
-| Ce qui est corrélé à l'écran est le même son | le modèle ne dit pas si deux contributions sont un même son (ségrégation perceptive non modélisée, Moore 2014 [59]) ; un signal corrélé est physiquement le même signal |
-| Part des auditeurs : dispersion des seuils (5 dB) appliquée en phones | le modèle donne le seuil médian, pas la dispersion |
+| La tolérance ST 202 juge aussi le repli | choix de l'utilisateur (« est-ce qu'on perd trop de grave au repli ») ; la norme vise la réponse d'une salle |
 | Lectures : la fenêtre d'analyse (1 s de Hann, environ 0,4 s équivalente) | plus lente que l'oreille (64 ms sous 80 Hz pour Moore) : un événement plus court que la fenêtre est lu dilué |
+
+La sonie partielle (Moore, Glasberg et Baer 1997, via Ward [60]) reste dans le
+code (`MooreLoudness::partialLoudness`), vérifiée par les tests, sans servir au
+verdict.
 
 **Mesuré.** Contre ISO 226:2023, des sons purs au seuil se lisent à 2 phones
 ± 2 (31,5 à 125 Hz) ; le contour de 40 phones se lit de 43,8 à 45,8 phones dans

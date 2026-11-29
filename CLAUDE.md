@@ -28,12 +28,10 @@ tests `tests/EngineTests.cpp`). Documentation : `docs/ALGORITHME.md` (+ PDF), `d
   l'incertitude de mesure (accord de l'utilisateur ; JCGM 106 / ISO 14253-1, U = 2 σ mesuré :
   2,7 dB à 20–30 Hz, 1,7 dB au-dessus) : échoué seulement si une valeur reste sous 50 avec U en sa
   faveur ; sous 50 sans preuve = non concluant. Pas de percentile, de moyenne ni de plafond.
-- La tolérance ST 202 s'applique aux systèmes cinéma et bass management. Le repli stéréo sans
-  LFE est jugé sur la détectabilité (Free TV OP-60 § 4, Dolby) : le LFE est du soutien ou du
-  sensoriel, rien de ce qu'on entend ne doit n'exister que dans le LFE (infra-grave sous 20 Hz
-  hors analyse). Ce que seul le LFE porte = sa part non expliquée par L, C, R (hypothèse acceptée
-  par l'utilisateur : corrélé = même son) ; perdu si sa sonie partielle atteint 0,003 sone pour
-  l'auditeur médian. Pas de tolérance en dB au repli.
+- La tolérance ST 202 juge les systèmes cinéma, bass management et le repli stéréo sans LFE
+  (repli : choix explicite de l'utilisateur, marqué hypothèse : la norme vise la salle), en
+  sonie entendue (Moore) contre le mix de référence. L'oreille de Moore est le seul modèle
+  (Zwicker et les bandes seulement si on la désactive) : le direct et le rapport ne divergent pas.
 - Aucun système avec coupe-bas cinéma (RP 2096-1) : ce que coupe une salle ne dépend pas du mix.
 
 ## Méthode de travail

@@ -443,7 +443,7 @@ void MainComponent::buildCards()
         addChildComponent (card);
     };
 
-    populate (sourceCard, 400, 284, { &formatLabel, &formatBox, &deviceLabel, &deviceBox, &statusLabel, &lfeGainToggle, &zwickerToggle },
+    populate (sourceCard, 400, 284, { &formatLabel, &formatBox, &deviceLabel, &deviceBox, &statusLabel, &lfeGainToggle },
               [this] (juce::Rectangle<int> r)
               {
                   formatLabel.setBounds (r.removeFromTop (20));
@@ -454,7 +454,7 @@ void MainComponent::buildCards()
                   r.removeFromTop (4);
                   statusLabel.setBounds (r.removeFromTop (36));
                   lfeGainToggle.setBounds (r.removeFromTop (34));
-                  zwickerToggle.setBounds (r.removeFromTop (34));
+
               });
 
     populate (spectrumCard, 380, 380, { &rangeLabel, &rangeBox, &peakHoldToggle, &tiltToggle, &inertia, &integration,
@@ -1583,7 +1583,7 @@ void MainComponent::applyDevSettings()
     t.roomWorstShare = dWorstShare.value();
     t.dipAllowance = dDips.value();
     t.listeningLevelDbC = listeningDbC;
-    t.zwicker = zwickerToggle.getToggleState();
+    t.zwicker = false;      // the ear (Moore) is the only model: live and report cannot differ
 }
 
 void MainComponent::updateSpeakers()
@@ -1913,7 +1913,6 @@ void MainComponent::timerCallback()
                 double worstDb = 0.0;
 
                 for (const auto& c : t.chains)
-                    if (c.kind != ChainResult::Kind::stereo)
                     {
                         const double db = t.moore ? c.heardChangeDb
                                                   : (std::abs (c.minChangeDb) > std::abs (c.maxChangeDb) ? c.minChangeDb : c.maxChangeDb);
