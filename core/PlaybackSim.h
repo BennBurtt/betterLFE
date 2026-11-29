@@ -76,6 +76,7 @@
 #pragma once
 
 #include "LfeEngine.h"
+#include "MooreLoudness.h"
 
 #include <array>
 #include <string>
@@ -121,6 +122,7 @@ struct Translation
     double lfeHeard = 0.0;
     bool noLfe = false;
     bool zwicker = false;               // rated with the Zwicker loudness model (ISO 532-1) rather than band by band
+    bool moore = false;                 // rated with the Moore model (ISO 532-3): referenceSone is then its long-term loudness
     double referenceSone = 0.0;         // Zwicker model: loudness of the reference bass (sone, diffuse field)
 
     std::vector<ChainResult> chains;
@@ -297,6 +299,12 @@ public:
         // sone, Zwicker method for stationary sounds (ISO 532-1:2017), diffuse field.
         bool zwicker = false;
 
+        // The ear (the default): the playback systems and the downmix heard through the loudness
+        // model of Moore et al. 2016 / 2018, the model of ISO 532-3 (core/MooreLoudness): its
+        // auditory filters (none under 48 Hz), masking, threshold and time behaviour (a note,
+        // then a phrase). Zwicker (above) takes precedence when chosen; with neither, the bands.
+        bool moore = true;
+
         // Room Sim: a dip is heard less than a peak of the same size. A dip of a band
         // counts as a change smaller by this share of the difference between the two
         // detection thresholds (see RoomSimulator::dipAllowanceDb). 0 (default): dips
@@ -373,25 +381,6 @@ public:
 
     Tuning tuning;
 
-    // The ear's time behaviour (Moore, Jervis, Harries & Schlittenlacher 2018, JASA 143,
-    // 1504-1513: the model of ISO 532-3, refined on listening data). Long-term loudness, the
-    // loudness of a note or a musical phrase, follows the loudness heard with an attack of
-    // 99 ms and a release of 751 ms: a note that comes out louder is heard at once, a brief
-    // hole hardly lowers what is heard. Applied to the loudness of each band (ISO 532-1,
-    // Zwicker) of the reference and of every playback system, and to the Zwicker loudness of
-    // the whole bass. The short-term stage (22 / 30 ms) is below the time resolution of the
-    // analysis window and is left out.
-    static constexpr double earAttackSeconds = 0.099, earReleaseSeconds = 0.751;
-
-    /** Time since the previous compute(), to follow the ear; 0 (default): each compute stands alone. */
-    void setEarStep (double seconds) const          { earStep = seconds; }
-    void resetEar() const                           { ear = {}; }
-
-    /** Loudness (sone, ISO 532-1, diffuse field) of a band of the rating, flat over its third octaves, at `splDb`. */
-    static double bandLoudness (int band, double splDb);
-    /** The level of that band whose loudness is `sone` (the inverse). */
-    static double bandLevelOf (int band, double sone);
-
     /** `lfeGainDb`: how much louder than a screen channel the LFE is played, 10 in a cinema, 0 to take it as recorded. */
     Translation compute (const Analysis&, Level level = Level::strong, double lfeGainDb = lfeInBandGainDb) const;
 
@@ -401,19 +390,15 @@ public:
     static const char* otherSystemDescription (int);
     static const char* otherSystemShortName (int);      // for a tick box
 
-private:
-    struct EarState
-    {
-        bool primed = false;
-        std::array<double, 4> reference {};                 // smoothed loudness of each band (sone)
-        std::vector<std::array<double, 4>> chains;
-        double referenceSone = 0.0;
-        std::vector<double> chainSone;
-    };
+    // The ear's time behaviour (MooreLoudness::Ear): the time since the previous compute(), so
+    // that what is heard follows the sound as the ear does. 0 (default): each compute stands
+    // alone, the sound as it is now (the integrated measurement, the tests).
+    void setEarStep (double seconds) const          { earStep = seconds; }
+    void resetEar() const                           { ears.clear(); }
 
-    mutable EarState ear;
+private:
+    mutable std::vector<MooreLoudness::Ear> ears;   // [0] the reference, [1 + k] playback system k
     mutable double earStep = 0.0;
-    static double earFollow (double& state, double now, double step);
 
     void computeOthers (const Analysis&, Translation&, Level, double lfeGain, const double* approved, double approvedTotal,
                         const double* doubling) const;
