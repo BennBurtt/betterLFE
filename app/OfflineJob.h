@@ -9,6 +9,7 @@
 
 #include "ChannelFormats.h"
 #include "Lang.h"
+#include "../core/ChannelMetadata.h"
 #include "../core/DeliverableChecks.h"
 #include "../core/OfflineAnalysis.h"
 
@@ -28,7 +29,8 @@ struct ReelSource
     std::vector<std::vector<std::string>> labels;           // each file's channels by name, for the deliverable checks
     juce::String channels;                                  // how they were found, for the report
     int numChannels = 0;                                    // one multichannel file: its channel count
-    bool assumed = false;                                   // L, C, R, LFE guessed (no layout in the file, not the chosen format): ask
+    bool assumed = false;                                   // L, C, R, LFE not settled by the file's own metadata: ask
+    juce::String why;                                       // why the user is asked (shown in the dialog)
 
     /** For the report: which channel of the file each one is. */
     juce::String assignment() const
@@ -131,13 +133,13 @@ struct ReelSource
             std::array<int, 4> map { { -1, -1, -1, -1 } };
             r.numChannels = n;
 
-            // The layout the file declares (WAVE_FORMAT_EXTENSIBLE channel mask), when it names L, C, R and the LFE
-            const auto layout = reader->getChannelLayout();
-            const bool fromFile = n > 3 && layout.size() == n
-                                  && layout.getChannelIndexForType (juce::AudioChannelSet::left) >= 0
-                                  && layout.getChannelIndexForType (juce::AudioChannelSet::right) >= 0
-                                  && layout.getChannelIndexForType (juce::AudioChannelSet::centre) >= 0
-                                  && layout.getChannelIndexForType (juce::AudioChannelSet::LFE) >= 0;
+            // What the file itself declares: ADM, iXML, then the WAV channel mask (core/ChannelMetadata).
+            // Read from the file, not from the reader's layout, which falls back on a default order
+            // when the file declares none.
+            const bool french = currentLanguage() == Language::french;
+            const auto declared = ChannelMetadata::decide (ChannelMetadata::read (f.getFullPathName().toStdString(), n), n, french);
+            const bool fromFile = declared.settled;
+            const bool proposed = ! declared.settled && ! declared.conflict.empty();
 
             // The channels' names: the chosen format's, else the WAV order
             {
@@ -146,8 +148,8 @@ struct ReelSource
 
                 for (int ch = 0; ch < n; ++ch)
                 {
-                    if (fromFile)
-                        names.push_back (juce::AudioChannelSet::getAbbreviatedChannelTypeName (layout.getTypeOfChannel (ch)).toStdString());
+                    if ((fromFile || proposed) && ! declared.names[(size_t) ch].empty())
+                        names.push_back (declared.names[(size_t) ch]);
                     else if (n == (int) format.channels.size())
                         names.push_back (format.channels[(size_t) ch]);
                     else if (n == 1)
@@ -163,31 +165,41 @@ struct ReelSource
 
             if (fromFile)
             {
-                map = { { layout.getChannelIndexForType (juce::AudioChannelSet::left), layout.getChannelIndexForType (juce::AudioChannelSet::centre),
-                          layout.getChannelIndexForType (juce::AudioChannelSet::right), layout.getChannelIndexForType (juce::AudioChannelSet::LFE) } };
-                r.channels = tr ("channels as the file declares them");
+                map = declared.channel;
+                r.channels = tr ("channels from the file's ") + juce::String (declared.source);
             }
-            else if (n == (int) format.channels.size())
+            else if (proposed)
             {
+                // Two declarations in the file disagree: the first proposed, the user decides
+                map = declared.channel;
+                r.assumed = true;
+                r.why = tr ("The file's metadata disagree: ") + juce::String (declared.conflict);
+                r.channels = juce::String (n) + tr (" channels, assigned by hand");
+            }
+            else if (n == (int) format.channels.size() && n > 2)
+            {
+                // The file names no channel: the chosen format is only a proposal
                 map = format.analysisIndices();
-
-                r.channels = tr ("channels as in ") + format.name;
+                r.assumed = true;
+                r.why = tr ("The file does not say which channel is which (no ADM, iXML or channel mask). Proposed: the order of ") + format.name + ".";
+                r.channels = juce::String (n) + tr (" channels, assigned by hand");
             }
             else if (n == 1)
             {
                 map = { { -1, 0, -1, -1 } };
                 r.channels = tr ("one channel, taken as C");
             }
-            else if (n == 2 || n == 3)
+            else if (n == 2)
             {
-                map = { { 0, n == 3 ? 2 : -1, 1, -1 } };
-                r.channels = n == 2 ? tr ("two channels, taken as L and R") : tr ("three channels, taken as L, R, C");
+                map = { { 0, -1, 1, -1 } };
+                r.channels = tr ("two channels, taken as L and R");
             }
             else
             {
-                // Nothing says where the screen channels are: a guess, which the user is asked to confirm
-                map = { { 0, 2, 1, 3 } };
+                // Nothing says where the screen channels are: a proposal, which the user is asked to confirm
+                map = n == 3 ? std::array<int, 4> { { 0, 2, 1, -1 } } : std::array<int, 4> { { 0, 2, 1, 3 } };
                 r.assumed = true;
+                r.why = tr ("The file does not say which channel is which (no ADM, iXML or channel mask).");
                 r.channels = juce::String (n) + tr (" channels, assigned by hand");
             }
 

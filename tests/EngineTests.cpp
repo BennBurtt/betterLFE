@@ -1,3 +1,4 @@
+#include <sstream>
 // Accuracy checks of the analysis engine on synthetic signals.
 // Plain executable: exits with 0 when every check passes.
 
@@ -8,6 +9,7 @@
 #include "Timecode.h"
 #include "Verdict.h"
 #include "Conformance.h"
+#include "../core/ChannelMetadata.h"
 #include "../core/AlertTracker.h"
 #include "../core/AnalysisRunner.h"
 #include "../core/Inertia.h"
@@ -3031,6 +3033,138 @@ void testStageAlignment()
            "once set as advised, the measurement finds nothing more to change", again.bestDelayMs);
 }
 
+// ---------------------------------------------------------------------------
+// Channel order from the file's own metadata (ADM, iXML, channel mask)
+namespace wavbuild
+{
+    void put16 (std::string& s, unsigned v) { s += (char) (v & 255); s += (char) ((v >> 8) & 255); }
+    void put32 (std::string& s, unsigned long v) { for (int i = 0; i < 4; ++i) s += (char) ((v >> (8 * i)) & 255); }
+
+    std::string chunk (const std::string& id, const std::string& body)
+    {
+        std::string c = id;
+        put32 (c, (unsigned long) body.size());
+        c += body;
+        if (body.size() & 1) c += '\0';
+        return c;
+    }
+
+    std::string fmt (int channels, unsigned long mask, bool extensible)
+    {
+        std::string b;
+        put16 (b, extensible ? 0xFFFE : 1); put16 (b, (unsigned) channels); put32 (b, 48000); put32 (b, 48000ul * 3 * channels);
+        put16 (b, (unsigned) (3 * channels)); put16 (b, 24);
+        if (extensible) { put16 (b, 22); put16 (b, 24); put32 (b, mask); b += std::string (16, '\1'); }
+        return chunk ("fmt ", b);
+    }
+
+    std::string ixml (const std::vector<std::string>& names)
+    {
+        std::string x = "<?xml version=\"1.0\"?><BWFXML><TRACK_LIST><TRACK_COUNT>" + std::to_string (names.size()) + "</TRACK_COUNT>";
+        for (size_t i = 0; i < names.size(); ++i)
+            x += "<TRACK><CHANNEL_INDEX>" + std::to_string (i + 1) + "</CHANNEL_INDEX><INTERLEAVE_INDEX>" + std::to_string (i + 1)
+                 + "</INTERLEAVE_INDEX><NAME>" + names[i] + "</NAME></TRACK>";
+        return chunk ("iXML", x + "</TRACK_LIST></BWFXML>");
+    }
+
+    std::string chna (const std::vector<std::string>& refs)
+    {
+        std::string b;
+        put16 (b, (unsigned) refs.size()); put16 (b, (unsigned) refs.size());
+        for (size_t i = 0; i < refs.size(); ++i)
+        {
+            put16 (b, (unsigned) (i + 1));
+            char uid[13]; std::snprintf (uid, sizeof (uid), "ATU_%08X", (unsigned) i + 1);
+            b += std::string (uid, 12) + refs[i] + "AP_00010003" + '\0';
+        }
+        return chunk ("chna", b);
+    }
+
+    std::string riff (const std::string& chunks, const std::string& form = "RIFF")
+    {
+        std::string f = form;
+        put32 (f, form == "RIFF" ? (unsigned long) (chunks.size() + 4) : 0xFFFFFFFFul);
+        return f + "WAVE" + chunks;
+    }
+
+    std::vector<ChannelDeclaration> read (const std::string& bytes, int n)
+    {
+        std::istringstream in (bytes);
+        return ChannelMetadata::read (in, n);
+    }
+}
+
+static void testChannelMetadata()
+{
+    using namespace wavbuild;
+    std::printf ("channel order from the file's metadata\n");
+    const std::string data = chunk ("data", std::string (6 * 3 * 10, '\0'));
+
+    // The channel mask of a 5.1 WAV: L R C LFE Ls Rs
+    {
+        const auto d = ChannelMetadata::decide (read (riff (fmt (6, 0x60F, true) + data), 6), 6, false);
+        check (d.settled && d.channel == std::array<int, 4> { { 0, 2, 1, 3 } } && d.source == "WAV channel mask", "5.1 channel mask: L 1, C 3, R 2, LFE 4", 0.0);
+    }
+
+    // No mask, no names: nothing is declared, nothing is settled (no default layout)
+    {
+        const auto found = read (riff (fmt (6, 0, false) + data), 6);
+        check (found.empty() && ! ChannelMetadata::decide (found, 6, false).settled, "a plain 6-channel WAV declares no order", 0.0);
+    }
+
+    // iXML names in film order against a WAV mask: they disagree, the user is asked
+    {
+        const auto d = ChannelMetadata::decide (read (riff (fmt (6, 0x60F, true) + ixml ({ "L", "C", "R", "Ls", "Rs", "LFE" }) + data), 6), 6, false);
+        check (! d.settled && ! d.conflict.empty() && d.channel == std::array<int, 4> { { 0, 1, 2, 5 } },
+               "iXML (film order) against the mask (WAV order): not settled, iXML proposed", 0.0);
+        std::printf ("  conflict: %s\n", d.conflict.c_str());
+    }
+
+    // iXML alone, names as a DAW writes them
+    {
+        const auto d = ChannelMetadata::decide (read (riff (fmt (4, 0, false) + ixml ({ "Print_L", "Print_R", "Print C", "Print.LFE" }) + data), 4), 4, false);
+        check (d.settled && d.channel == std::array<int, 4> { { 0, 2, 1, 3 } } && d.source == "iXML track names", "iXML track names: Print_L, Print C ...", 0.0);
+    }
+
+    // ADM (BW64): a Dolby room-centric bed in axml, a common-definition centre, an object
+    {
+        const std::string axml = "<ebuCoreMain><audioFormatExtended>"
+            "<audioChannelFormat audioChannelFormatID=\"AC_00011001\" audioChannelFormatName=\"RoomCentricLeft\" typeLabel=\"0001\"><audioBlockFormat><speakerLabel>RC_L</speakerLabel></audioBlockFormat></audioChannelFormat>"
+            "<audioChannelFormat audioChannelFormatID=\"AC_00011002\" audioChannelFormatName=\"RoomCentricRight\" typeLabel=\"0001\"><audioBlockFormat><speakerLabel>RC_R</speakerLabel></audioBlockFormat></audioChannelFormat>"
+            "<audioChannelFormat audioChannelFormatID=\"AC_00011004\" audioChannelFormatName=\"RoomCentricLFE\" typeLabel=\"0001\"></audioChannelFormat>"
+            "<audioChannelFormat audioChannelFormatID=\"AC_00031001\" audioChannelFormatName=\"Object 1\" typeLabel=\"0003\"></audioChannelFormat>"
+            "</audioFormatExtended></ebuCoreMain>";
+        const std::string bytes = riff (fmt (5, 0, false) + chunk ("axml", axml)
+                                        + chna ({ "AT_00011001_01", "AT_00011002_01", "AT_00010003_01", "AT_00011004_01", "AT_00031001_01" }) + data, "BW64");
+        const auto found = read (bytes, 5);
+        const auto d = ChannelMetadata::decide (found, 5, false);
+        check (d.settled && d.channel == std::array<int, 4> { { 0, 2, 1, 3 } } && ! found.empty() && found.front().roles[4] == 4,
+               "ADM: bed by speakerLabel and name, centre by the BS.2094 common definition, an object left out", 0.0);
+    }
+
+    // RF64: the data size in ds64, the iXML after the data
+    {
+        std::string ds64;
+        put32 (ds64, 0); put32 (ds64, 0); put32 (ds64, 180); put32 (ds64, 0); put32 (ds64, 10); put32 (ds64, 0); put32 (ds64, 0);
+        std::string big = "data"; put32 (big, 0xFFFFFFFFul); big += std::string (180, '\0');
+        const auto d = ChannelMetadata::decide (read (riff (chunk ("ds64", ds64) + fmt (6, 0, false) + big + ixml ({ "L", "R", "C", "LFE", "Ls", "Rs" }), "RF64"), 6), 6, false);
+        check (d.settled && d.channel == std::array<int, 4> { { 0, 2, 1, 3 } }, "RF64: the iXML after a data chunk sized in ds64 is found", 0.0);
+    }
+
+    // Names
+    const std::pair<const char*, int> names[] = { { "L", 0 }, { "Left", 0 }, { "M+030", 0 }, { "urn:itu:bs:2051:0:speaker:M-030", 2 }, { "Centre", 1 },
+                                                  { "M+000", 1 }, { "LFE1", 3 }, { "RoomCentricLFE", 3 }, { "Left Surround", 4 }, { "Ls", 4 },
+                                                  { "M+110", 4 }, { "LFE2", 4 }, { "Kick", -1 }, { "Dialog C", 1 } };
+    bool allNames = true;
+    for (const auto& n : names)
+        if (ChannelMetadata::roleOf (n.first) != n.second)
+        {
+            allNames = false;
+            std::printf ("  %s -> %d (expected %d)\n", n.first, ChannelMetadata::roleOf (n.first), n.second);
+        }
+    check (allNames, "channel names and BS.2051 labels read as L, C, R, LFE or another speaker", 0.0);
+}
+
 int main()
 {
     testFilterDesign();
@@ -3058,6 +3192,7 @@ int main()
     testSmallSystems();
     testDeliverables();
     testStageAlignment();
+    testChannelMetadata();
 
     std::printf ("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

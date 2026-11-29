@@ -1216,7 +1216,7 @@ void MainComponent::assignChannels (std::shared_ptr<std::vector<ReelSource>> ree
     auto& reel = (*reels)[next];
     const int n = reel.numChannels;
     auto window = std::make_shared<juce::AlertWindow> (tr ("Which channels are the screen and the LFE?"),
-                                                       reel.name + "\n" + juce::String (n) + tr (" channels, and the file does not say which is which. Choose L, C, R and LFE."),
+                                                       reel.name + "\n" + juce::String (n) + tr (" channels. ") + reel.why + "\n" + tr ("Choose L, C, R and LFE."),
                                                        juce::MessageBoxIconType::QuestionIcon);
     const char* names[] = { "L", "C", "R", "LFE" };
     juce::StringArray choices;

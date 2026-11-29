@@ -1038,11 +1038,28 @@ système), avec « Enregistrer le rapport... » pour le garder (HTML, plus un
 CSV et une EDL par bobine). Les contrôles dont le seuil est une hypothèse
 (LFE au-dessus de 120 Hz, infra) sortent en remarques, pas en défauts. Formats acceptés : WAV, BWF ou AIFF. Une bobine peut être :
 
-- un fichier multicanal : les voies sont prises selon la disposition que le
-  fichier déclare (masque WAVE_FORMAT_EXTENSIBLE), sinon selon le format
-  choisi dans Source s'il a le même nombre de voies. Sinon, rien ne dit où
-  sont l'écran et le LFE : l'app demande quelles voies sont L, C, R et LFE
-  au lieu de deviner. Deux voies sont prises comme L et R, une comme C. Le
+- un fichier multicanal : les voies sont prises selon ce que le fichier
+  déclare lui-même (`core/ChannelMetadata`), lu dans les blocs du fichier
+  (WAV, BWF, RF64, BW64), par ordre de priorité :
+  1. les métadonnées **ADM** (bloc `chna`, pistes, et `axml`, UIT-R BS.2076 ;
+     BW64, UIT-R BS.2088) : le `speakerLabel` ou le nom de l'audioChannelFormat
+     de chaque piste (M+030, M−030, M+000, LFE1 de l'UIT-R BS.2051, ou les
+     noms Dolby RoomCentricLeft...), sans `axml` les définitions communes de
+     l'UIT-R BS.2094 (AC_00010001 à 04 : gauche, droite, centre, LFE) ; un
+     objet n'est pas une voie du lit ;
+  2. les noms de pistes **iXML** (TRACK_LIST, INTERLEAVE_INDEX et NAME, écrits
+     par les enregistreurs et les stations), y compris un nom qui finit par la
+     voie (« Print_L », « Stem C ») ;
+  3. le **masque de canaux** WAVE_FORMAT_EXTENSIBLE (un bit par enceinte, les
+     voies dans l'ordre des bits). Sans masque, le fichier ne déclare rien :
+     aucune disposition par défaut n'est supposée.
+
+  Une déclaration ne compte que si elle nomme L, C, R et le LFE une fois
+  chacun. Si deux déclarations complètes se contredisent (par exemple des
+  noms iXML en ordre film et un masque en ordre WAV), l'app ne choisit pas :
+  elle montre la contradiction et demande. Si le fichier ne déclare rien, le
+  format choisi dans Source n'est qu'une proposition : l'app demande aussi.
+  Deux voies sont prises comme L et R, une comme C. Le
   rapport donne la voie prise pour chacun, et le grave (20–120 Hz, RMS) de
   chacune ; il avertit quand les voies prises pour l'écran n'ont presque pas
   de grave (30 dB sous le LFE, ou sous −90 dBFS) ;
