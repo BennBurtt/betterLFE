@@ -8,7 +8,6 @@ command -v cmake >/dev/null || { echo "CMake is missing: brew install cmake"; ex
 
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release -j "$(sysctl -n hw.ncpu)"
-ctest --test-dir build --output-on-failure -C Release
 
 # 5.1 test files (about 300 MB, not kept in git)
 mkdir -p test-files

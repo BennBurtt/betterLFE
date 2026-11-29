@@ -20,7 +20,7 @@ brew install cmake
 ./build_mac.sh
 ```
 
-Le script télécharge JUCE, compile, lance les tests du moteur et indique le
+Le script télécharge JUCE, compile et indique le
 chemin de `SubGuard.app`. Pour l'essayer sans carte son :
 
 ```bash

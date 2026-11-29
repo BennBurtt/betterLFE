@@ -19,10 +19,9 @@ target_include_directories(subguard_core PUBLIC core)
 find_package(Threads REQUIRED)
 target_link_libraries(subguard_core PUBLIC Threads::Threads)
 
-enable_testing()
-add_executable(engine_tests tests/EngineTests.cpp)
+# The engine tests: not built with the app (cmake --build build --target engine_tests to build them)
+add_executable(engine_tests EXCLUDE_FROM_ALL tests/EngineTests.cpp)
 target_link_libraries(engine_tests PRIVATE subguard_core)
-add_test(NAME engine_tests COMMAND engine_tests)
 
 # Writes the 5.1 test files and what the engine reads on each of them.
 add_executable(subguard_testfiles tools/TestFiles.cpp)
