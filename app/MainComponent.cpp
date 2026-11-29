@@ -1817,6 +1817,7 @@ void MainComponent::timerCallback()
 
         // Playback chains, robustness, LFE dependence, overlap
         ChainsInfo info;
+        simulator.setEarStep (dt);      // the ear's time behaviour (Moore et al. 2018)
         info.translation = simulator.compute (measured, currentLevel(), lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0);
 
         // Room Sim: a window only, outside the score; computed when shown

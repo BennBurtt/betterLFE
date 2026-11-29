@@ -75,13 +75,17 @@ struct Settings
     double lfeGainDb = 0.0;      // e.g. +10 for the cinema in-band gain
     double tauSpectrum = 0.15;   // averaging of the displayed spectra (s)
     double tauCorrelation = 2.0; // averaging of the correlation statistics (s)
-    // Averaging behind the playback chains and the robustness score (s). An
-    // exponential average of time constant tau has the variance of a
-    // rectangular window of 2 tau: 1.5 s matches the 3 s short-term window of
-    // EBU Tech 3341. Checked against a time-domain reference: unbiased, about
-    // 0.5 dB standard deviation per band on noise; 0.2 s gave 1.2 dB and
-    // underestimated deep cancellations by 1 dB.
+    // The playback chains are worked out from two averages. What plays (the
+    // power of L, C, R and the LFE) is read on the analysis window being
+    // played, tauEar: the ear's time behaviour is applied afterwards, in
+    // loudness (PlaybackSimulator, Moore et al. 2018). How the channels relate
+    // (their complex coherences) is a property of the mix, estimated over
+    // tauSimulation: an exponential average of time constant tau has the
+    // variance of a rectangular window of 2 tau; 1.5 s matches the 3 s
+    // short-term window of EBU Tech 3341. Checked against a time-domain
+    // reference (tests, timedomain).
     double tauSimulation = 1.5;
+    double tauEar = 0.1;
 };
 
 struct Analysis
@@ -195,6 +199,7 @@ private:
 
     std::vector<double> specPower;                        // [bin * 2]: facade, LFE
     std::vector<double> stats, fastStats, now;            // [bin * statCount], see .cpp
+    std::vector<double> earStats;                         // [bin * 5]: L, C, R, (facade), LFE powers at tauEar
     std::vector<double> m1Fast, m2Fast;                   // [grid]
     std::vector<double> m1Screen, m2Screen;               // [grid], for the screen's own chance level
     std::vector<double> m1, m2;                           // [grid * 4]

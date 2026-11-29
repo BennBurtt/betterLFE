@@ -2387,6 +2387,7 @@ static void testTimeDomainReference()
     LfeEngine e (sampleRate, 1.0, 0.0);
     PlaybackSimulator sim;
     sim.tuning.audibility = false;
+    sim.setEarStep (2.0 * blockSize / sampleRate);     // read as the app reads: following the ear
     const double lfeGainDb = 10.0, lfeGain = std::pow (10.0, lfeGainDb / 20.0);
     Translation t;
     std::vector<std::array<double, 4>> sums, squares;
@@ -2565,12 +2566,29 @@ static void testCalibrationAndIso226()
         Scene s;
         s.c.assign (x.begin(), x.end());
         LfeEngine e (sampleRate, 1.0, 0.0);
-        run (e, s);
-        const auto t = sim.compute (e.result());
+        PlaybackSimulator follower;
+        follower.setEarStep (2.0 * blockSize / sampleRate);
+        double power[4] = {};
+        int count = 0;
+
+        // The level read moment by moment, following the ear, then its mean (in power) over the noise
+        run (e, s, {}, [&] (double at)
+        {
+            const auto now = follower.compute (e.result());
+
+            if (at < 2.0)
+                return;
+
+            for (int b = 0; b < 4; ++b)
+                power[b] += std::pow (10.0, now.bandSplDb[(size_t) b] / 10.0);
+            ++count;
+        });
+
         double worst = 0.0;
 
         for (int b = 0; b < 4; ++b)
-            worst = std::max (worst, std::abs (t.bandSplDb[(size_t) b] - (85.0 + 20.0 + 10.0 * std::log10 (2.0 * p[(size_t) b] / ((double) n * (double) n)))));
+            worst = std::max (worst, std::abs (10.0 * std::log10 (power[b] / std::max (count, 1))
+                                               - (85.0 + 20.0 + 10.0 * std::log10 (2.0 * p[(size_t) b] / ((double) n * (double) n)))));
 
         std::printf ("  noise, four bands: within %.2f dB of the FFT\n", worst);
         check (worst < 0.5, "band levels of noise match the FFT within 0.5 dB", worst);

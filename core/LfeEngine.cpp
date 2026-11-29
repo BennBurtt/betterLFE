@@ -355,6 +355,7 @@ void LfeEngine::configure (double windowSeconds)
     specPower.assign (nb * 2, 0.0);
     stats.assign (nb * statCount, 0.0);
     fastStats.assign (nb * statCount, 0.0);
+    earStats.assign (nb * 5, 0.0);
     m1Fast.assign (gridPoints, 0.0);
     m2Fast.assign (gridPoints, 0.0);
     out.matrix.sigma.assign (gridPoints, 1.0);
@@ -536,6 +537,7 @@ bool LfeEngine::analyze (const Settings& settings)
     const double aCorr = 1.0 - std::exp (-dt / tauCorr);
     const double tauFast = std::max (settings.tauSimulation, 1e-3);
     const double aFast = 1.0 - std::exp (-dt / tauFast);
+    const double aEar = 1.0 - std::exp (-dt / std::max (settings.tauEar, 1e-3));
 
     for (size_t i = 0; i < nb; ++i)
     {
@@ -583,6 +585,9 @@ bool LfeEngine::analyze (const Settings& settings)
             fastStats[i * statCount + (size_t) j] += aFast * (row[j] - fastStats[i * statCount + (size_t) j]);
         }
 
+        for (int j = 0; j < 5; ++j)
+            earStats[i * 5 + (size_t) j] += aEar * (row[statPower + j] - earStats[i * 5 + (size_t) j]);
+
         specPower[i * 2] += aSpec * (row[statPower + pairFacade] - specPower[i * 2]);
         specPower[i * 2 + 1] += aSpec * (row[statPower + 4] - specPower[i * 2 + 1]);
 
@@ -597,7 +602,7 @@ bool LfeEngine::analyze (const Settings& settings)
     for (size_t g = 0; g < kernels.size(); ++g)
     {
         const auto& kernel = kernels[g];
-        double sm[statCount] = {}, fast[statCount] = {}, smNow[5] = {}, fastNow[5] = {};
+        double sm[statCount] = {}, fast[statCount] = {}, smNow[5] = {}, fastNow[5] = {}, ear[5] = {};
 
         for (size_t k = 0; k < kernel.weights.size(); ++k)
         {
@@ -626,7 +631,10 @@ bool LfeEngine::analyze (const Settings& settings)
                 fast[j] += w * quick[j];
 
             for (int j = 0; j < 5; ++j)
+            {
                 fastNow[j] += w * row[j];
+                ear[j] += w * earStats[bin * 5 + (size_t) j];
+            }
         }
 
         const double pl = sm[statPower + 4];
@@ -637,20 +645,33 @@ bool LfeEngine::analyze (const Settings& settings)
         {
             const double gf2 = facadeGain * facadeGain, gl = lfeGain;
             auto& m = out.matrix;
-            m.pF[g] = fast[statPower + pairFacade] / gf2;
-            m.pLfe[g] = fast[statPower + 4] / (gl * gl);
-            m.pL[g] = fast[statPower] / gf2;
-            m.pC[g] = fast[statPower + 1] / gf2;
-            m.pR[g] = fast[statPower + 2] / gf2;
-            m.reLC[g] = fast[statLC] / gf2;
-            m.reRC[g] = fast[statRC] / gf2;
-            m.cFLfe[g] = std::complex<double> (fast[statRe + pairFacade], fast[statIm + pairFacade]) / (facadeGain * gl);
-            m.cLC[g] = std::complex<double> (fast[statLC], fast[statLCi]) / gf2;
-            m.cCR[g] = std::conj (std::complex<double> (fast[statRC], fast[statRCi])) / gf2;
-            m.cLR[g] = std::complex<double> (fast[statLR], fast[statLRi]) / gf2;
-            m.cLLfe[g] = std::complex<double> (fast[statRe], fast[statIm]) / (facadeGain * gl);
-            m.cCLfe[g] = std::complex<double> (fast[statRe + 1], fast[statIm + 1]) / (facadeGain * gl);
-            m.cRLfe[g] = std::complex<double> (fast[statRe + 2], fast[statIm + 2]) / (facadeGain * gl);
+
+            // What plays, on the window being played; how the channels relate (complex
+            // coherence), over tauSimulation. Each cross term is the relation applied to
+            // the powers playing now; the screen sum is rebuilt from them, so the matrix
+            // stays consistent (a sum of filtered channels never has a negative power).
+            const double nowL = ear[0] / gf2, nowC = ear[1] / gf2, nowR = ear[2] / gf2, nowLfe = ear[4] / (gl * gl);
+            const double fl = fast[statPower], fc = fast[statPower + 1], fr = fast[statPower + 2], fw = fast[statPower + 4];
+            const auto relate = [] (std::complex<double> cross, double pa, double pb, double nowA, double nowB)
+            {
+                const double norm = std::sqrt (pa * pb);
+                return norm > 0.0 ? cross / norm * std::sqrt (nowA * nowB) : std::complex<double>();
+            };
+
+            m.pL[g] = nowL;
+            m.pC[g] = nowC;
+            m.pR[g] = nowR;
+            m.pLfe[g] = nowLfe;
+            m.cLC[g] = relate (std::complex<double> (fast[statLC], fast[statLCi]), fl, fc, nowL, nowC);
+            m.cCR[g] = relate (std::conj (std::complex<double> (fast[statRC], fast[statRCi])), fc, fr, nowC, nowR);
+            m.cLR[g] = relate (std::complex<double> (fast[statLR], fast[statLRi]), fl, fr, nowL, nowR);
+            m.cLLfe[g] = relate (std::complex<double> (fast[statRe], fast[statIm]), fl, fw, nowL, nowLfe);
+            m.cCLfe[g] = relate (std::complex<double> (fast[statRe + 1], fast[statIm + 1]), fc, fw, nowC, nowLfe);
+            m.cRLfe[g] = relate (std::complex<double> (fast[statRe + 2], fast[statIm + 2]), fr, fw, nowR, nowLfe);
+            m.reLC[g] = m.cLC[g].real();
+            m.reRC[g] = m.cCR[g].real();
+            m.pF[g] = std::max (0.0, nowL + nowC + nowR + 2.0 * (m.cLC[g].real() + m.cLR[g].real() + m.cCR[g].real()));
+            m.cFLfe[g] = m.cLLfe[g] + m.cCLfe[g] + m.cRLfe[g];
 
             const double q = std::sqrt (fastNow[pairFacade] * fastNow[4]);
             double& a1 = m1Fast[g];
@@ -720,6 +741,7 @@ void LfeEngine::resetCorrelation()
 {
     std::fill (stats.begin(), stats.end(), 0.0);
     std::fill (fastStats.begin(), fastStats.end(), 0.0);
+    std::fill (earStats.begin(), earStats.end(), 0.0);
     std::fill (m1.begin(), m1.end(), 0.0);
     std::fill (m2.begin(), m2.end(), 0.0);
     std::fill (m1Fast.begin(), m1Fast.end(), 0.0);

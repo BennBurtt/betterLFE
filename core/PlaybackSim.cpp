@@ -199,6 +199,85 @@ std::array<double, 28> PlaybackSimulator::bassThirdLevels (const double* powers,
     return levels;
 }
 
+namespace
+{
+    // Loudness of each rating band against its level, flat over its third octaves (ISO 532-1)
+    struct BandLoudnessTable
+    {
+        static constexpr double lowDb = -20.0, stepDb = 0.25;
+        static constexpr int size = 601;                    // -20 .. 130 dB SPL
+        std::array<std::array<double, size>, ChainResult::numBands> sone {};
+
+        BandLoudnessTable()
+        {
+            for (int b = 0; b < ChainResult::numBands; ++b)
+            {
+                std::vector<int> thirds;
+
+                for (int k = 0; k < PlaybackSimulator::numBassThirds; ++k)
+                {
+                    const double centre = Loudness532::centreHz()[(size_t) k];
+                    if (centre >= PlaybackSimulator::bandLimits[b] && centre < PlaybackSimulator::bandLimits[b + 1])
+                        thirds.push_back (k);
+                }
+
+                for (int i = 0; i < size; ++i)
+                {
+                    std::array<double, Loudness532::numThirdOctaves> levels;
+                    levels.fill (-100.0);
+                    const double each = lowDb + stepDb * i - 10.0 * std::log10 ((double) std::max ((size_t) 1, thirds.size()));
+
+                    for (int k : thirds)
+                        levels[(size_t) k] = each;
+
+                    sone[(size_t) b][(size_t) i] = Loudness532::loudness (levels, true);
+                }
+
+                for (int i = 1; i < size; ++i)      // monotonic, for the inverse
+                    sone[(size_t) b][(size_t) i] = std::max (sone[(size_t) b][(size_t) i], sone[(size_t) b][(size_t) i - 1]);
+            }
+        }
+
+        static const BandLoudnessTable& get()       { static const BandLoudnessTable t; return t; }
+    };
+}
+
+double PlaybackSimulator::bandLoudness (int band, double splDb)
+{
+    const auto& t = BandLoudnessTable::get().sone[(size_t) std::clamp (band, 0, ChainResult::numBands - 1)];
+    const double x = (splDb - BandLoudnessTable::lowDb) / BandLoudnessTable::stepDb;
+
+    if (! (x > 0.0))
+        return t[0];
+    if (x >= BandLoudnessTable::size - 1)
+        return t[BandLoudnessTable::size - 1];
+
+    const int i = (int) x;
+    return t[(size_t) i] + (x - i) * (t[(size_t) i + 1] - t[(size_t) i]);
+}
+
+double PlaybackSimulator::bandLevelOf (int band, double sone)
+{
+    const auto& t = BandLoudnessTable::get().sone[(size_t) std::clamp (band, 0, ChainResult::numBands - 1)];
+    const auto it = std::lower_bound (t.begin(), t.end(), sone);
+
+    if (it == t.begin())
+        return BandLoudnessTable::lowDb;
+    if (it == t.end())
+        return BandLoudnessTable::lowDb + BandLoudnessTable::stepDb * (BandLoudnessTable::size - 1);
+
+    const int i = (int) (it - t.begin());
+    const double a = t[(size_t) i - 1], b = t[(size_t) i];
+    return BandLoudnessTable::lowDb + BandLoudnessTable::stepDb * ((i - 1) + (b > a ? (sone - a) / (b - a) : 0.0));
+}
+
+double PlaybackSimulator::earFollow (double& state, double now, double step)
+{
+    const double t = now > state ? earAttackSeconds : earReleaseSeconds;
+    state += (1.0 - std::exp (-step / t)) * (now - state);
+    return state;
+}
+
 double PlaybackSimulator::expandedUncertaintyDb (int band, bool absoluteLevel)
 {
     const double u = measurementUncertaintyDb[std::clamp (band, 0, ChainResult::numBands - 1)];
@@ -654,7 +733,10 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
     t.hasBass = weightTotal > 0.0 && (std::max (screenTotal, screenChannels) + lfeTotal) / weightTotal > silencePower;
 
     if (! t.hasBass)
+    {
+        ear.primed = false;     // silence: the ear starts again with the next sound
         return t;
+    }
 
     t.lfeShare = lfeTotal / (lfeTotal + screenTotal + 1e-60);
     t.lfeBalanceDb = std::clamp (10.0 * std::log10 ((lfeTotal + 1e-60) / (screenTotal + 1e-60)), -60.0, 60.0);
@@ -674,6 +756,50 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         const double rms = meanPower * (bandLimits[b + 1] - bandLimits[b]) * a.windowSeconds / 3.0;    // Hann window
         return tuning.listeningLevelDbC + (10.0 * std::log10 (rms + 1e-30) - referenceDbfs);
     };
+
+    // The ear's time behaviour (see earAttackSeconds): each band of what is heard, followed in
+    // loudness, and turned back into the power that loudness has.
+    const bool following = earStep > 0.0;
+
+    if (following && (! ear.primed || ear.chains.size() != t.chains.size()))
+    {
+        ear = {};
+        ear.chains.assign (t.chains.size(), {});
+        ear.chainSone.assign (t.chains.size(), 0.0);
+    }
+
+    const auto follow = [&] (int b, double power, double& state)
+    {
+        const double now = power > 0.0 ? bandLoudness (b, splOf (b, power)) : 0.0;
+
+        if (! ear.primed)
+            state = now;
+        else
+            earFollow (state, now, earStep);
+
+        // The model follows the loudness of a sound that is heard. A band under the threshold
+        // now has no loudness (0 sone) and so no level to give back: it is read as played.
+        if (now <= 1e-4 || state <= 1e-4)
+            return power;
+
+        // The power whose level has the loudness followed (splOf is a level of 10 log10 power plus a constant)
+        return std::pow (10.0, (bandLevelOf (b, state) - splOf (b, 1.0)) / 10.0);
+    };
+
+    double referenceOffsetDb[numBands] = {};
+
+    if (following)
+    {
+        referenceTotal = 0.0;
+
+        for (int b = 0; b < numBands; ++b)
+        {
+            const double heard = follow (b, reference[b], ear.reference[(size_t) b]);
+            referenceOffsetDb[b] = reference[b] > 0.0 && heard > 0.0 ? 10.0 * std::log10 (heard / reference[b]) : 0.0;
+            reference[b] = heard;
+            referenceTotal += heard;
+        }
+    }
 
     double lfeHeardSum[numBands] = {}, lfeHeardWeight[numBands] = {};
 
@@ -702,7 +828,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             }
 
         const double rms = (weight > 0.0 ? sum / weight : 0.0) * erb * a.windowSeconds / 3.0;     // Hann window
-        const double level = tuning.listeningLevelDbC + (10.0 * std::log10 (rms + 1e-30) - referenceDbfs);
+        const double level = tuning.listeningLevelDbC + (10.0 * std::log10 (rms + 1e-30) - referenceDbfs) + referenceOffsetDb[b];
         t.audibilityProfile[(size_t) b].push_back ({ hz * referencePower[g], hz, level });
 
         // The LFE alone, the same way
@@ -790,6 +916,13 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         }
 
         t.referenceSone = Loudness532::loudness (thirdLevels (referenceThirds, 0.0), true);
+
+        if (following)
+        {
+            if (! ear.primed)
+                ear.referenceSone = t.referenceSone;
+            t.referenceSone = earFollow (ear.referenceSone, t.referenceSone, ear.primed ? earStep : 0.0);
+        }
         const double up = Loudness532::loudness (thirdLevels (referenceThirds, tolerance), true);
         const double down = Loudness532::loudness (thirdLevels (referenceThirds, -tolerance), true);
         toleranceUp = std::log2 ((up + 1e-9) / (t.referenceSone + 1e-9));
@@ -846,6 +979,17 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
             if (const int k = thirdOf (hz); k >= 0)
                 thirds[k] += hz * std::max (power, 0.0);
+        }
+
+        if (following)
+        {
+            total = 0.0;
+
+            for (int b = 0; b < numBands; ++b)
+            {
+                band[b] = follow (b, band[b], ear.chains[k][(size_t) b]);
+                total += band[b];
+            }
         }
 
         chain.changeDb = limited ((total + 1e-60) / (referenceTotal + 1e-60));
@@ -927,10 +1071,20 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         // Zwicker model: the playback systems are rated on the loudness of the whole bass (the
         // stereo downmix keeps its band-by-band rating: its infra-bass weight is per band)
         if (t.zwicker && ! isStereo)
+        {
+            double sone = Loudness532::loudness (thirdLevels (thirds, 0.0), true);
+
+            if (following)
+            {
+                if (! ear.primed)
+                    ear.chainSone[k] = sone;
+                sone = earFollow (ear.chainSone[k], sone, ear.primed ? earStep : 0.0);
+            }
+
             chain.penalty = heardAtAll >= Verdict::heardGate
-                              ? (100.0 - zwickerScore (Loudness532::loudness (thirdLevels (thirds, 0.0), true), t.referenceSone,
-                                                       toleranceUp, toleranceDown, chain.loudnessRatio)) / 100.0
+                              ? (100.0 - zwickerScore (sone, t.referenceSone, toleranceUp, toleranceDown, chain.loudnessRatio)) / 100.0
                               : 0.0;
+        }
 
         if (t.zwicker && ! isStereo)
             chain.penaltyUpper = chain.penaltyLower = chain.penalty;    // one loudness for the whole bass: no band reading to move
@@ -1048,6 +1202,9 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         if (screen * scale > 1e-18 && lfe * scale > 1e-18)
             o.amount = std::clamp (1.0 - std::abs (o.screenDb - o.lfeDb) / overlapWindowDb, 0.0, 1.0);
     }
+
+    if (following)
+        ear.primed = true;
 
     // Nothing in the LFE: in every band, the LFE alone is not heard by the median listener
     // (ISO 226:2023, ISO 28961) and, in whatever phase, it cannot move the screen's bass by

@@ -107,6 +107,7 @@ ReelReport OfflineAnalyzer::analyse (const std::string& name, double sampleRate,
                                                         : std::max (settings.engine.tauCorrelation, 2.0 * settings.engine.tauSimulation);
     const long long evalFrames = std::max (1LL, (long long) std::llround (settings.evaluateSeconds * sampleRate));
     const double evalSeconds = (double) evalFrames / sampleRate;
+    sim.setEarStep (evalSeconds);      // the ear's time behaviour, one value every evalSeconds
     constexpr int block = 8192;
     std::vector<float> buffer ((size_t) block * numChannels);
     long long done = 0, sinceEval = 0, sinceProgress = 0;
