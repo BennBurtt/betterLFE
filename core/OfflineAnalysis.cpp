@@ -519,7 +519,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
 
         if (w.levelDependence > 0.0)
             parts.push_back ({ scoreOf (w.levelDependence),
-                               T ("subwoofer 1 to 3 dB off its level: the bass moves ", "sub décalé de 1 à 3 dB : le grave bouge de ")
+                               T ("subwoofer 1 to 3 dB off its level: the bass heard moves ", "sub décalé de 1 à 3 dB : le grave entendu bouge de ")
                                + (w.levelScoredDb >= 0.0 ? "+" : "") + number (w.levelScoredDb, 1)
                                + T (" dB more than expected (worst case)", " dB de plus que prévu (pire cas)") });
 
@@ -599,7 +599,7 @@ std::string OfflineAnalyzer::htmlReport (const std::vector<ReelReport>& reels, F
         d += "<tr><td>" + T ("Downmix without LFE (ST 202)", "Repli sans LFE (ST 202)") + "</td>" + scoreCell (t.dependence) + "<td>"
              + heard + number (t.downmixChangeDb, 1, true) + " dB</td></tr>";
         d += "<tr><td>" + T ("Subwoofer 1 to 3 dB off its level", "Sub décalé de 1 à 3 dB") + "</td>" + scoreCell (t.levelDependence) + "<td>"
-             + T ("the bass moves ", "le grave bouge de ") + number (t.levelScoredDb, 1, true) + T (" dB more than expected (worst case)", " dB de plus que prévu (pire cas)")
+             + T ("the bass heard moves ", "le grave entendu bouge de ") + number (t.levelScoredDb, 1, true) + T (" dB more than expected (worst case)", " dB de plus que prévu (pire cas)")
              + "</td></tr></table>";
 
         // Band by band

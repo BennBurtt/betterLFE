@@ -1361,7 +1361,7 @@ float ChainsView::render (juce::Graphics& g, float totalWidth) const
                                        + juce::String (juce::roundToInt (100.0 * t.lfeShare)) + tr (" % of the bass")
                                    : none,
           t.hasBass && t.dependence > 0.505);
-    line (readLabels[3], t.hasBass ? scoreOf (t.levelDependence) + tr ("; the bass moves ") + signedDb (t.levelScoredDb)
+    line (readLabels[3], t.hasBass ? scoreOf (t.levelDependence) + tr ("; the bass heard moves ") + signedDb (t.levelScoredDb)
                                        + tr (" more than expected (worst case)")
                                    : none,
           t.hasBass && t.levelDependence > 0.505);

@@ -398,10 +398,12 @@ public:
     // that what is heard follows the sound as the ear does. 0 (default): each compute stands
     // alone, the sound as it is now (the integrated measurement, the tests).
     void setEarStep (double seconds) const          { earStep = seconds; }
-    void resetEar() const                           { ears.clear(); }
+    void resetEar() const                           { ears.clear(); levelEars.clear(); }
 
 private:
     mutable std::vector<MooreLoudness::Ear> ears;   // [0] the reference, [1 + k] playback system k
+    static constexpr size_t levelEarsPerChain = 2 + 2 * numLevelSteps;     // unrelated, system, then moved and expected per level
+    mutable std::vector<MooreLoudness::Ear> levelEars;      // [k * levelEarsPerChain + ...]: the subwoofer off its level
     mutable double earStep = 0.0;
 
     void computeOthers (const Analysis&, Translation&, Level, double lfeGain, const double* approved, double approvedTotal,

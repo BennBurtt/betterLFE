@@ -336,7 +336,7 @@ namespace
             { "; bass heard ", " ; grave entendu " },
             { "; LFE ", " ; LFE " },
             { " against the screen, carries ", " face à l'écran, porte " },
-            { "; the bass moves ", " ; le grave bouge de " },
+            { "; the bass heard moves ", " ; le grave entendu bouge de " },
             { " more than expected (worst case)", " de plus que prévu (pire cas)" },
             { "Moore et al., ISO 532-3: the whole bass as heard (long-term loudness)", "Moore et al., ISO 532-3 : tout le grave tel qu'entendu (sonie long terme)" },
             { " % of the bass", " % du grave" },

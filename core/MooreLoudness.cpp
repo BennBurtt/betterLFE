@@ -433,6 +433,81 @@ MooreLoudness::Pattern excitationWith (const std::vector<MooreLoudness::Componen
 }
 }
 
+MooreLoudness::ExcitationMap MooreLoudness::excitationMap (const std::vector<Component>& shapes, bool diffuse, double highestHz)
+{
+    // The same filters as excitationWith: the lower slope at a component set by the level per ERB there
+    const auto& filt = Filters::get();
+    const size_t n = shapes.size();
+    ExcitationMap map;
+    map.hz.resize (n);
+    std::vector<double> transfer (n), intensity (n), perErb (n), sums (n, 0.0);
+
+    for (size_t j = 0; j < n; ++j)
+    {
+        map.hz[j] = shapes[j].hz;
+        transfer[j] = std::pow (10.0, transferDb (shapes[j].hz, diffuse) / 10.0);
+        intensity[j] = std::pow (10.0, shapes[j].levelDb / 10.0) * transfer[j];
+    }
+
+    for (size_t i = 0; i < n; ++i)
+    {
+        const double p = pOf (shapes[i].hz);
+
+        for (size_t j = 0; j < n; ++j)
+        {
+            const double g = (shapes[j].hz - shapes[i].hz) / shapes[i].hz;
+            if (g <= 4.0)
+                sums[j] += weight (p, g) * intensity[i];
+        }
+    }
+
+    for (size_t j = 0; j < n; ++j)
+        perErb[j] = 10.0 * std::log10 (std::max (sums[j], 1e-300));
+
+    while (map.filters < numFilters && filt.hz[(size_t) map.filters] <= highestHz)
+        ++map.filters;
+
+    map.w.assign ((size_t) map.filters * n, 0.0);
+    const double p1000 = pOf (1000.0);
+
+    for (int k = 0; k < map.filters; ++k)
+    {
+        const double fc = filt.hz[(size_t) k], pu = filt.p[(size_t) k];
+
+        for (size_t j = 0; j < n; ++j)
+        {
+            const double g = (shapes[j].hz - fc) / fc;
+            if (g > 4.0)
+                continue;
+
+            const double p = shapes[j].hz >= fc ? pu : pu - 0.35 * (pu / p1000) * (perErb[j] - 51.0);
+            map.w[(size_t) k * n + j] = weight (p, g) * transfer[j];
+        }
+    }
+
+    return map;
+}
+
+MooreLoudness::Pattern MooreLoudness::excitationFrom (const ExcitationMap& map, const std::vector<double>& intensities)
+{
+    Pattern e;
+    e.fill (-100.0);
+    const size_t n = map.hz.size();
+
+    for (int k = 0; k < map.filters; ++k)
+    {
+        double sum = 0.0;
+        const double* w = &map.w[(size_t) k * n];
+
+        for (size_t j = 0; j < n && j < intensities.size(); ++j)
+            sum += w[j] * std::max (intensities[j], 0.0);
+
+        e[(size_t) k] = 10.0 * std::log10 (std::max (sum, 1e-10));
+    }
+
+    return e;
+}
+
 double MooreLoudness::specificAt (int k, double excitationDb)
 {
     const auto& filt = Filters::get();
@@ -487,6 +562,16 @@ double MooreLoudness::excitationFor (int k, double specific)
     const int i = (int) (it - t.begin());
     const double a = t[(size_t) i - 1], b = t[(size_t) i];
     return SpecificTable::lowDb + SpecificTable::stepDb * ((i - 1) + (b > a ? (specific - a) / (b - a) : 0.0));
+}
+
+MooreLoudness::Pattern MooreLoudness::specificLoudness (const Pattern& excitationDb, int filters)
+{
+    Pattern n {};
+
+    for (int k = 0; k < std::min (filters, numFilters); ++k)
+        n[(size_t) k] = specificAt (k, excitationDb[(size_t) k]);
+
+    return n;
 }
 
 MooreLoudness::Pattern MooreLoudness::specificLoudness (const Pattern& excitationDb)

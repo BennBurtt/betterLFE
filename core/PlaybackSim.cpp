@@ -657,6 +657,8 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
     {
         for (auto& e : ears)
             e.reset();      // silence: the ear starts again with the next sound
+        for (auto& e : levelEars)
+            e.reset();
         return t;
     }
 
@@ -801,6 +803,24 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
         return 0.5 * std::erfc (-z / std::sqrt (2.0));
     };
 
+    // The intensity in the sound field of a grid point's power (as the components below), and the
+    // loudness of an excitation moved by the expanded uncertainty (that of the band a filter is centred
+    // in, the 20-30 Hz one under 60 Hz)
+    const double fieldScale = std::pow (10.0, (tuning.listeningLevelDbC - referenceDbfs) / 10.0) * a.windowSeconds / 3.0;
+    const auto fieldIntensity = [&] (size_t g)
+    {
+        const double lo = g > 0 ? a.grid[g - 1] : a.grid[g], hi = g + 1 < n ? a.grid[g + 1] : a.grid[g];
+        return 0.5 * (hi - lo) * fieldScale;
+    };
+    const double uLow = expandedUncertaintyDb (0, false), uHigh = expandedUncertaintyDb (1, false);
+    const auto shiftedLoudness = [&] (const MooreLoudness::Pattern& e, double shift, int filters)
+    {
+        MooreLoudness::Pattern moved = e;
+        for (int i = 0; i < filters; ++i)
+            moved[(size_t) i] += shift * (MooreLoudness::filterHz (i) < 60.0 ? uLow : uHigh);
+        return MooreLoudness::dioticLoudness (MooreLoudness::specificLoudness (moved, filters));
+    };
+
     if (useMoore)
     {
         t.moore = true;
@@ -852,6 +872,8 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
 
         if (ears.size() != t.chains.size() + 1)
             ears.assign (t.chains.size() + 1, {});
+        if (levelEars.size() != t.chains.size() * levelEarsPerChain)
+            levelEars.assign (t.chains.size() * levelEarsPerChain, {});
 
         heardBy.resize (t.chains.size() + 1);
         const auto referenceAt = [&] (size_t g) { return referencePower[g]; };
@@ -1104,7 +1126,7 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
                 {
                     const double doublings = std::log2 (std::max (ratio, 1e-12));
                     const double per = doublings >= 0.0 ? mooreUp : mooreDown;
-                    chain.heardChangeDb = per > 1e-9 ? tolerance * doublings / per : 0.0;
+                    chain.heardChangeDb = per > 1e-9 ? std::clamp (tolerance * doublings / per, -changeLimitDb, changeLimitDb) : 0.0;
                 }
                 chain.penalty = (100.0 - score) / 100.0;
                 chain.penaltyUpper = counts ? (100.0 - (crosses ? 100.0 : std::max (withUp, withDown))) / 100.0 : 0.0;
@@ -1140,10 +1162,120 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             t.worstChain = (int) k;
         }
 
-        // Level dependence of this system: for each subwoofer level, the difference
-        // from what an unrelated LFE would give, band by band, rated as a playback
-        // system is (tolerance, a doubling of loudness for the full penalty, each band
-        // by its share of the heard bass); the worst case over systems and levels
+        // Level dependence of this system, with the ear (Moore): for each subwoofer level (1 to 3 dB
+        // off, within the subwoofer channel's tolerance, SMPTE ST 202 6.3), what the listener hears
+        // change against what an unrelated LFE would give. R = [N(system, sub off) / N(system)] /
+        // [N(unrelated, sub off) / N(unrelated)], each a long-term loudness; rated as a playback
+        // system (the ST 202 tolerance as the ear hears it); the worst case over systems and levels.
+        if (useMoore)
+        {
+            std::vector<double> screenI, lfeI, crossI;
+            std::vector<MooreLoudness::Component> shapes;
+            double lfeSum = 0.0;
+
+            for (size_t g = 0; g < n; ++g)
+            {
+                const double hz = a.grid[g];
+                if (bandOf (hz) < 0)
+                    continue;
+
+                const auto gain = gainsFor (chain, hz, lfeGain);
+                const double f = fieldIntensity (g);
+                const double s = f * std::norm (gain.screen) * m.pF[g], l = f * std::norm (gain.lfe) * m.pLfe[g];
+                const double x = f * 2.0 * (gain.screen * std::conj (gain.lfe) * cFL[g]).real();
+                screenI.push_back (s);
+                lfeI.push_back (l);
+                crossI.push_back (x);
+                lfeSum += l;
+                shapes.push_back ({ hz, 10.0 * std::log10 (std::max (s + l + x, 1e-30)) });
+            }
+
+            if (lfeSum > 0.0)
+            {
+                const auto map = MooreLoudness::excitationMap (shapes, true, MooreLoudness::bassHighestFilterHz);
+                const size_t base = k * levelEarsPerChain;
+                std::vector<double> now (screenI.size());
+
+                // The long-term loudness of intensities on ear `ear`; up and down: the ratio a shift of
+                // the excitation by the expanded uncertainty gives (as for the systems); heard: the share of
+                // listeners who hear it in its most heard filter
+                const auto listen = [&] (size_t ear, double* up, double* down, double* heard)
+                {
+                    const auto e = MooreLoudness::excitationFrom (map, now);
+                    const auto pattern = MooreLoudness::specificLoudness (e, map.filters);
+                    const double instant = MooreLoudness::dioticLoudness (pattern);
+                    auto& ar = levelEars[ear];
+                    const double longTerm = ar.step (pattern, earStep);
+
+                    if (up != nullptr)
+                    {
+                        *up = (shiftedLoudness (e, 1.0, map.filters) + 1e-12) / (instant + 1e-12);
+                        *down = (shiftedLoudness (e, -1.0, map.filters) + 1e-12) / (instant + 1e-12);
+                        *heard = 0.0;
+                        for (int i = 0; i < judgedFilters; ++i)
+                            *heard = std::max (*heard, filterHeard (i, ar.shortTerm[(size_t) i], 0.0));
+                    }
+
+                    return longTerm;
+                };
+
+                for (size_t j = 0; j < now.size(); ++j)
+                    now[j] = screenI[j] + lfeI[j];
+                const double unrelatedNow = listen (base, nullptr, nullptr, nullptr);
+
+                for (size_t j = 0; j < now.size(); ++j)
+                    now[j] = screenI[j] + lfeI[j] + crossI[j];
+                const double systemNow = listen (base + 1, nullptr, nullptr, nullptr);
+
+                for (int v = 0; v < numLevelSteps; ++v)
+                {
+                    const double gain = std::pow (10.0, levelSteps[v] / 20.0);
+                    double up = 1.0, down = 1.0, heard = 0.0;
+
+                    for (size_t j = 0; j < now.size(); ++j)
+                        now[j] = screenI[j] + gain * gain * lfeI[j] + gain * crossI[j];
+                    const double moved = listen (base + 2 + 2 * (size_t) v, &up, &down, &heard);
+
+                    for (size_t j = 0; j < now.size(); ++j)
+                        now[j] = screenI[j] + gain * gain * lfeI[j];
+                    const double expected = listen (base + 3 + 2 * (size_t) v, nullptr, nullptr, nullptr);
+
+                    const double r = ((moved + 1e-12) / (systemNow + 1e-12)) / ((expected + 1e-12) / (unrelatedNow + 1e-12));
+                    const bool counts = t.bassHeard >= Verdict::heardGate || heard >= Verdict::heardGate;
+                    double ratio = 1.0, dummy = 1.0;
+                    const double score = counts ? zwickerScore (r, 1.0, mooreUp, mooreDown, ratio) : 100.0;
+                    const double withUp = counts ? zwickerScore (r * up, 1.0, mooreUp, mooreDown, dummy) : 100.0;
+                    const double withDown = counts ? zwickerScore (r * down, 1.0, mooreUp, mooreDown, dummy) : 100.0;
+                    const bool crosses = (r * up - 1.0) * (r * down - 1.0) <= 0.0;
+                    const double scoreUpper = counts ? (crosses ? 100.0 : std::max (withUp, withDown)) : 100.0;
+                    const double scoreLower = std::min (withUp, withDown);
+
+                    // In dB as the tolerance scale reads it
+                    const double doublings = std::log2 (std::max (r, 1e-12));
+                    const double per = doublings >= 0.0 ? mooreUp : mooreDown;
+                    const double heardDb = counts && per > 1e-9 ? std::clamp (tolerance * doublings / per, -changeLimitDb, changeLimitDb) : 0.0;
+
+                    if (score < levelLowest)
+                    {
+                        levelLowest = score;
+                        levelScoredDb = heardDb;
+                    }
+
+                    levelWorst = std::max (levelWorst, chain.weight * (100.0 - score) / 100.0);
+                    levelUpper = std::max (levelUpper, chain.weight * (100.0 - scoreUpper) / 100.0);
+                    levelLower = std::max (levelLower, chain.weight * (100.0 - scoreLower) / 100.0);
+                    levelSum += std::abs (heardDb);
+                    ++t.levelScenarios;
+
+                    if (std::abs (heardDb) > std::abs (levelMax))
+                        levelMax = heardDb;
+                }
+            }
+        }
+        else
+        // Level dependence of this system, band model (the ear switched off): for each subwoofer
+        // level, the difference from what an unrelated LFE would give, band by band, rated as a
+        // playback system is; the worst case over systems and levels
         for (int v = 0; v < numLevelSteps; ++v)
         {
             const double gain = std::pow (10.0, levelSteps[v] / 20.0);
@@ -1241,13 +1373,62 @@ Translation PlaybackSimulator::compute (const Analysis& a, Level level, double l
             o.amount = std::clamp (1.0 - std::abs (o.screenDb - o.lfeDb) / overlapWindowDb, 0.0, 1.0);
     }
 
-    // Nothing in the LFE: in every band, the LFE alone is not heard by the median listener
-    // (ISO 226:2023, ISO 28961) and, in whatever phase, it cannot move the screen's bass by
-    // more than the expanded uncertainty of the measurement (the most an amplitude ratio r adds
-    // or takes: 20 log10 (1 + r) dB). There is then no LFE / screen relation to judge: no score
-    // (the readings above stay for display).
+    // Nothing in the LFE: the LFE alone is not heard by the median listener and, in whatever phase,
+    // it cannot move the screen's bass heard by more than the expanded uncertainty of the
+    // measurement. There is then no LFE / screen relation to judge: 100, "no LFE" (the readings
+    // above stay for display). With the ear (Moore) by default; band by band (ISO 226:2023,
+    // ISO 28961, at most 20 log10 (1 + r) dB for an amplitude ratio r) when it is switched off.
     bool lfeCounts = false;
 
+    // With the ear (Moore): the LFE alone heard in its most heard filter, or able, in whatever phase
+    // (each point's amplitudes added or opposed), to move the loudness of the screen's bass beyond what
+    // a shift of the excitation by the expanded uncertainty gives
+    if (useMoore && tuning.audibility)
+    {
+        std::vector<MooreLoudness::Component> lfeAlone, screenAlone;
+        std::vector<double> most, least, screenI;
+
+        for (size_t g = 0; g < n; ++g)
+        {
+            if (bandOf (a.grid[g]) < 0)
+                continue;
+
+            const double f = fieldIntensity (g), sc = f * m.pF[g], lf = f * lfeGain2 * m.pLfe[g];
+            if (lf > 0.0)
+                lfeAlone.push_back ({ a.grid[g], 10.0 * std::log10 (lf) });
+            screenAlone.push_back ({ a.grid[g], 10.0 * std::log10 (std::max (sc, 1e-30)) });
+            screenI.push_back (sc);
+            most.push_back (std::pow (std::sqrt (sc) + std::sqrt (lf), 2.0));
+            least.push_back (std::pow (std::sqrt (sc) - std::sqrt (lf), 2.0));
+        }
+
+        const auto heardIn = [&] (const MooreLoudness::Pattern& e)
+        {
+            double heard = 0.0;
+            const auto pattern = MooreLoudness::specificLoudness (e);
+            for (int i = 0; i < judgedFilters; ++i)
+                heard = std::max (heard, filterHeard (i, pattern[(size_t) i], 0.0));
+            return heard;
+        };
+
+        if (! lfeAlone.empty() && heardIn (MooreLoudness::excitationOf (lfeAlone, true, MooreLoudness::bassHighestFilterHz)) >= Verdict::heardGate)
+            lfeCounts = true;
+        else if (! lfeAlone.empty())
+        {
+            const auto map = MooreLoudness::excitationMap (screenAlone, true, MooreLoudness::bassHighestFilterHz);
+            const auto screenE = MooreLoudness::excitationFrom (map, screenI);
+            const auto loudness = [&] (const MooreLoudness::Pattern& e) { return MooreLoudness::dioticLoudness (MooreLoudness::specificLoudness (e, map.filters)); };
+            const double screenN = loudness (screenE);
+            const double up = (shiftedLoudness (screenE, 1.0, map.filters) + 1e-12) / (screenN + 1e-12);
+            const double down = (shiftedLoudness (screenE, -1.0, map.filters) + 1e-12) / (screenN + 1e-12);
+            const double louder = (loudness (MooreLoudness::excitationFrom (map, most)) + 1e-12) / (screenN + 1e-12);
+            const double quieter = (loudness (MooreLoudness::excitationFrom (map, least)) + 1e-12) / (screenN + 1e-12);
+            // The bass heard: the screen alone, the screen with the LFE in phase, or the reference
+            const double bassHeard = std::max ({ heardIn (screenE), heardIn (MooreLoudness::excitationFrom (map, most)), t.bassHeard });
+            lfeCounts = bassHeard >= Verdict::heardGate && (louder > up || quieter < down);
+        }
+    }
+    else
     for (int b = 0; b < numBands && ! lfeCounts; ++b)
     {
         if (lfeBand[b] <= 0.0)

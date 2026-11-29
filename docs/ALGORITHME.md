@@ -256,11 +256,10 @@ s'écarte-t-il de ce qui a été validé, selon la façon dont il est diffusé ?
 ### 3.2 Des dB à la sensation (ISO 226:2023)
 
 > **Le modèle « bandes ».** Ce qui suit ne note plus le mix : c'est l'oreille de
-> Moore (3.5 ter) qui juge les systèmes de lecture et le repli, en direct comme
-> dans le rapport. Le modèle par bande sert encore à l'affichage (tableau par
-> bande du rapport, tableau ISO 226 du panneau Dev), au juge « sub décalé de 1 à
-> 3 dB » (3.4) et au test « pas de LFE » (6 ter) ; ces deux usages sont signalés
-> dans les Limites.
+> Moore (3.5 ter) qui juge tout (systèmes de lecture, repli, sub décalé, test
+> « pas de LFE »), en direct comme dans le rapport. Le modèle par bande ne sert
+> plus qu'à l'affichage (tableau par bande du rapport, tableau ISO 226 du
+> panneau Dev) et au calcul si l'oreille est désactivée dans le code.
 
 Au-dessus de 40 phones, la sonie double tous les 10 phones (ISO 532-1 [33]).
 À 1 kHz cela fait 10 dB ; dans le grave, bien moins. Calcul à partir de la
@@ -407,21 +406,33 @@ RP 2096-1 § 8.6 [42][43]). Au-delà, la salle n'est plus conforme et n'est pas
 simulée. Avec un LFE sans rapport avec la façade, le grave suit simplement la
 somme des puissances : c'est attendu, tout comme un grave qui monte de 1 dB
 quand il est entièrement dans un LFE joué 1 dB plus fort. Ce qui compte est
-l'écart à cette attente, bande par bande :
+l'écart à cette attente, tel que l'oreille l'entend (Moore, 3.5 ter) :
 
-`écart = variation réelle − variation attendue d'un LFE sans rapport`
+`R = [N(système, sub décalé) / N(système)] / [N(LFE sans rapport, sub décalé) / N(LFE sans rapport)]`
 
-Chaque cas est noté avec le modèle par bande (3.5, échelle du score) : dans
-chaque bande entendue, l'écart à l'attente, contre la tolérance `T` et les dB
-qui doublent la sonie (ISO 226). **Ce juge n'est pas encore passé à l'oreille
-de Moore** (voir Limites). La dépendance au niveau est le pire cas (comme
+`N` est la sonie long terme du grave. Le « LFE sans rapport » est le même
+système sans le terme croisé écran / LFE.
+
+Chaque cas est noté comme un système de lecture (3.5 ter) : `R` en
+doublements de sonie, contre la tolérance ST 202 telle que l'oreille l'entend
+(100 sans écart, 50 à la tolérance, 0 un doublement au-delà), lu aussi avec
+l'incertitude élargie (6 ter). La dépendance au niveau est le pire cas (comme
 l'interaction), et entre au score avec un poids de 1 : un sub dans sa
 tolérance est un système de lecture conforme comme un autre. Sur le spectre,
-la ligne « LFE off level » donne l'écart qui fait ce score.
+la ligne « LFE off level » donne l'écart entendu qui fait ce score, en dB de
+l'échelle de tolérance.
 
-La valeur affichée est la **moyenne** de l'écart sur tous les cas calculés
-(16 systèmes × 6 niveaux, la bande la plus touchée de chaque cas), avec le
-**maximum** entre parenthèses.
+Calcul : pour chaque système, les filtres de l'oreille sont formés une fois
+sur le système tel qu'il joue, puis chaque niveau de sub est lu à travers eux
+(l'excitation est alors une somme pondérée des intensités : vérifié identique
+à l'excitation directe à 0,001 dB près). C'est la même approximation que pour
+les décalages de tolérance et d'incertitude : la pente basse des filtres, qui
+dépend du niveau, n'est pas recalculée pour 1 à 3 dB. Coût : l'analyse de
+fichiers tourne environ 9 fois plus vite que le temps réel. (Une version
+précédente notait ce juge bande par bande, avec ISO 226 : retirée.)
+
+La valeur affichée est la **moyenne** de l'écart entendu sur tous les cas
+calculés (16 systèmes × 6 niveaux), avec le **maximum** entre parenthèses.
 
 Un écart négatif est une annulation qui s'installe, un écart positif un grave
 qui sort d'une annulation. Les niveaux négatifs sont gardés : avec un LFE plus
@@ -606,6 +617,28 @@ référence, ce biais commun pèse peu ; il est donné tel quel.
 sa traduction Python vérifiée contre lui [58] ; les équations de sonie partielle
 de la thèse de Ward [60], qui les reproduit et en approche k par un polynôme.
 
+**Pourquoi Moore : comparaison dans le grave.** Trois modèles normalisés ont été
+passés sur des sons purs de 20 à 125 Hz : pour chacun, le niveau qui sonne aussi
+fort qu'un 1 kHz à 20, 40, 60 et 80 phones, comparé aux contours mesurés d'ISO
+226:2023 [14] (outil de comparaison hors de l'app ; ECMA-418-2 codé depuis le
+texte de la norme [61], sonie de base de sa clause 5, que la norme dit presque
+égale à sa sonie complète pour des sons purs ; calibrage vérifié : 1 kHz à
+40 dB, 0,97 sone_HMS).
+
+| Modèle | Écart à ISO 226:2023, 20–125 Hz, 20–80 phones | Pire écart | Filtres dans 20–120 Hz |
+|---|---|---|---|
+| Moore et al., ISO 532-3 (l'oreille de SubGUARD) | 3,4 dB RMS | 6,1 dB (50 Hz, 20 phones) | un tous les 0,25 Cam, environ 30 Hz de large, le plus bas à 48 Hz |
+| ECMA-418-2, modèle de Sottek | 7,9 dB RMS | 21 dB (20 Hz, 20 phones) | deux : 41 et 82 Hz, 82 Hz de large |
+| Zwicker, ISO 532-1 | 11,4 dB RMS | 14 dB | une bande critique pour 25–80 Hz |
+
+ECMA-418-2 est ajusté sur ISO 226:2003 mais, sous 40 Hz et à bas niveau, il
+entend le grave beaucoup plus fort que la norme (13 à 21 dB de trop à 20–31,5 Hz
+à 20 phones) ; ses filtres, calés sur l'échelle de Zwicker, sont trop larges
+pour séparer une annulation à 40 Hz du niveau à 70 Hz. Moore reste le plus
+proche des contours mesurés dans tout le grave et le plus fin en fréquence :
+il est gardé. Sa faiblesse connue reste le 20–30 Hz, entendu par le flanc du
+filtre de 48 Hz.
+
 ### 3.6 Score
 
 Le pire cas de trois juges :
@@ -736,8 +769,8 @@ remontent.
 |---|---|
 | LFE à +10 dB, omission du LFE en downmix, rôle d'appoint du LFE | Normes [9][12][13] |
 | L'oreille qui juge (systèmes et repli) | Modèle de sonie de Moore et al., ISO 532-3 [56][57] ; constantes du code des auteurs [58] ; seuil 0,003 sone [59] (3.5 ter) |
-| Conversion dB → sensation par bande (affichage, juge « sub décalé », test « pas de LFE ») | Calculé depuis ISO 226:2023 [14] et ISO 532-1:2017 [33] (relation sone / phone) |
-| Seuil d'audition par bande (mêmes usages) | ISO 226:2023 [14] / ISO 389-7:2019 [28], point par point sur la grille, niveau pris sur un filtre auditif [29] |
+| Conversion dB → sensation par bande (affichage seulement) | Calculé depuis ISO 226:2023 [14] et ISO 532-1:2017 [33] (relation sone / phone) |
+| Seuil d'audition par bande (affichage seulement) | ISO 226:2023 [14] / ISO 389-7:2019 [28], point par point sur la grille, niveau pris sur un filtre auditif [29] |
 | Dispersion des seuils (écart-type 5 dB) | Ordre de grandeur publié [25][30] ; les niveaux d'isosonie mesurés qui fondent ISO 226:2023 ont eux-mêmes un écart-type d'environ 5 à 6 dB [32]. ISO 28961 [27] donne la distribution exacte des seuils, fréquence par fréquence : non consultée (payante), la valeur uniforme de 5 dB reste une approximation |
 | Tolérances des trois niveaux (3 ; 2 ; 1 dB) | ST 202 [43] : ±3 dB en tiers d'octave (§ 6.3, aussi RP 2096-1 § 8.6 [42]) ; ±2 dB en octaves (note du § 6.3) ; 1 dB d'appariement des voies écran (A.8) |
 | Filtres de bass management (Linkwitz-Riley 24 dB/oct) | Pente : au moins 24 dB/octave au-dessus de 120 Hz pour le LFE [42]. Le filtre exact varie selon les appareils |
@@ -1240,14 +1273,15 @@ remplissent), pas de score (« -- »). Sans grave, ou sans LFE : 100.
 
 **Pas de LFE, rien à juger.** SubGUARD juge la relation entre l'écran et le
 LFE : sans LFE, rien ne peut mal tourner, le score vaut 100 (« pas de LFE : rien
-à juger », en direct et dans le rapport). Le LFE compte pour « rien » quand, dans chaque
-bande, l'auditeur médian ne l'entend pas seul (seuil ISO 226:2023 [14],
-ISO 28961 [27], point par point comme la référence) et qu'il ne peut pas,
-quelle que soit sa phase, déplacer le grave entendu de l'écran de plus que
-l'incertitude élargie de la mesure (au plus 20 log10 (1 + r) dB pour un
-rapport d'amplitude r). Un LFE inaudible seul mais qui annule un grave
-d'écran entendu (une copie inversée, par exemple) n'est donc pas « rien » :
-son effet s'entend, il est jugé.
+à juger », en direct et dans le rapport). Le LFE compte pour « rien » quand
+l'oreille (Moore) ne l'entend pas seul, son filtre le plus entendu sous le seuil
+de l'auditeur médian, et qu'il ne peut pas, quelle que soit sa phase (en chaque
+point, les amplitudes ajoutées ou opposées), déplacer la sonie du grave entendu
+(l'écran seul, avec le LFE, ou la référence) de plus que ne le fait un décalage
+de l'excitation par l'incertitude élargie. Un LFE inaudible seul mais qui annule
+un grave d'écran entendu (une copie inversée, par exemple) n'est donc pas
+« rien » : son effet s'entend, il est jugé. (Une version précédente faisait ce
+test bande par bande avec ISO 226 : retirée.)
 
 **L'incertitude de mesure.** Une lecture court terme est une estimation : sur
 un bruit, elle s'écarte de la vraie valeur de 1,33 dB (1 σ) de 20 à 30 Hz, où
@@ -1293,8 +1327,8 @@ référence.
   SubGUARD »). Chacun est précédé d'une seconde de silence.
 - **Les valeurs attendues** : `core/Conformance.cpp`, une ligne par signal :
   verdict (réussi, non concluant, échoué, rien à juger) et score intégré (stable, au
-  contraire de la valeur court terme la plus basse), à ±1 point (100 et 98)
-  ou ±2 points (les autres). La tolérance couvre les écarts entre
+  contraire de la valeur court terme la plus basse), à ±1 point (98,9, le fichier 16)
+  ou ±2 points (les autres ; rien à juger : 100 exactement). La tolérance couvre les écarts entre
   compilateurs et processeurs, pas un changement de méthode.
 - **La vérification** : les tests passent les 22 signaux dans l'analyse de
   fichiers et comparent ; `subguard_testfiles` écrit dans son README, pour
@@ -1450,6 +1484,10 @@ doublement. Le score, lui, suit l'échelle 100 / 75 / 50 / 0 (3.6).
 **Vecteurs de conformité** (§ 6 quater) : les 22 signaux de test donnent leur
 verdict et leur score attendus.
 
+**Le juge « sub décalé ».** La carte d'excitation, lue avec les intensités qui
+l'ont formée, redonne l'excitation directe (0,000 dB d'écart) ; elle est
+linéaire (toutes les composantes 1 dB plus fort, chaque filtre 1 dB plus fort).
+
 Moteur de transitoires, sur une scène de type musique (ligne de basse à 55 Hz
 dans L, R et le LFE, kick au centre sur le temps, charleston à contretemps,
 40 s, 80 kicks et 80 charlestons) :
@@ -1510,10 +1548,9 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
 - Tout en bas (5–15 Hz), la résolution est limitée par la durée de la fenêtre :
   utiliser le mode « Ultra (2 s) » pour cette zone.
 - Les surrounds et hauteurs ne sont pas analysés (§ 3.4 bis).
-- Deux calculs suivent encore le modèle par bande (ISO 226) et pas l'oreille
-  de Moore : le juge « sub décalé de 1 à 3 dB » (3.4, il entre au score) et le
-  test « pas de LFE » (6 ter, il décide si le LFE compte pour rien). À passer
-  sur l'oreille, avec l'accord de l'utilisateur.
+- Le juge « sub décalé » lit chaque niveau de sub à travers les filtres formés
+  sur le système à son niveau (3.4) : la pente basse des filtres n'est pas
+  recalculée pour 1 à 3 dB.
 - Le repli sans LFE est jugé par la tolérance ST 202 : une hypothèse (choix de
   l'utilisateur), la norme étant écrite pour la salle (3.6).
 - Les seuils du journal (alerte 0,25 ; LFE 6 dB au-dessus de l'écran ;
@@ -1699,6 +1736,10 @@ du son) : bruit blanc ou rose, aucune ; grondement grave (sous 90 Hz), 1 à 3.
     doctorat, Birmingham City University, 2017 (lue, chap. 3) : équations de
     sonie partielle de Moore, Glasberg et Baer 1997 (*J. Audio Eng. Soc.* 45,
     224-240, non lu), éq. 3.73 à 3.80, et polynôme de k (éq. 3.76).
+61. Ecma International, *ECMA-418-2 : Psychoacoustic metrics for ITT
+    equipment — Part 2 (models based on human perception)*, 4ᵉ édition, juin
+    2025 (lue, clause 5 et clause 8 ; gratuite) : modèle d'audition de Sottek,
+    sonie, banc de filtres de 53 bandes de 0,5 à 26,5 Bark_HMS.
 
 
 ## Niveau du LFE et réglages

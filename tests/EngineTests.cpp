@@ -1486,6 +1486,7 @@ static void testPlaybackChains()
 
         PlaybackSimulator sim, off, quietRoom;
         off.tuning.audibility = false;
+        off.tuning.moore = false;           // the band model: with audibility off, level does not matter (the ear's loudness always depends on it)
         quietRoom.tuning.listeningLevelDbC = 70.0;
         const auto loud = identical (1.0), faint = identical (0.0005);     // white noise at -20 and at -86 dBFS
         const double loudScore = sim.compute (loud).robustness, faintScore = sim.compute (faint).robustness;
@@ -3262,6 +3263,30 @@ static void testMooreLoudness()
     const double after300 = ear.longTerm;
     std::printf ("  long-term loudness: %.2f sone steady, %.2f sone 0.3 s after the sound stops\n", steady, after300);
     check (after300 > 0.55 * steady && after300 < 0.8 * steady, "a 300 ms hole lowers the long-term loudness by a third at most (release 751 ms)", after300 / steady);
+
+    // The excitation as a linear map (the subwoofer off its level): read with the intensities it was
+    // shaped on, it gives the excitation itself; 1 dB more everywhere, 1 dB more excitation
+    std::vector<Component> bass;
+    for (double hz = 20.0; hz <= 120.0; hz += 1.25)
+        bass.push_back ({ hz, 70.0 - 0.2 * (hz - 20.0) + 6.0 * std::sin (hz / 7.0) });
+    const auto map = excitationMap (bass, true, bassHighestFilterHz);
+    std::vector<double> intensity, louder;
+    for (const auto& c : bass)
+    {
+        intensity.push_back (std::pow (10.0, c.levelDb / 10.0));
+        louder.push_back (std::pow (10.0, (c.levelDb + 1.0) / 10.0));
+    }
+    const auto direct = excitationOf (bass, true, bassHighestFilterHz), mapped = excitationFrom (map, intensity), up = excitationFrom (map, louder);
+    double worstMap = 0.0, worstShift = 0.0;
+    for (int k = 0; k < map.filters; ++k)
+        if (direct[(size_t) k] > 0.0)
+        {
+            worstMap = std::max (worstMap, std::abs (mapped[(size_t) k] - direct[(size_t) k]));
+            worstShift = std::max (worstShift, std::abs (up[(size_t) k] - mapped[(size_t) k] - 1.0));
+        }
+    std::printf ("  excitation map: %.3f dB from the direct excitation at most, a 1 dB change read within %.3f dB\n", worstMap, worstShift);
+    check (worstMap < 0.05, "the excitation map, read with its own intensities, is the excitation (within 0.05 dB)", worstMap);
+    check (worstShift < 1e-9, "the map is linear: every component 1 dB up, every filter 1 dB up", worstShift);
 }
 
 // ---------------------------------------------------------------------------

@@ -191,7 +191,7 @@ void EventLog::observe (double time, double stepSeconds, const LogObservation& x
                        case 0:  return (rules.french ? " : systèmes de lecture, pire sur " : ": playback systems, worst on ") + x.causeSystem
                                        + (rules.french ? ", grave entendu " : ", bass heard ") + db;
                        case 1:  return (rules.french ? " : repli sans LFE, grave entendu " : ": downmix without LFE, bass heard ") + db;
-                       case 2:  return (rules.french ? " : sub décalé de 1 à 3 dB, le grave bouge de " : ": subwoofer 1 to 3 dB off, the bass moves ") + db;
+                       case 2:  return (rules.french ? " : sub décalé de 1 à 3 dB, le grave entendu bouge de " : ": subwoofer 1 to 3 dB off, the bass heard moves ") + db;
                        default: return std::string();
                    }
                }(), true);

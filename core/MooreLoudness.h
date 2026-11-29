@@ -53,12 +53,34 @@ namespace MooreLoudness
     /** Specific loudness (sone per Cam) of an excitation pattern, one ear. */
     Pattern specificLoudness (const Pattern& excitationDb);
 
+    /** The same through the first `filters` filters only (the others 0): for an excitation that only
+        reaches them (the bass through an ExcitationMap). */
+    Pattern specificLoudness (const Pattern& excitationDb, int filters);
+
     /** Instantaneous specific loudness of components in the sound field, one ear. */
     Pattern instantaneous (const std::vector<Component>& soundField, bool diffuse);
 
     /** The excitation pattern (dB) of components in the sound field (outer and middle ear applied),
         through the filters centred up to `highestHz` (the others left at -100 dB). */
     Pattern excitationOf (const std::vector<Component>& soundField, bool diffuse, double highestHz = 1e9);
+
+    /** The excitation as a linear map of the components' intensities: the filters shaped once (their
+        level-dependent lower slopes set by `shapes`, components in the sound field), then any
+        intensities at the same frequencies read through them. Used for sounds close to the shapes
+        (the same system with its subwoofer 1 to 3 dB off): the filter shapes are those of the
+        system as it plays, as for the tolerance shifts. All components are kept (excitationOf
+        leaves out those 60 dB under the strongest, which add nothing that counts). */
+    struct ExcitationMap
+    {
+        std::vector<double> hz;                         // the components
+        int filters = 0;                                // filters 0 .. filters - 1 are mapped, the others get -100 dB
+        std::vector<double> w;                          // [filter * hz.size() + component]: filter weight x outer / middle ear gain
+    };
+
+    ExcitationMap excitationMap (const std::vector<Component>& shapes, bool diffuse, double highestHz = 1e9);
+
+    /** The excitation (dB) of intensities (linear, sound field, 10^(dB/10)) at the map's components. */
+    Pattern excitationFrom (const ExcitationMap&, const std::vector<double>& intensities);
 
     /** For the bass analysed (20-120 Hz): filters centred above 1 kHz get nothing that counts from it
         (more than 80 dB down on their lower skirts). */
