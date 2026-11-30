@@ -490,7 +490,7 @@ void SpectrumPlot::mouseDown (const juce::MouseEvent& e)
 // A frozen display says so, and how to resume
 static void drawFrozenBadge (juce::Graphics& g, juce::Rectangle<float> area)
 {
-    const auto text = tr ("Frozen: click to resume (the analysis and the log go on)");
+    const auto text = showcase ? tr ("Frozen: click to resume") : tr ("Frozen: click to resume (the analysis and the log go on)");
     const auto font = uiFont (12.5f, true);
     const float width = std::min (area.getWidth() - 8.0f, textWidth (font, text) + 24.0f);
     const auto box = juce::Rectangle<float> (area.getCentreX() - width / 2.0f, area.getY() + 4.0f, width, 22.0f);
@@ -519,7 +519,8 @@ void SpectrumPlot::paint (juce::Graphics& g)
 
     g.setColour (theme::dimText);
     g.setFont (uiFont (15.0f));
-    g.drawText (tr ("SubGUARD Analyzer : 5Hz - 150Hz"), getLocalBounds().removeFromTop (28), juce::Justification::centred);
+    g.drawText (showcase ? juce::String ("5 Hz - 150 Hz") : tr ("SubGUARD Analyzer : 5Hz - 150Hz"), getLocalBounds().removeFromTop (28),
+                juce::Justification::centred);
     FrequencyAxis::drawLabels (g, area, true);
 
     // Left axis: a line every 12 dB
@@ -539,8 +540,8 @@ void SpectrumPlot::paint (juce::Graphics& g)
     juce::Graphics::ScopedSaveState clip (g);
     g.reduceClipRegion (area.toNearestInt());
 
-    // Heat map: one cell per grid point, behind everything else
-    if (grid.size() > 1)
+    // Heat map: one cell per grid point, behind everything else (not in the showcase: the spectrum alone)
+    if (grid.size() > 1 && ! showcase)
     {
         const double ratio = std::sqrt (grid[1] / grid[0]);
 
@@ -558,7 +559,7 @@ void SpectrumPlot::paint (juce::Graphics& g)
     }
 
     // Robustness score: large, behind the curves, always there (not in the showcase build)
-    if (showScore)
+    if (! showcase)
     {
         const float size = juce::jlimit (60.0f, 220.0f, area.getHeight() * 0.55f);
         // 75 and more: green; 50 to 75: within the norms, not perfect (orange); under 50: refused (red)
@@ -693,7 +694,7 @@ void SpectrumPlot::paint (juce::Graphics& g)
 
     // Overlap marks: a thin line under each band, warming up where the LFE and
     // the screen channels both play at similar levels (60-120 Hz only).
-    for (size_t b = 0; b < 3 && showScore; ++b)
+    for (size_t b = 0; b < 3 && ! showcase; ++b)
     {
         const float x0 = FrequencyAxis::xFor (Translation::bandEdges[b], area) + 2.0f;
         const float x1 = FrequencyAxis::xFor (Translation::bandEdges[b + 1], area) - 2.0f;

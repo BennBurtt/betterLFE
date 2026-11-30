@@ -92,7 +92,7 @@ MainComponent::MainComponent (const LaunchOptions& launchOptions)
     : options (launchOptions)
 {
     juce::PropertiesFile::Options storage;
-    storage.applicationName = showcase ? "SubGuard Analyzer" : "SubGuard";      // the showcase keeps its own settings
+    storage.applicationName = showcase ? "LFE Analyzer" : "SubGuard";      // the showcase keeps its own settings
     storage.filenameSuffix = ".settings";
     storage.osxLibrarySubFolder = "Application Support";
     properties.setStorageParameters (storage);
@@ -208,24 +208,22 @@ MainComponent::MainComponent (const LaunchOptions& launchOptions)
     if (options.openCard == "rooms")
         roomButton.setToggleState (true, juce::sendNotificationSync);
 
-    // The showcase: the analyzer alone (spectrum, correlation, phase alert, speakers)
+    // The showcase: the spectrum alone (LFE and LCR), no name
     if (showcase)
     {
         for (juce::Component* c : { (juce::Component*) &roomButton, (juce::Component*) &logButton, (juce::Component*) &stageButton,
                                     (juce::Component*) &analyseFilesButton, (juce::Component*) &listeningButton,
-                                    (juce::Component*) &cardButtons[(size_t) transientsCard], (juce::Component*) &cardButtons[(size_t) chainsCard],
-                                    (juce::Component*) &cardButtons[(size_t) devCard], (juce::Component*) &history, (juce::Component*) &transientStrip })
+                                    (juce::Component*) &cardButtons[(size_t) alertCard], (juce::Component*) &cardButtons[(size_t) transientsCard],
+                                    (juce::Component*) &cardButtons[(size_t) chainsCard], (juce::Component*) &cardButtons[(size_t) devCard],
+                                    (juce::Component*) &history, (juce::Component*) &transientStrip, (juce::Component*) &header,
+                                    (juce::Component*) &languageFlag, (juce::Component*) &correlation,
+                                    (juce::Component*) &levelButtons[0], (juce::Component*) &levelButtons[1], (juce::Component*) &levelButtons[2] })
             c->setVisible (false);
 
         transientToggle.setToggleState (false, juce::dontSendNotification);
         applyTransientSettings();
-        spectrum.setShowScore (false);
         lfeGainToggle.setTooltip (tr ("On: the LFE plays 10 dB louder than a screen channel, as in a cinema. Off: as recorded."));
         resetButton.setTooltip (tr ("Clears the analysis and starts again."));
-        const juce::String tips[] = { tr ("Soft: phase alert from a correlation of 0.90."), tr ("Medium: phase alert from a correlation of 0.75."),
-                                      tr ("Strong: phase alert from a correlation of 0.50.") };
-        for (size_t i = 0; i < levelButtons.size(); ++i)
-            levelButtons[i].setTooltip (tips[i]);
     }
 
     lastTick = juce::Time::getMillisecondCounterHiRes() * 0.001;
@@ -793,9 +791,14 @@ void MainComponent::paint (juce::Graphics& g)
 void MainComponent::resized()
 {
     auto area = getLocalBounds();
-    header.setBounds (area.removeFromTop (juce::jmax (110, juce::jmin (headerHeight, getHeight() / 6))));
-    languageFlag.setBounds (header.getX() + 10, header.getY() + 8, 30, 20);
-    languageFlag.toFront (false);
+
+    // The showcase: no header (no name, no speakers), the spectrum alone under the bar
+    if (! showcase)
+    {
+        header.setBounds (area.removeFromTop (juce::jmax (110, juce::jmin (headerHeight, getHeight() / 6))));
+        languageFlag.setBounds (header.getX() + 10, header.getY() + 8, 30, 20);
+        languageFlag.toFront (false);
+    }
 
     auto bar = area.removeFromTop (barHeight).reduced (10, 6);
 
@@ -805,7 +808,7 @@ void MainComponent::resized()
         std::vector<Item> left, right;
 
         for (int i = 0; i < numCards; ++i)
-            if (! showcase || (i != transientsCard && i != chainsCard && i != devCard))
+            if (! showcase || i == sourceCard || i == spectrumCard)
             left.push_back ({ &cardButtons[(size_t) i], cardButtons[(size_t) i].getButtonText(), i == 0 ? 0.0f : (i == chainsCard ? 14.0f : 6.0f) });
 
         if (! showcase)
@@ -863,8 +866,9 @@ void MainComponent::resized()
     // The transients' detection strip: only when the check is on (and so computed)
     const bool showTransients = analyzer && transientToggle.getToggleState() && ! showcase;
     transientStrip.setVisible (showTransients);
-    correlation.setVisible (analyzer);
-    correlation.setBounds (area.removeFromBottom (juce::jmax (150, area.getHeight() * 2 / 7)));
+    correlation.setVisible (analyzer && ! showcase);
+    if (! showcase)
+        correlation.setBounds (area.removeFromBottom (juce::jmax (150, area.getHeight() * 2 / 7)));
     if (showTransients)
         transientStrip.setBounds (area.removeFromBottom (68));
     spectrum.setBounds (area);

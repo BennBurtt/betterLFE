@@ -54,7 +54,7 @@ class MainWindow : public juce::DocumentWindow,
 {
 public:
     explicit MainWindow (const LaunchOptions& options)
-        : DocumentWindow ("SubGUARD", theme::window, DocumentWindow::allButtons), launchOptions (options)
+        : DocumentWindow (showcase ? "LFE / LCR" : "SubGUARD", theme::window, DocumentWindow::allButtons), launchOptions (options)
     {
         setUsingNativeTitleBar (true);
         setLanguage (savedLanguage());
@@ -165,7 +165,7 @@ private:
 class SubGuardApplication : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override      { return showcase ? "SubGuard Analyzer" : "SubGuard"; }
+    const juce::String getApplicationName() override      { return showcase ? "LFE Analyzer" : "SubGuard"; }
     const juce::String getApplicationVersion() override   { return JUCE_APPLICATION_VERSION_STRING; }
     bool moreThanOneInstanceAllowed() override            { return false; }
 

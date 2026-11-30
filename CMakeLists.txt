@@ -30,8 +30,8 @@ target_link_libraries(subguard_testfiles PRIVATE subguard_core)
 
 # -------------------------------------------------------------------- app
 option(SUBGUARD_BUILD_APP "Build the application (needs JUCE)" ON)
-# The showcase: the LFE / LCR analyzer alone (spectrum, correlation, phase alert), to show on
-# screen, as "SubGuard Analyzer" (build_showcase.sh). No score, no playback systems, no windows.
+# The showcase: the LFE / LCR spectrum alone, to show on screen, as "LFE Analyzer", without the
+# SubGUARD name or icon (build_showcase.sh). No score, no playback systems, no other window.
 option(SUBGUARD_SHOWCASE "Build the showcase analyzer instead of the full app" OFF)
 
 if(SUBGUARD_BUILD_APP)
@@ -51,24 +51,28 @@ if(SUBGUARD_BUILD_APP)
 
     # Optional artwork: drop the files in assets/ and they are built in.
     set(icon_args "")
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png")
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png" AND NOT SUBGUARD_SHOWCASE)
         set(icon_args ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png")
     endif()
 
     if(SUBGUARD_SHOWCASE)
-        set(subguard_product "SubGuard Analyzer")
-        set(subguard_bundle "com.subguard.showcase")
+        set(subguard_product "LFE Analyzer")
+        set(subguard_company "LFE Analyzer")
+        set(subguard_bundle "com.lfeanalyzer.app")
+        set(subguard_microphone "LFE Analyzer needs access to the audio input to show the spectrum.")
     else()
         set(subguard_product "SubGuard")
+        set(subguard_company "SubGuard")
         set(subguard_bundle "com.subguard.analyzer")
+        set(subguard_microphone "SubGuard needs access to the audio input to analyze low frequencies.")
     endif()
 
     juce_add_gui_app(SubGuard
         PRODUCT_NAME "${subguard_product}"
-        COMPANY_NAME "SubGuard"
+        COMPANY_NAME "${subguard_company}"
         BUNDLE_ID "${subguard_bundle}"
         MICROPHONE_PERMISSION_ENABLED TRUE
-        MICROPHONE_PERMISSION_TEXT "SubGuard needs access to the audio input to analyze low frequencies."
+        MICROPHONE_PERMISSION_TEXT "${subguard_microphone}"
         ${icon_args})
 
     target_sources(SubGuard PRIVATE
@@ -98,7 +102,7 @@ if(SUBGUARD_BUILD_APP)
             juce::juce_recommended_lto_flags
             juce::juce_recommended_warning_flags)
 
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/logo.png")
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/logo.png" AND NOT SUBGUARD_SHOWCASE)
         juce_add_binary_data(SubGuardAssets
             HEADER_NAME SubGuardAssets.h
             NAMESPACE SubGuardAssets

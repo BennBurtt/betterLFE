@@ -29,17 +29,17 @@ build/SubGuard_artefacts/Release/SubGuard.app/Contents/MacOS/SubGuard --demo
 
 Le logo et l'icône sont dans `assets/`.
 
-**Version vitrine** (pour montrer l'analyseur à l'écran, sans le reste) :
+**Version vitrine** (pour montrer le spectre à l'écran, sans le reste) :
 
 ```bash
 ./build_showcase.sh
 ```
 
-Elle crée `SubGuard Analyzer.app` dans `build-showcase/` : le spectre LFE / LCR,
-les courbes de corrélation LFE ↔ L, C, R, l'alerte de phase et les enceintes.
-Ni score, ni systèmes de lecture, ni Room Sim, journal, Régie, transitoires,
-analyse de fichiers ou panneau Dev, et rien de tout cela n'est calculé. Elle
-garde ses propres réglages : l'app complète n'est pas touchée.
+Elle crée `LFE Analyzer.app` dans `build-showcase/` : le spectre LFE / LCR seul,
+sans le nom ni l'icône de SubGUARD. Ni score, ni corrélation, ni systèmes de
+lecture, ni aucune autre fenêtre, et rien de tout cela n'est calculé. Seules les
+cartes « Source & Format » et « Spectre » restent, pour choisir l'entrée et
+l'affichage. Elle garde ses propres réglages : l'app complète n'est pas touchée.
 
 Les 22 fichiers de test 5.1 ne sont plus créés à la compilation. Pour les
 écrire (environ 300 Mo) : `cmake --build build --target subguard_testfiles`, puis

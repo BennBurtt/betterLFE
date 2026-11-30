@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Showcase.h"
 #include <deque>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -155,9 +156,6 @@ public:
     /** LFE / screen overlap per band (30-60, 60-90, 90-120 Hz), 0..1: thin marks at the bottom. */
     void setOverlap (const std::array<double, 3>& amounts);
 
-    /** false: neither the score nor the overlap marks are drawn (the showcase build). */
-    void setShowScore (bool on)     { showScore = on; repaint(); }
-
     void paint (juce::Graphics&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
@@ -174,7 +172,7 @@ private:
     std::vector<double> freqs, facadeDb, lfeDb, peakFacade, peakLfe, grid, heatLevel, heatSign;
     double floorDb = -96.0, score = -1.0;
     std::array<double, 3> overlap { { 0.0, 0.0, 0.0 } };
-    bool peakHold = true, tilt = false, showScore = true;
+    bool peakHold = true, tilt = false;
     float hoverX = -1.0f;
 };
 
