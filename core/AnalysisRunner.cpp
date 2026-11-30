@@ -139,7 +139,7 @@ void AnalysisRunner::step()
     bool newScore = false;
     Translation scored;
 
-    if (++sinceScore >= scoreHops)
+    if (scoringNow.enabled && ++sinceScore >= scoreHops)
     {
         sinceScore = 0;
         simulator.setEarStep (scoreHops * hop / rate);

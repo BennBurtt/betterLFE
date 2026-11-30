@@ -393,6 +393,13 @@ namespace
               "0 : un creux compte comme un pic." },
             { "x2", "x2" },
             { "Stop", "Arrêter" },
+            // The showcase build
+            { "On: the LFE plays 10 dB louder than a screen channel, as in a cinema. Off: as recorded.",
+              "Coché : le LFE joue 10 dB plus fort qu'un canal écran, comme en salle. Décoché : tel qu'enregistré." },
+            { "Clears the analysis and starts again.", "Efface l'analyse et repart de zéro." },
+            { "Soft: phase alert from a correlation of 0.90.", "Soft : alerte de phase à partir d'une corrélation de 0,90." },
+            { "Medium: phase alert from a correlation of 0.75.", "Medium : alerte de phase à partir d'une corrélation de 0,75." },
+            { "Strong: phase alert from a correlation of 0.50.", "Strong : alerte de phase à partir d'une corrélation de 0,50." },
             // Menus
             { "File", "Fichier" },
             { "Mix", "Mix" },

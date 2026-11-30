@@ -62,6 +62,7 @@ public:
         PlaybackSimulator::Level level = PlaybackSimulator::Level::medium;
         double lfeGainDb = PlaybackSimulator::lfeInBandGainDb;
         double warmupSeconds = 3.0;             // after a start or a reset: not scored while the averages fill
+        bool enabled = true;                    // false: no score worked out at all (the showcase build)
     };
 
     AnalysisRunner (double sampleRate, double windowSeconds);

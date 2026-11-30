@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 
 command -v cmake >/dev/null || { echo "CMake is missing: brew install cmake"; exit 1; }
 
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSUBGUARD_SHOWCASE=OFF
 cmake --build build --config Release -j "$(sysctl -n hw.ncpu)"
 
 APP="$(find build -name SubGuard.app -maxdepth 4 | head -1)"

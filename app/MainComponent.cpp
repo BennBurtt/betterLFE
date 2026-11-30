@@ -92,7 +92,7 @@ MainComponent::MainComponent (const LaunchOptions& launchOptions)
     : options (launchOptions)
 {
     juce::PropertiesFile::Options storage;
-    storage.applicationName = "SubGuard";
+    storage.applicationName = showcase ? "SubGuard Analyzer" : "SubGuard";      // the showcase keeps its own settings
     storage.filenameSuffix = ".settings";
     storage.osxLibrarySubFolder = "Application Support";
     properties.setStorageParameters (storage);
@@ -207,6 +207,26 @@ MainComponent::MainComponent (const LaunchOptions& launchOptions)
 
     if (options.openCard == "rooms")
         roomButton.setToggleState (true, juce::sendNotificationSync);
+
+    // The showcase: the analyzer alone (spectrum, correlation, phase alert, speakers)
+    if (showcase)
+    {
+        for (juce::Component* c : { (juce::Component*) &roomButton, (juce::Component*) &logButton, (juce::Component*) &stageButton,
+                                    (juce::Component*) &analyseFilesButton, (juce::Component*) &listeningButton,
+                                    (juce::Component*) &cardButtons[(size_t) transientsCard], (juce::Component*) &cardButtons[(size_t) chainsCard],
+                                    (juce::Component*) &cardButtons[(size_t) devCard], (juce::Component*) &history, (juce::Component*) &transientStrip })
+            c->setVisible (false);
+
+        transientToggle.setToggleState (false, juce::dontSendNotification);
+        applyTransientSettings();
+        spectrum.setShowScore (false);
+        lfeGainToggle.setTooltip (tr ("On: the LFE plays 10 dB louder than a screen channel, as in a cinema. Off: as recorded."));
+        resetButton.setTooltip (tr ("Clears the analysis and starts again."));
+        const juce::String tips[] = { tr ("Soft: phase alert from a correlation of 0.90."), tr ("Medium: phase alert from a correlation of 0.75."),
+                                      tr ("Strong: phase alert from a correlation of 0.50.") };
+        for (size_t i = 0; i < levelButtons.size(); ++i)
+            levelButtons[i].setTooltip (tips[i]);
+    }
 
     lastTick = juce::Time::getMillisecondCounterHiRes() * 0.001;
     startTimerHz (fpsBox.getSelectedId());
@@ -785,15 +805,20 @@ void MainComponent::resized()
         std::vector<Item> left, right;
 
         for (int i = 0; i < numCards; ++i)
+            if (! showcase || (i != transientsCard && i != chainsCard && i != devCard))
             left.push_back ({ &cardButtons[(size_t) i], cardButtons[(size_t) i].getButtonText(), i == 0 ? 0.0f : (i == chainsCard ? 14.0f : 6.0f) });
 
-        left.push_back ({ &roomButton, roomButton.getButtonText(), 14.0f });
+        if (! showcase)
+        {
+            left.push_back ({ &roomButton, roomButton.getButtonText(), 14.0f });
 
-        for (juce::TextButton* b : { &logButton, &stageButton, &analyseFilesButton })
-            left.push_back ({ b, b->getButtonText(), 6.0f });
+            for (juce::TextButton* b : { &logButton, &stageButton, &analyseFilesButton })
+                left.push_back ({ b, b->getButtonText(), 6.0f });
 
-        right.push_back ({ &listeningButton, listeningButton.getButtonText(), 0.0f });
-        right.push_back ({ &resetButton, resetButton.getButtonText(), 6.0f });
+            right.push_back ({ &listeningButton, listeningButton.getButtonText(), 0.0f });
+        }
+
+        right.push_back ({ &resetButton, resetButton.getButtonText(), showcase ? 0.0f : 6.0f });
 
         const auto font = uiFont (13.5f);
         float wanted = 14.0f;       // between the two groups
@@ -824,7 +849,8 @@ void MainComponent::resized()
         }
     }
 
-    history.setBounds (area.removeFromBottom (48));
+    if (! showcase)
+        history.setBounds (area.removeFromBottom (48));
     roomViewport.setBounds (area);
     roomViewport.setVisible (roomMode);
     layoutRoomView();
@@ -835,7 +861,7 @@ void MainComponent::resized()
     const bool analyzer = ! roomMode && ! logMode && ! stageMode;
     spectrum.setVisible (analyzer);
     // The transients' detection strip: only when the check is on (and so computed)
-    const bool showTransients = analyzer && transientToggle.getToggleState();
+    const bool showTransients = analyzer && transientToggle.getToggleState() && ! showcase;
     transientStrip.setVisible (showTransients);
     correlation.setVisible (analyzer);
     correlation.setBounds (area.removeFromBottom (juce::jmax (150, area.getHeight() * 2 / 7)));
@@ -1461,7 +1487,7 @@ AlertTracker::Options MainComponent::alertOptions() const
 TransientSettings MainComponent::currentTransientSettings() const
 {
     TransientSettings t;
-    t.enabled = transientToggle.getToggleState();
+    t.enabled = transientToggle.getToggleState() && ! showcase;
     t.attack = tAttack.value();
     t.hold = tHoldProfile.value();
     t.release = tRelease.value();
@@ -1636,6 +1662,7 @@ void MainComponent::timerCallback()
         scoring.level = currentLevel();
         scoring.lfeGainDb = lfeGainToggle.getToggleState() ? lfeInBandGainDb : 0.0;
         scoring.warmupSeconds = std::max (engineSettings.tauCorrelation, 2.0 * engineSettings.tauSimulation);
+        scoring.enabled = ! showcase;      // the showcase works no score out
         analysis.setScoring (scoring);
     }
 

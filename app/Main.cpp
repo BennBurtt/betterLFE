@@ -108,6 +108,9 @@ public:
     // File: export the event log, analyse files
     juce::StringArray getMenuBarNames() override
     {
+        if (showcase)
+            return {};      // the showcase: no file analysis, no log
+
         return { tr ("File") };
     }
 
@@ -162,7 +165,7 @@ private:
 class SubGuardApplication : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override      { return "SubGuard"; }
+    const juce::String getApplicationName() override      { return showcase ? "SubGuard Analyzer" : "SubGuard"; }
     const juce::String getApplicationVersion() override   { return JUCE_APPLICATION_VERSION_STRING; }
     bool moreThanOneInstanceAllowed() override            { return false; }
 

@@ -30,6 +30,9 @@ target_link_libraries(subguard_testfiles PRIVATE subguard_core)
 
 # -------------------------------------------------------------------- app
 option(SUBGUARD_BUILD_APP "Build the application (needs JUCE)" ON)
+# The showcase: the LFE / LCR analyzer alone (spectrum, correlation, phase alert), to show on
+# screen, as "SubGuard Analyzer" (build_showcase.sh). No score, no playback systems, no windows.
+option(SUBGUARD_SHOWCASE "Build the showcase analyzer instead of the full app" OFF)
 
 if(SUBGUARD_BUILD_APP)
     # Use a local JUCE checkout with -DSUBGUARD_JUCE_PATH=..., else download it.
@@ -52,10 +55,18 @@ if(SUBGUARD_BUILD_APP)
         set(icon_args ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png")
     endif()
 
+    if(SUBGUARD_SHOWCASE)
+        set(subguard_product "SubGuard Analyzer")
+        set(subguard_bundle "com.subguard.showcase")
+    else()
+        set(subguard_product "SubGuard")
+        set(subguard_bundle "com.subguard.analyzer")
+    endif()
+
     juce_add_gui_app(SubGuard
-        PRODUCT_NAME "SubGuard"
+        PRODUCT_NAME "${subguard_product}"
         COMPANY_NAME "SubGuard"
-        BUNDLE_ID "com.subguard.analyzer"
+        BUNDLE_ID "${subguard_bundle}"
         MICROPHONE_PERMISSION_ENABLED TRUE
         MICROPHONE_PERMISSION_TEXT "SubGuard needs access to the audio input to analyze low frequencies."
         ${icon_args})
@@ -72,7 +83,8 @@ if(SUBGUARD_BUILD_APP)
         JUCE_WEB_BROWSER=1
         JUCE_USE_CURL=0
         JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:SubGuard,JUCE_PRODUCT_NAME>"
-        JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:SubGuard,JUCE_VERSION>")
+        JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:SubGuard,JUCE_VERSION>"
+        SUBGUARD_SHOWCASE=$<BOOL:${SUBGUARD_SHOWCASE}>)
 
     target_link_libraries(SubGuard
         PRIVATE

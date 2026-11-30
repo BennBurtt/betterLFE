@@ -557,7 +557,8 @@ void SpectrumPlot::paint (juce::Graphics& g)
         }
     }
 
-    // Robustness score: large, behind the curves, always there
+    // Robustness score: large, behind the curves, always there (not in the showcase build)
+    if (showScore)
     {
         const float size = juce::jlimit (60.0f, 220.0f, area.getHeight() * 0.55f);
         // 75 and more: green; 50 to 75: within the norms, not perfect (orange); under 50: refused (red)
@@ -692,7 +693,7 @@ void SpectrumPlot::paint (juce::Graphics& g)
 
     // Overlap marks: a thin line under each band, warming up where the LFE and
     // the screen channels both play at similar levels (60-120 Hz only).
-    for (size_t b = 0; b < 3; ++b)
+    for (size_t b = 0; b < 3 && showScore; ++b)
     {
         const float x0 = FrequencyAxis::xFor (Translation::bandEdges[b], area) + 2.0f;
         const float x1 = FrequencyAxis::xFor (Translation::bandEdges[b + 1], area) - 2.0f;

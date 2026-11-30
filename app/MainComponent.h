@@ -14,6 +14,8 @@
 #include "../core/EventLog.h"
 #include "../core/Inertia.h"
 
+#include "Showcase.h"
+
 namespace subguard
 {
 
